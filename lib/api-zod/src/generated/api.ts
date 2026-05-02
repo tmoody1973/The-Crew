@@ -265,6 +265,7 @@ export const ListHangsResponseItem = zod.object({
   status: zod.enum(["draft", "sent", "confirmed", "completed", "cancelled"]),
   recapPhotoUrl: zod.string().nullish(),
   recapNote: zod.string().nullish(),
+  recapVoiceMemoUrl: zod.string().nullish(),
   recappedAt: zod.coerce.date().nullish(),
   createdAt: zod.coerce.date(),
   invitations: zod.array(
@@ -356,6 +357,7 @@ export const GetHangResponse = zod.object({
   status: zod.enum(["draft", "sent", "confirmed", "completed", "cancelled"]),
   recapPhotoUrl: zod.string().nullish(),
   recapNote: zod.string().nullish(),
+  recapVoiceMemoUrl: zod.string().nullish(),
   recappedAt: zod.coerce.date().nullish(),
   createdAt: zod.coerce.date(),
   invitations: zod.array(
@@ -438,6 +440,7 @@ export const UpdateHangResponse = zod.object({
   status: zod.enum(["draft", "sent", "confirmed", "completed", "cancelled"]),
   recapPhotoUrl: zod.string().nullish(),
   recapNote: zod.string().nullish(),
+  recapVoiceMemoUrl: zod.string().nullish(),
   recappedAt: zod.coerce.date().nullish(),
   createdAt: zod.coerce.date(),
 });
@@ -477,6 +480,7 @@ export const SubmitHangRecapParams = zod.object({
 export const SubmitHangRecapBody = zod.object({
   recapNote: zod.string().optional(),
   recapPhotoUrl: zod.string().optional(),
+  recapVoiceMemoUrl: zod.string().optional(),
   durationMinutes: zod.number(),
 });
 
@@ -494,6 +498,7 @@ export const SubmitHangRecapResponse = zod.object({
     status: zod.enum(["draft", "sent", "confirmed", "completed", "cancelled"]),
     recapPhotoUrl: zod.string().nullish(),
     recapNote: zod.string().nullish(),
+    recapVoiceMemoUrl: zod.string().nullish(),
     recappedAt: zod.coerce.date().nullish(),
     createdAt: zod.coerce.date(),
   }),
@@ -506,6 +511,54 @@ export const SubmitHangRecapResponse = zod.object({
       hoursAdded: zod.number(),
     }),
   ),
+});
+
+/**
+ * @summary Attach a recorded voice memo to a hang
+ */
+export const AttachHangVoiceMemoParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const AttachHangVoiceMemoBody = zod.object({
+  voiceMemoUrl: zod.string(),
+});
+
+export const AttachHangVoiceMemoResponse = zod.object({
+  id: zod.number(),
+  hostUserId: zod.number(),
+  placeName: zod.string().nullish(),
+  placeAddress: zod.string().nullish(),
+  placeId: zod.string().nullish(),
+  placeKind: zod.enum(["suggested", "searched", "home", "custom"]).nullish(),
+  scheduledAt: zod.coerce.date().nullish(),
+  durationMinutes: zod.number().nullish(),
+  vibe: zod.enum(["chill", "activity", "catch_up", "celebration"]).nullish(),
+  status: zod.enum(["draft", "sent", "confirmed", "completed", "cancelled"]),
+  recapPhotoUrl: zod.string().nullish(),
+  recapNote: zod.string().nullish(),
+  recapVoiceMemoUrl: zod.string().nullish(),
+  recappedAt: zod.coerce.date().nullish(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Request a presigned URL for direct file upload
+ */
+export const RequestUploadUrlBody = zod.object({
+  name: zod.string(),
+  size: zod.number(),
+  contentType: zod.string(),
+});
+
+export const RequestUploadUrlResponse = zod.object({
+  uploadURL: zod.string(),
+  objectPath: zod.string(),
+  metadata: zod.object({
+    name: zod.string(),
+    size: zod.number(),
+    contentType: zod.string(),
+  }),
 });
 
 /**

@@ -19,6 +19,7 @@ import type {
 import type {
   ActivateProBody,
   ApiError,
+  AttachVoiceMemoBody,
   AuthUser,
   ConflictResolution,
   Contact,
@@ -42,6 +43,8 @@ import type {
   LoginResponse,
   ProStatus,
   PublicInvitation,
+  RequestUploadUrlBody,
+  RequestUploadUrlResponse,
   ResolveConflictBody,
   RsvpBody,
   ScoreVenueBody,
@@ -1711,6 +1714,179 @@ export const useSubmitHangRecap = <
   TContext
 > => {
   return useMutation(getSubmitHangRecapMutationOptions(options));
+};
+
+/**
+ * @summary Attach a recorded voice memo to a hang
+ */
+export const getAttachHangVoiceMemoUrl = (id: number) => {
+  return `/api/hangs/${id}/voice-memo`;
+};
+
+export const attachHangVoiceMemo = async (
+  id: number,
+  attachVoiceMemoBody: AttachVoiceMemoBody,
+  options?: RequestInit,
+): Promise<Hang> => {
+  return customFetch<Hang>(getAttachHangVoiceMemoUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(attachVoiceMemoBody),
+  });
+};
+
+export const getAttachHangVoiceMemoMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof attachHangVoiceMemo>>,
+    TError,
+    { id: number; data: BodyType<AttachVoiceMemoBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof attachHangVoiceMemo>>,
+  TError,
+  { id: number; data: BodyType<AttachVoiceMemoBody> },
+  TContext
+> => {
+  const mutationKey = ["attachHangVoiceMemo"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof attachHangVoiceMemo>>,
+    { id: number; data: BodyType<AttachVoiceMemoBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return attachHangVoiceMemo(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AttachHangVoiceMemoMutationResult = NonNullable<
+  Awaited<ReturnType<typeof attachHangVoiceMemo>>
+>;
+export type AttachHangVoiceMemoMutationBody = BodyType<AttachVoiceMemoBody>;
+export type AttachHangVoiceMemoMutationError = ErrorType<ApiError>;
+
+/**
+ * @summary Attach a recorded voice memo to a hang
+ */
+export const useAttachHangVoiceMemo = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof attachHangVoiceMemo>>,
+    TError,
+    { id: number; data: BodyType<AttachVoiceMemoBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof attachHangVoiceMemo>>,
+  TError,
+  { id: number; data: BodyType<AttachVoiceMemoBody> },
+  TContext
+> => {
+  return useMutation(getAttachHangVoiceMemoMutationOptions(options));
+};
+
+/**
+ * @summary Request a presigned URL for direct file upload
+ */
+export const getRequestUploadUrlUrl = () => {
+  return `/api/storage/uploads/request-url`;
+};
+
+export const requestUploadUrl = async (
+  requestUploadUrlBody: RequestUploadUrlBody,
+  options?: RequestInit,
+): Promise<RequestUploadUrlResponse> => {
+  return customFetch<RequestUploadUrlResponse>(getRequestUploadUrlUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(requestUploadUrlBody),
+  });
+};
+
+export const getRequestUploadUrlMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof requestUploadUrl>>,
+    TError,
+    { data: BodyType<RequestUploadUrlBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof requestUploadUrl>>,
+  TError,
+  { data: BodyType<RequestUploadUrlBody> },
+  TContext
+> => {
+  const mutationKey = ["requestUploadUrl"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof requestUploadUrl>>,
+    { data: BodyType<RequestUploadUrlBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return requestUploadUrl(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RequestUploadUrlMutationResult = NonNullable<
+  Awaited<ReturnType<typeof requestUploadUrl>>
+>;
+export type RequestUploadUrlMutationBody = BodyType<RequestUploadUrlBody>;
+export type RequestUploadUrlMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Request a presigned URL for direct file upload
+ */
+export const useRequestUploadUrl = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof requestUploadUrl>>,
+    TError,
+    { data: BodyType<RequestUploadUrlBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof requestUploadUrl>>,
+  TError,
+  { data: BodyType<RequestUploadUrlBody> },
+  TContext
+> => {
+  return useMutation(getRequestUploadUrlMutationOptions(options));
 };
 
 /**

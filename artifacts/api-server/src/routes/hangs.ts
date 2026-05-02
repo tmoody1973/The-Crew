@@ -6,6 +6,25 @@ import { eq, inArray, and, desc } from "drizzle-orm";
 import { anthropic } from "@workspace/integrations-anthropic-ai";
 import { requireAuth, getUserId } from "../lib/auth";
 import { buildIcsFromHang } from "../lib/ics";
+import { ObjectStorageService } from "../lib/objectStorage";
+
+const objectStorage = new ObjectStorageService();
+
+// Swap the stored objectPath in `recapVoiceMemoUrl` for a fresh short-lived
+// signed GET URL. Storing the path (not a URL) keeps authz scoped: the asset
+// is only retrievable through endpoints that resolved ownership first.
+async function withSignedMemoUrl<T extends { recapVoiceMemoUrl: string | null }>(
+  hang: T,
+): Promise<T> {
+  const path = hang.recapVoiceMemoUrl;
+  if (!path || !path.startsWith("/objects/")) return hang;
+  try {
+    const signed = await objectStorage.getObjectEntitySignedGetURL(path, 3600);
+    return { ...hang, recapVoiceMemoUrl: signed };
+  } catch {
+    return { ...hang, recapVoiceMemoUrl: null };
+  }
+}
 
 const router: IRouter = Router();
 const MODEL = "claude-sonnet-4-6";
@@ -59,20 +78,23 @@ router.get("/hangs", requireAuth, async (req, res) => {
     : [];
   const contactMap = new Map(contactRows.map((c) => [c.id, c]));
 
-  const result = hangRows.map((hang) => {
-    const hangInvitations = invitationRows
-      .filter((i) => i.hangId === hang.id)
-      .map((inv) => {
-        const contact = contactMap.get(inv.contactId);
-        return {
-          ...inv,
-          contact: contact
-            ? { ...contact, daysSinceLastHang: daysSince(contact.lastHangAt) }
-            : null,
-        };
-      });
-    return { ...hang, invitations: hangInvitations };
-  });
+  const result = await Promise.all(
+    hangRows.map(async (hang) => {
+      const hangInvitations = invitationRows
+        .filter((i) => i.hangId === hang.id)
+        .map((inv) => {
+          const contact = contactMap.get(inv.contactId);
+          return {
+            ...inv,
+            contact: contact
+              ? { ...contact, daysSinceLastHang: daysSince(contact.lastHangAt) }
+              : null,
+          };
+        });
+      const signed = await withSignedMemoUrl(hang);
+      return { ...signed, invitations: hangInvitations };
+    }),
+  );
   res.json(result);
 });
 
@@ -160,7 +182,8 @@ router.get("/hangs/:id", requireAuth, async (req, res) => {
         : null,
     };
   });
-  res.json({ ...hang, invitations: hangInvitations });
+  const signed = await withSignedMemoUrl(hang);
+  res.json({ ...signed, invitations: hangInvitations });
 });
 
 router.patch("/hangs/:id", requireAuth, async (req, res) => {
@@ -305,15 +328,36 @@ router.post("/hangs/:id/recap", requireAuth, async (req, res) => {
     res.status(404).json({ error: "Hang not found" });
     return;
   }
-  const { recapNote, recapPhotoUrl, durationMinutes } = req.body as {
+  const { recapNote, recapPhotoUrl, recapVoiceMemoUrl, durationMinutes } = req.body as {
     recapNote?: string;
     recapPhotoUrl?: string;
+    recapVoiceMemoUrl?: string;
     durationMinutes?: number;
   };
 
+  // Same canonical-path guard as POST /hangs/:id/voice-memo: only accept the
+  // objectPath returned by the upload endpoint, never an arbitrary URL.
+  if (recapVoiceMemoUrl !== undefined && recapVoiceMemoUrl !== null) {
+    if (
+      typeof recapVoiceMemoUrl !== "string" ||
+      !/^\/objects\/[A-Za-z0-9._\-/]+$/.test(recapVoiceMemoUrl)
+    ) {
+      res.status(400).json({ error: "recapVoiceMemoUrl must be a valid object path" });
+      return;
+    }
+  }
+
   const [updatedHang] = await db
     .update(hangs)
-    .set({ recapNote, recapPhotoUrl, recappedAt: new Date(), status: "completed" })
+    .set({
+      recapNote,
+      recapPhotoUrl,
+      // Only overwrite the previously-attached memo if the client explicitly sent one
+      // (avoids clobbering a memo saved earlier from the standalone voice-memo screen).
+      ...(recapVoiceMemoUrl !== undefined ? { recapVoiceMemoUrl } : {}),
+      recappedAt: new Date(),
+      status: "completed",
+    })
     .where(eq(hangs.id, id))
     .returning();
 
@@ -359,7 +403,38 @@ router.post("/hangs/:id/recap", requireAuth, async (req, res) => {
     });
   }
 
-  res.json({ hang: updatedHang, updatedContacts });
+  const signedHang = await withSignedMemoUrl(updatedHang);
+  res.json({ hang: signedHang, updatedContacts });
+});
+
+// POST /hangs/:id/voice-memo — attach a recorded voice memo URL to the hang
+router.post("/hangs/:id/voice-memo", requireAuth, async (req, res) => {
+  const userId = getUserId(req);
+  const id = parseInt(String(req.params.id));
+  const hang = await ownedHang(userId, id);
+  if (!hang) {
+    res.status(404).json({ error: "Hang not found" });
+    return;
+  }
+  const { voiceMemoUrl } = req.body as { voiceMemoUrl?: string };
+  // Clients send the canonical objectPath ("/objects/uploads/<uuid>") returned
+  // by the upload endpoint. Reject anything else so we don't end up storing
+  // arbitrary URLs that would bypass our signed-URL playback flow.
+  if (
+    !voiceMemoUrl ||
+    typeof voiceMemoUrl !== "string" ||
+    !/^\/objects\/[A-Za-z0-9._\-/]+$/.test(voiceMemoUrl)
+  ) {
+    res.status(400).json({ error: "voiceMemoUrl must be a valid object path" });
+    return;
+  }
+  const [updated] = await db
+    .update(hangs)
+    .set({ recapVoiceMemoUrl: voiceMemoUrl })
+    .where(eq(hangs.id, id))
+    .returning();
+  const signed = await withSignedMemoUrl(updated);
+  res.json(signed);
 });
 
 // GET /hangs/:id/ics — download iCalendar file for confirmed hang

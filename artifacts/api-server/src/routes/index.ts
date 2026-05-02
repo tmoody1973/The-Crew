@@ -8,6 +8,7 @@ import venuesRouter from "./venues";
 import hangLogsRouter from "./hangLogs";
 import claudeRouter from "./claude";
 import seedRouter from "./seed";
+import storageRouter from "./storage";
 
 const router: IRouter = Router();
 
@@ -20,5 +21,6 @@ router.use(venuesRouter);
 router.use(hangLogsRouter);
 router.use(claudeRouter);
 router.use(seedRouter);
+router.use(storageRouter);
 
 export default router;

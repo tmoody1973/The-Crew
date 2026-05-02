@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
+import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 
 import { useColors } from "@/hooks/useColors";
 import { HallHoursRuler } from "@/components/HallHoursRuler";
@@ -177,6 +178,14 @@ export default function HangRecapScreen() {
             </View>
           ) : null}
 
+          {hang.recapVoiceMemoUrl ? (
+            <View style={{ paddingHorizontal: 22, paddingTop: 18 }}>
+              <Eyebrow>VOICE MEMO</Eyebrow>
+              <View style={{ height: 8 }} />
+              <VoiceMemoPlayer url={hang.recapVoiceMemoUrl} />
+            </View>
+          ) : null}
+
           <View style={styles.updatesWrap}>
             <View style={{ paddingHorizontal: 22 }}>
               <Eyebrow>HALL HOURS LEDGER</Eyebrow>
@@ -275,12 +284,17 @@ export default function HangRecapScreen() {
         </View>
 
         <View style={{ paddingHorizontal: 22, paddingTop: 14 }}>
+          {hang.recapVoiceMemoUrl ? (
+            <VoiceMemoPlayer url={hang.recapVoiceMemoUrl} />
+          ) : null}
           <TouchableOpacity
             style={[styles.voiceMemoBtn, { borderColor: colors.terracotta }]}
             onPress={() => router.push(`/hang/${id}/voice-memo` as Href)}
           >
             <Text style={[styles.voiceMemoText, { color: colors.terracotta }]}>
-              ◆ PRO · DICTATE A 30-SECOND MEMO →
+              {hang.recapVoiceMemoUrl
+                ? "◆ PRO · RE-RECORD MEMO →"
+                : "◆ PRO · DICTATE A 30-SECOND MEMO →"}
             </Text>
           </TouchableOpacity>
         </View>
@@ -348,6 +362,84 @@ export default function HangRecapScreen() {
     </>
   );
 }
+
+function VoiceMemoPlayer({ url }: { url: string }) {
+  const colors = useColors();
+  const player = useAudioPlayer({ uri: url });
+  const status = useAudioPlayerStatus(player);
+
+  const togglePlayback = () => {
+    if (status.playing) {
+      player.pause();
+    } else {
+      if (status.didJustFinish || (status.duration > 0 && status.currentTime >= status.duration)) {
+        player.seekTo(0);
+      }
+      player.play();
+    }
+  };
+
+  const fmt = (s: number) => {
+    if (!Number.isFinite(s) || s < 0) s = 0;
+    const total = Math.floor(s);
+    const m = Math.floor(total / 60);
+    const sec = total % 60;
+    return `${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
+  };
+
+  const total = status.duration > 0 ? status.duration : 30;
+  const progress = total > 0 ? Math.min(1, Math.max(0, status.currentTime / total)) : 0;
+
+  return (
+    <View style={[playerStyles.wrap, { borderColor: colors.ink2 }]} testID="voice-memo-player">
+      <TouchableOpacity
+        onPress={togglePlayback}
+        style={[playerStyles.btn, { borderColor: colors.terracotta }]}
+        testID="voice-memo-play-btn"
+      >
+        <Text style={[playerStyles.btnText, { color: colors.terracotta }]}>
+          {status.playing ? "■" : "▶"}
+        </Text>
+      </TouchableOpacity>
+      <View style={{ flex: 1 }}>
+        <View style={[playerStyles.track, { backgroundColor: colors.ink2 }]}>
+          <View
+            style={[
+              playerStyles.fill,
+              { backgroundColor: colors.terracotta, width: `${progress * 100}%` },
+            ]}
+          />
+        </View>
+        <Text style={[playerStyles.time, { color: colors.stone }]}>
+          {fmt(status.currentTime)} / {fmt(total)}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+const playerStyles = StyleSheet.create({
+  wrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 12,
+    borderWidth: 1,
+    marginBottom: 10,
+  },
+  btn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  btnText: { fontSize: 16, fontFamily: SERIF, lineHeight: 18 },
+  track: { height: 3, borderRadius: 2, overflow: "hidden" },
+  fill: { height: 3 },
+  time: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.4, marginTop: 6 },
+});
 
 const styles = StyleSheet.create({
   container: { flex: 1 },

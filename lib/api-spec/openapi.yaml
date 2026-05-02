@@ -24,6 +24,8 @@ tags:
     description: Milwaukee venue scoring
   - name: claude
     description: Claude AI operations
+  - name: storage
+    description: Object storage uploads
 paths:
   /healthz:
     get:
@@ -453,6 +455,57 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+
+  /hangs/{id}/voice-memo:
+    post:
+      operationId: attachHangVoiceMemo
+      tags: [hangs]
+      summary: Attach a recorded voice memo to a hang
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttachVoiceMemoBody"
+      responses:
+        "200":
+          description: Updated hang
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Hang"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  # ── Storage ───────────────────────────────────────────────────────────────
+  /storage/uploads/request-url:
+    post:
+      operationId: requestUploadUrl
+      tags: [storage]
+      summary: Request a presigned URL for direct file upload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequestUploadUrlBody"
+      responses:
+        "200":
+          description: Presigned URL and storage path
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RequestUploadUrlResponse"
 
   # ── Invitations ───────────────────────────────────────────────────────────
   /invitations:
@@ -1111,6 +1164,9 @@ components:
         recapNote:
           type: string
           nullable: true
+        recapVoiceMemoUrl:
+          type: string
+          nullable: true
         recappedAt:
           type: string
           format: date-time
@@ -1162,6 +1218,9 @@ components:
           type: string
           nullable: true
         recapNote:
+          type: string
+          nullable: true
+        recapVoiceMemoUrl:
           type: string
           nullable: true
         recappedAt:
@@ -1240,10 +1299,59 @@ components:
           type: string
         recapPhotoUrl:
           type: string
+        recapVoiceMemoUrl:
+          type: string
         durationMinutes:
           type: integer
       required:
         - durationMinutes
+
+    AttachVoiceMemoBody:
+      type: object
+      properties:
+        voiceMemoUrl:
+          type: string
+      required:
+        - voiceMemoUrl
+
+    RequestUploadUrlBody:
+      type: object
+      properties:
+        name:
+          type: string
+        size:
+          type: integer
+        contentType:
+          type: string
+      required:
+        - name
+        - size
+        - contentType
+
+    RequestUploadUrlResponse:
+      type: object
+      properties:
+        uploadURL:
+          type: string
+        objectPath:
+          type: string
+        metadata:
+          type: object
+          properties:
+            name:
+              type: string
+            size:
+              type: integer
+            contentType:
+              type: string
+          required:
+            - name
+            - size
+            - contentType
+      required:
+        - uploadURL
+        - objectPath
+        - metadata
 
     HangRecapResult:
       type: object

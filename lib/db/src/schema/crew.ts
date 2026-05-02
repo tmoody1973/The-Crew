@@ -142,6 +142,7 @@ export const hangs = pgTable("hangs", {
   status: hangStatusEnum("status").default("draft").notNull(),
   recapPhotoUrl: text("recap_photo_url"),
   recapNote: text("recap_note"),
+  recapVoiceMemoUrl: text("recap_voice_memo_url"),
   recappedAt: timestamp("recapped_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()
@@ -153,6 +154,7 @@ export const insertHangSchema = createInsertSchema(hangs).omit({
   createdAt: true,
   recapPhotoUrl: true,
   recapNote: true,
+  recapVoiceMemoUrl: true,
   recappedAt: true,
 });
 export type Hang = typeof hangs.$inferSelect;

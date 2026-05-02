@@ -283,6 +283,7 @@ export interface Hang {
   status: HangStatus;
   recapPhotoUrl?: string | null;
   recapNote?: string | null;
+  recapVoiceMemoUrl?: string | null;
   recappedAt?: string | null;
   createdAt: string;
 }
@@ -369,6 +370,7 @@ export interface HangWithInvitations {
   status: HangWithInvitationsStatus;
   recapPhotoUrl?: string | null;
   recapNote?: string | null;
+  recapVoiceMemoUrl?: string | null;
   recappedAt?: string | null;
   createdAt: string;
   invitations: InvitationWithContact[];
@@ -450,7 +452,30 @@ export interface UpdateHangBody {
 export interface HangRecapBody {
   recapNote?: string;
   recapPhotoUrl?: string;
+  recapVoiceMemoUrl?: string;
   durationMinutes: number;
+}
+
+export interface AttachVoiceMemoBody {
+  voiceMemoUrl: string;
+}
+
+export interface RequestUploadUrlBody {
+  name: string;
+  size: number;
+  contentType: string;
+}
+
+export type RequestUploadUrlResponseMetadata = {
+  name: string;
+  size: number;
+  contentType: string;
+};
+
+export interface RequestUploadUrlResponse {
+  uploadURL: string;
+  objectPath: string;
+  metadata: RequestUploadUrlResponseMetadata;
 }
 
 export interface HallHoursUpdate {
