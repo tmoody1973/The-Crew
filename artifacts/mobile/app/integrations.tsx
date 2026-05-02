@@ -243,6 +243,36 @@ export default function IntegrationsScreen() {
     [loadState],
   );
 
+  const confirmDisconnect = useCallback(
+    (intg: IntegrationDef, email?: string | null) => {
+      const doDisconnect = async () => {
+        setBusyId(intg.id);
+        try {
+          await disconnectIntegration(intg.id);
+          await loadState();
+        } catch {
+          showAlert(intg.name, "Could not disconnect. Please try again.");
+        } finally {
+          setBusyId(null);
+        }
+      };
+      const message = email
+        ? `Disconnect ${email} from ${intg.name}?`
+        : `Disconnect ${intg.name}?`;
+      if (Platform.OS === "web") {
+        if (typeof window !== "undefined" && window.confirm(message)) {
+          void doDisconnect();
+        }
+        return;
+      }
+      Alert.alert(intg.name, message, [
+        { text: "Cancel", style: "cancel" },
+        { text: "Disconnect", style: "destructive", onPress: () => void doDisconnect() },
+      ]);
+    },
+    [loadState],
+  );
+
   const handleToggle = useCallback(
     async (intg: IntegrationDef, nextValue: boolean) => {
       if (!userId) {
@@ -363,12 +393,31 @@ export default function IntegrationsScreen() {
                   const proLocked = sec.key === "pro" && !isProActive;
                   const isBusy = busyId === intg.id;
                   const interactive = sec.key !== "impossible" && !isInfra;
+                  const googleEmail =
+                    remote?.oauth === "google" && connected
+                      ? ((remote.metadata as { email?: string | null } | null)?.email ?? null)
+                      : null;
+                  const canLongPressDisconnect =
+                    interactive && connected && remote?.oauth === "google" && !isBusy;
                   return (
                     <React.Fragment key={intg.id}>
-                      <View style={styles.row}>
+                      <Pressable
+                        style={styles.row}
+                        onLongPress={
+                          canLongPressDisconnect
+                            ? () => confirmDisconnect(intg, googleEmail)
+                            : undefined
+                        }
+                        delayLongPress={400}
+                      >
                         <View style={{ flex: 1 }}>
                           <Text style={[styles.name, { color: colors.paper }]}>{intg.name}</Text>
                           <Text style={[styles.blurb, { color: colors.stone }]}>{intg.blurb}</Text>
+                          {googleEmail ? (
+                            <Text style={[styles.email, { color: colors.paper }]}>
+                              {googleEmail} · long-press to disconnect
+                            </Text>
+                          ) : null}
                         </View>
                         {isInfra ? (
                           <Text style={[styles.status, { color: colors.stone }]}>
@@ -408,7 +457,7 @@ export default function IntegrationsScreen() {
                             ios_backgroundColor={colors.ink3}
                           />
                         )}
-                      </View>
+                      </Pressable>
                       <HairlineDivider />
                     </React.Fragment>
                   );
@@ -428,5 +477,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", paddingVertical: 14, gap: 12 },
   name: { fontSize: 16, fontFamily: SERIF, letterSpacing: -0.2 },
   blurb: { fontSize: 12, fontFamily: SERIF_ITALIC, marginTop: 4, lineHeight: 17 },
+  email: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 0.4, marginTop: 4 },
   status: { fontSize: 9, fontFamily: INTER_SB, letterSpacing: 1.6 },
 });
