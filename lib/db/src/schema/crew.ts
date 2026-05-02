@@ -144,6 +144,7 @@ export const hangs = pgTable("hangs", {
   recapNote: text("recap_note"),
   recapVoiceMemoUrl: text("recap_voice_memo_url"),
   recappedAt: timestamp("recapped_at", { withTimezone: true }),
+  gcalEventId: text("gcal_event_id"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()
     .notNull(),

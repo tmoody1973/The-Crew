@@ -14,6 +14,7 @@ import {
   verifyState,
   type GoogleScope,
 } from "../lib/googleOauth";
+import { pushHangToGoogleCalendar } from "../lib/googleCalendar";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
@@ -150,61 +151,27 @@ router.post(
   async (req, res) => {
     const userId = getUserId(req);
     const id = parseInt(String(req.params.id));
-    const [hang] = await db
-      .select()
-      .from(hangs)
-      .where(and(eq(hangs.id, id), eq(hangs.hostUserId, userId)));
-    if (!hang) {
-      res.status(404).json({ error: "Hang not found" });
+    const result = await pushHangToGoogleCalendar(userId, id);
+    if (result.ok) {
+      res.json({ eventId: result.eventId, eventUrl: result.eventUrl });
       return;
     }
-    if (!hang.scheduledAt) {
-      res.status(400).json({ error: "Hang has no scheduled time yet" });
-      return;
+    switch (result.reason) {
+      case "not_found":
+        res.status(404).json({ error: "Hang not found" });
+        return;
+      case "no_scheduled_at":
+        res.status(400).json({ error: "Hang has no scheduled time yet" });
+        return;
+      case "not_connected":
+        res.status(400).json({ error: "Google Calendar is not connected" });
+        return;
+      case "api_error":
+        res
+          .status(502)
+          .json({ error: "Google Calendar API failed", detail: result.detail });
+        return;
     }
-    const start = new Date(hang.scheduledAt);
-    const end = new Date(
-      start.getTime() + (hang.durationMinutes ?? 90) * 60 * 1000,
-    );
-    const summary = hang.placeName
-      ? `Hang at ${hang.placeName}`
-      : "Hang (via The Crew)";
-    const event = {
-      summary,
-      location: hang.placeAddress ?? undefined,
-      description:
-        hang.recapNote ??
-        `A hang scheduled via The Crew. Vibe: ${hang.vibe ?? "chill"}.`,
-      start: { dateTime: start.toISOString() },
-      end: { dateTime: end.toISOString() },
-    };
-    const r = await googleApiCall(userId, "calendar", (accessToken) =>
-      fetch(
-        "https://www.googleapis.com/calendar/v3/calendars/primary/events",
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-            "content-type": "application/json",
-          },
-          body: JSON.stringify(event),
-        },
-      ),
-    );
-    if (!r) {
-      res.status(400).json({ error: "Google Calendar is not connected" });
-      return;
-    }
-    if (!r.ok) {
-      const txt = await r.text();
-      logger.warn({ status: r.status, body: txt }, "Google Calendar API error");
-      res
-        .status(502)
-        .json({ error: "Google Calendar API failed", detail: txt.slice(0, 300) });
-      return;
-    }
-    const json = (await r.json()) as { id?: string; htmlLink?: string };
-    res.json({ eventId: json.id ?? "", eventUrl: json.htmlLink ?? "" });
   },
 );
 

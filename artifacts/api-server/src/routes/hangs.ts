@@ -7,6 +7,8 @@ import { anthropic } from "@workspace/integrations-anthropic-ai";
 import { requireAuth, getUserId } from "../lib/auth";
 import { buildIcsFromHang } from "../lib/ics";
 import { ObjectStorageService } from "../lib/objectStorage";
+import { pushHangToGoogleCalendar } from "../lib/googleCalendar";
+import { logger } from "../lib/logger";
 
 const objectStorage = new ObjectStorageService();
 
@@ -204,20 +206,46 @@ router.patch("/hangs/:id", requireAuth, async (req, res) => {
     vibe: "chill" | "catch_up" | "activity" | "celebration";
     status: "draft" | "sent" | "confirmed" | "completed" | "cancelled";
   }>;
+  // Only overwrite fields the client actually sent. Otherwise a PATCH that
+  // just flips status to "confirmed" would null out scheduledAt (and skip
+  // the auto-push below because the helper requires a scheduled time).
+  const patch: Partial<typeof hangs.$inferInsert> = {};
+  if (placeName !== undefined) patch.placeName = placeName;
+  if (placeAddress !== undefined) patch.placeAddress = placeAddress;
+  if (placeId !== undefined) patch.placeId = placeId;
+  if (placeKind !== undefined) patch.placeKind = placeKind;
+  if (scheduledAt !== undefined) patch.scheduledAt = safeParseDate(scheduledAt);
+  if (durationMinutes !== undefined) patch.durationMinutes = durationMinutes;
+  if (vibe !== undefined) patch.vibe = vibe;
+  if (status !== undefined) patch.status = status;
+
   const [updated] = await db
     .update(hangs)
-    .set({
-      placeName,
-      placeAddress,
-      placeId,
-      placeKind,
-      scheduledAt: safeParseDate(scheduledAt),
-      durationMinutes,
-      vibe,
-      status,
-    })
+    .set(patch)
     .where(eq(hangs.id, id))
     .returning();
+
+  // Auto-push to Google Calendar when the hang transitions into "confirmed".
+  // Best-effort: never fail the PATCH if Google is unreachable or the user
+  // hasn't connected calendar — they can still use the manual "→ G·CAL" button.
+  if (
+    status === "confirmed" &&
+    existing.status !== "confirmed" &&
+    updated?.scheduledAt
+  ) {
+    try {
+      const result = await pushHangToGoogleCalendar(userId, id);
+      if (!result.ok && result.reason !== "not_connected") {
+        logger.warn(
+          { hangId: id, reason: result.reason, status: result.status },
+          "Auto-push to Google Calendar failed",
+        );
+      }
+    } catch (err) {
+      logger.warn({ err, hangId: id }, "Auto-push to Google Calendar threw");
+    }
+  }
+
   res.json(updated);
 });
 
