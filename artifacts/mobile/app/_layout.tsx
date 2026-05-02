@@ -77,7 +77,14 @@ function RootLayoutNav() {
       <Stack.Screen name="hang/new" options={{ presentation: "modal" }} />
       <Stack.Screen name="hang/[id]" options={{}} />
       <Stack.Screen name="hang/[id]/recap" options={{ presentation: "modal" }} />
+      <Stack.Screen name="hang/[id]/reply/[contactId]" options={{ presentation: "modal" }} />
+      <Stack.Screen name="hang/[id]/voice-memo" options={{ presentation: "modal" }} />
       <Stack.Screen name="r/[token]" options={{ headerShown: false }} />
+      <Stack.Screen name="contacts" options={{ presentation: "card" }} />
+      <Stack.Screen name="drift" options={{ presentation: "card" }} />
+      <Stack.Screen name="onboarding" options={{ headerShown: false, presentation: "card" }} />
+      <Stack.Screen name="paywall" options={{ presentation: "modal", headerShown: false }} />
+      <Stack.Screen name="integrations" options={{ presentation: "card" }} />
     </Stack>
   );
 }

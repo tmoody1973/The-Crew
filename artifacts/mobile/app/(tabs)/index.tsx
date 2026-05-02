@@ -1,13 +1,16 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useMemo } from "react";
 import {
   View,
+  Text,
   StyleSheet,
-  FlatList,
+  SectionList,
   TouchableOpacity,
   ActivityIndicator,
   RefreshControl,
   Platform,
+  TextInput,
   Alert,
+  ScrollView,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -15,54 +18,37 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import * as Contacts from "expo-contacts";
 
-import { ContactCard, type ContactSummary } from "@/components/ContactCard";
-import { HairlineDivider } from "@/components/HairlineDivider";
-import { MonogramTile } from "@/components/MonogramTile";
-import { PT } from "@/components/PT";
-import { StatusBarRow } from "@/components/StatusBarRow";
-import { useAppContext } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
+import { ContactCard, type ContactSummary } from "@/components/ContactCard";
+import { StatusBar9to41 } from "@/components/StatusBar9to41";
+import { PrintHeader } from "@/components/PrintHeader";
+import { HairlineDivider } from "@/components/HairlineDivider";
+import { DottedDivider } from "@/components/DottedDivider";
+import { Eyebrow } from "@/components/Eyebrow";
+import { SERIF, INTER_SB, INTER_MED } from "@/constants/fonts";
 import { listContacts, importContacts } from "@workspace/api-client-react";
 
-const FILTERS = [
-  { value: "drift", label: "Drift" },
-  { value: "inner_5", label: "Inner 5" },
-  { value: "sympathy_15", label: "Sympathy 15" },
-  { value: "affinity_50", label: "Affinity 50" },
-] as const;
-type Filter = (typeof FILTERS)[number]["value"];
+const FILTER_OPTIONS = ["all", "drift", "inner_5", "sympathy_15", "affinity_50"] as const;
+type FilterOption = (typeof FILTER_OPTIONS)[number];
+
+const FILTER_LABEL: Record<FilterOption, string> = {
+  all: "ALL",
+  drift: "DRIFT",
+  inner_5: "INNER 5",
+  sympathy_15: "SYMPATHY 15",
+  affinity_50: "AFFINITY 50",
+};
 
 const TIER_THRESHOLDS: Record<string, number> = {
-  inner_5: 14,
-  sympathy_15: 30,
+  inner_5: 21,
+  sympathy_15: 45,
   affinity_50: 90,
   unranked: 180,
 };
 
-function applyFilter(contacts: ContactSummary[], filter: Filter): ContactSummary[] {
-  if (filter === "drift") {
-    return [...contacts].sort(
-      (a, b) => (b.daysSinceLastHang ?? 0) - (a.daysSinceLastHang ?? 0),
-    );
-  }
-  return contacts.filter((c) => c.tier === filter);
-}
-
-function findMostDrifted(contacts: ContactSummary[]): ContactSummary | null {
-  const inner = contacts.filter((c) => c.tier === "inner_5");
-  const pool = inner.length > 0 ? inner : contacts;
-  let worst: ContactSummary | null = null;
-  let worstScore = -Infinity;
-  for (const c of pool) {
-    const days = c.daysSinceLastHang ?? 0;
-    const threshold = TIER_THRESHOLDS[c.tier] ?? 30;
-    const overshoot = days - threshold;
-    if (overshoot > worstScore && days > threshold) {
-      worst = c;
-      worstScore = overshoot;
-    }
-  }
-  return worst;
+function isDrifting(c: ContactSummary): boolean {
+  if (c.daysSinceLastHang == null) return false;
+  return c.daysSinceLastHang > (TIER_THRESHOLDS[c.tier] ?? 90);
 }
 
 export default function CrewScreen() {
@@ -70,8 +56,8 @@ export default function CrewScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
-  const { user } = useAppContext();
-  const [filter, setFilter] = useState<Filter>("drift");
+  const [filter, setFilter] = useState<FilterOption>("all");
+  const [search, setSearch] = useState("");
 
   const { data, isLoading, refetch, isRefetching } = useQuery({
     queryKey: ["contacts"],
@@ -92,13 +78,48 @@ export default function CrewScreen() {
   });
 
   const contacts = (data ?? []) as ContactSummary[];
-  const filtered = applyFilter(contacts, filter);
-  const drifted = findMostDrifted(contacts);
+  const filtered = contacts.filter((c) =>
+    c.name.toLowerCase().includes(search.toLowerCase()),
+  );
 
-  const handlePlanHang = useCallback(async () => {
-    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.push("/hang/new");
-  }, [router]);
+  const drifting = useMemo(
+    () => filtered.filter(isDrifting).sort((a, b) => (b.daysSinceLastHang ?? 0) - (a.daysSinceLastHang ?? 0)),
+    [filtered],
+  );
+
+  const sections = useMemo(() => {
+    const result: { title: string; data: ContactSummary[] }[] = [];
+
+    if (filter === "drift") {
+      if (drifting.length > 0) {
+        result.push({ title: "DRIFTING ↑", data: drifting });
+      }
+      return result;
+    }
+
+    if (filter === "inner_5" || filter === "sympathy_15" || filter === "affinity_50") {
+      const data = filtered
+        .filter((c) => c.tier === filter)
+        .sort((a, b) => a.name.localeCompare(b.name));
+      if (data.length) result.push({ title: FILTER_LABEL[filter], data });
+      return result;
+    }
+
+    if (drifting.length > 0) {
+      result.push({ title: "DRIFTING ↑", data: drifting });
+    }
+    const others = filtered.filter((c) => !isDrifting(c));
+    const grouped: Record<string, ContactSummary[]> = {};
+    for (const c of [...others].sort((a, b) => a.name.localeCompare(b.name))) {
+      const letter = (c.name[0] ?? "?").toUpperCase();
+      grouped[letter] ??= [];
+      grouped[letter].push(c);
+    }
+    for (const letter of Object.keys(grouped).sort()) {
+      result.push({ title: letter, data: grouped[letter] });
+    }
+    return result;
+  }, [filtered, drifting, filter]);
 
   const handleAddContact = useCallback(async () => {
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -106,14 +127,15 @@ export default function CrewScreen() {
   }, [router]);
 
   const handleImportContacts = useCallback(async () => {
+    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (Platform.OS === "web") {
-      handleAddContact();
+      Alert.alert("Not available on web", "Contact import requires the iOS or Android app.");
       return;
     }
     try {
       const { status } = await Contacts.requestPermissionsAsync();
       if (status !== "granted") {
-        handleAddContact();
+        Alert.alert("Permission needed", "Please allow contact access in Settings to import.");
         return;
       }
       const { data: phoneContacts } = await Contacts.getContactsAsync({
@@ -135,75 +157,100 @@ export default function CrewScreen() {
           photoUrl: c.image?.uri ?? undefined,
         }));
       if (candidates.length === 0) {
-        handleAddContact();
+        Alert.alert("No importable contacts", "We couldn't find any contacts with name + phone/email.");
         return;
       }
       Alert.alert(
         "Import contacts",
         `Found ${candidates.length} contact(s). Add to your Crew?`,
         [
-          { text: "Add manually instead", onPress: handleAddContact },
           { text: "Cancel", style: "cancel" },
           { text: "Import", onPress: () => importMutation.mutate({ contacts: candidates }) },
         ],
       );
-    } catch {
-      handleAddContact();
+    } catch (e) {
+      console.warn("contacts import error", e);
+      Alert.alert("Error", "Could not read contacts.");
     }
-  }, [importMutation, handleAddContact]);
+  }, [importMutation]);
 
-  const handleAddPress = () => {
-    if (Platform.OS === "web") {
-      handleAddContact();
-    } else {
-      Alert.alert("Add to Crew", undefined, [
-        { text: "Import from phone", onPress: handleImportContacts },
-        { text: "Add manually", onPress: handleAddContact },
-        { text: "Cancel", style: "cancel" },
-      ]);
-    }
-  };
-
-  const topPad = Platform.OS === "web" ? 8 : insets.top;
+  const topPad = Platform.OS === "web" ? 32 : insets.top;
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.ink, paddingTop: topPad }]}>
-      <StatusBarRow />
+    <View style={[styles.container, { backgroundColor: colors.ink }]}>
+      <View style={{ paddingTop: topPad }}>
+        <StatusBar9to41 />
+      </View>
 
-      {/* Title row */}
-      <View style={styles.titleRow}>
-        <PT preset="serifDisplay">the Crew.</PT>
-        <TouchableOpacity onPress={handleAddPress} accessibilityLabel="Add to Crew">
-          <MonogramTile name={user?.name ?? "TM"} />
+      <PrintHeader
+        title="The Crew"
+        eyebrow="No. 01 — YOUR CIRCLE"
+        meta={`${contacts.length} contacts · ${drifting.length} drifting`}
+        right={
+          <TouchableOpacity onPress={handleAddContact} testID="add-contact-btn">
+            <Text style={[styles.addGlyph, { color: colors.terracotta }]}>+</Text>
+          </TouchableOpacity>
+        }
+      />
+
+      <View style={styles.shortcutRow}>
+        <TouchableOpacity onPress={() => router.push("/contacts")} hitSlop={8}>
+          <Text style={[styles.shortcut, { color: colors.stone }]}>VIEW DIRECTORY →</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => router.push("/drift")} hitSlop={8}>
+          <Text style={[styles.shortcut, { color: drifting.length > 0 ? colors.terracotta : colors.stone }]}>
+            DRIFT ({drifting.length}) →
+          </Text>
         </TouchableOpacity>
       </View>
 
-      <View style={styles.captionRow}>
-        <PT preset="meta" color={colors.stone}>
-          {contacts.length} people. sorted by drift.
-        </PT>
+      <View style={styles.searchRow}>
+        <Text style={[styles.searchPrefix, { color: colors.stone }]}>FIND.</Text>
+        <TextInput
+          value={search}
+          onChangeText={setSearch}
+          placeholder="search by name…"
+          placeholderTextColor={colors.stone}
+          style={[styles.searchInput, { color: colors.paper, borderBottomColor: colors.ink2 }]}
+        />
+        {Platform.OS !== "web" && (
+          <TouchableOpacity onPress={handleImportContacts} disabled={importMutation.isPending}>
+            {importMutation.isPending ? (
+              <ActivityIndicator size="small" color={colors.terracotta} />
+            ) : (
+              <Text style={[styles.searchPrefix, { color: colors.terracotta }]}>IMPORT</Text>
+            )}
+          </TouchableOpacity>
+        )}
       </View>
 
-      {/* Filter chips: text-only with terracotta underline on active */}
-      <View style={styles.filterRow}>
-        {FILTERS.map((f) => {
-          const active = filter === f.value;
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.sortRow}
+      >
+        {FILTER_OPTIONS.map((s, idx) => {
+          const active = filter === s;
           return (
-            <TouchableOpacity
-              key={f.value}
-              onPress={() => setFilter(f.value)}
-              style={[
-                styles.filterChip,
-                active && { borderBottomColor: colors.terracotta, borderBottomWidth: 1 },
-              ]}
-            >
-              <PT preset="meta" color={active ? colors.paper : colors.stone}>
-                {f.label}
-              </PT>
-            </TouchableOpacity>
+            <React.Fragment key={s}>
+              {idx > 0 ? <Text style={[styles.sortSep, { color: colors.ink3 }]}>·</Text> : null}
+              <TouchableOpacity onPress={() => setFilter(s)} style={styles.sortItem}>
+                <Text
+                  style={[
+                    styles.sortText,
+                    { color: active ? colors.terracotta : colors.stone },
+                  ]}
+                >
+                  {FILTER_LABEL[s]}
+                </Text>
+                {active ? (
+                  <View style={[styles.sortRule, { backgroundColor: colors.terracotta }]} />
+                ) : null}
+              </TouchableOpacity>
+            </React.Fragment>
           );
         })}
-      </View>
+      </ScrollView>
 
       <HairlineDivider />
 
@@ -211,76 +258,48 @@ export default function CrewScreen() {
         <View style={styles.center}>
           <ActivityIndicator color={colors.terracotta} />
         </View>
-      ) : contacts.length === 0 ? (
+      ) : sections.length === 0 ? (
         <View style={styles.center}>
-          <PT preset="serifTitle" align="center">
-            no one in the Crew yet.
-          </PT>
-          <PT preset="serifBody" color={colors.stone} align="center" style={styles.emptyBody}>
-            import from your phone or add a friend manually to start tracking Hall hours.
-          </PT>
-          <TouchableOpacity onPress={handleAddPress} style={styles.emptyCta}>
-            <PT preset="cta" color={colors.terracotta}>
-              + add someone  →
-            </PT>
+          <Text style={[styles.emptyTitle, { color: colors.paper }]}>No one yet.</Text>
+          <Text style={[styles.emptyText, { color: colors.stone }]}>
+            Import from your phone or add a friend manually to start tracking Hall hours.
+          </Text>
+          <TouchableOpacity
+            style={[styles.emptyBtn, { borderColor: colors.terracotta }]}
+            onPress={handleAddContact}
+          >
+            <Text style={[styles.emptyBtnText, { color: colors.terracotta }]}>ADD MANUALLY →</Text>
           </TouchableOpacity>
         </View>
       ) : (
-        <>
-          {/* DRIFTING ↑ banner — most-drifted Inner 5 contact */}
-          {drifted && filter === "drift" && (
-            <TouchableOpacity
-              style={styles.driftBanner}
-              onPress={() => router.push(`/contact/${drifted.id}`)}
-              activeOpacity={0.7}
-            >
-              <View style={styles.driftHeader}>
-                <PT preset="cta" color={colors.terracotta}>
-                  Drifting ↑
-                </PT>
-              </View>
-              <PT preset="serifTitle" style={styles.driftName}>
-                {drifted.name.toLowerCase()}.
-              </PT>
-              <PT preset="serifItalic" color={colors.stone} style={styles.driftSub}>
-                {drifted.daysSinceLastHang ?? 0} days · {drifted.tier === "inner_5" ? "Inner 5" : drifted.tier.replace("_", " ")}. Long overdue.
-              </PT>
-            </TouchableOpacity>
+        <SectionList
+          sections={sections}
+          keyExtractor={(c) => c.id.toString()}
+          stickySectionHeadersEnabled={false}
+          contentContainerStyle={{ paddingBottom: insets.bottom + 100 }}
+          ItemSeparatorComponent={() => <HairlineDivider />}
+          renderSectionHeader={({ section }) => (
+            <View style={[styles.sectionHeader, { backgroundColor: colors.ink }]}>
+              <Eyebrow color={section.title.startsWith("DRIFTING") ? colors.terracotta : colors.stone}>
+                {section.title}
+              </Eyebrow>
+              <View style={{ height: 8 }} />
+              {section.title.startsWith("DRIFTING") ? <DottedDivider /> : <HairlineDivider />}
+            </View>
           )}
-
-          <FlatList
-            data={filtered}
-            keyExtractor={(c) => c.id.toString()}
-            renderItem={({ item }) => (
-              <ContactCard
-                contact={item}
-                onPress={() => router.push(`/contact/${item.id}`)}
-              />
-            )}
-            ItemSeparatorComponent={() => <HairlineDivider />}
-            ListHeaderComponent={drifted && filter === "drift" ? <HairlineDivider /> : null}
-            contentContainerStyle={{ paddingBottom: insets.bottom + 100 }}
-            refreshControl={
-              <RefreshControl
-                refreshing={isRefetching}
-                onRefresh={refetch}
-                tintColor={colors.terracotta}
-              />
-            }
-            showsVerticalScrollIndicator={false}
-          />
-        </>
-      )}
-
-      {/* Footer CTA: + PLAN A HANG → */}
-      {contacts.length > 0 && (
-        <View style={[styles.footerCta, { borderTopColor: colors.ink2, paddingBottom: insets.bottom + 70 }]}>
-          <TouchableOpacity onPress={handlePlanHang} style={styles.footerInner}>
-            <PT preset="cta" color={colors.terracotta}>
-              + plan a hang  →
-            </PT>
-          </TouchableOpacity>
-        </View>
+          renderSectionFooter={() => <View style={{ height: 18 }} />}
+          renderItem={({ item }) => (
+            <ContactCard
+              contact={item}
+              onPress={() => router.push(`/contact/${item.id}`)}
+              drifting={isDrifting(item)}
+            />
+          )}
+          refreshControl={
+            <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={colors.terracotta} />
+          }
+          showsVerticalScrollIndicator={false}
+        />
       )}
     </View>
   );
@@ -288,64 +307,64 @@ export default function CrewScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  titleRow: {
+  addGlyph: { fontSize: 36, fontFamily: SERIF, lineHeight: 36 },
+  searchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 22,
+    paddingTop: 14,
+    paddingBottom: 4,
+    gap: 12,
+  },
+  searchPrefix: {
+    fontSize: 10,
+    fontFamily: INTER_SB,
+    letterSpacing: 1.6,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 15,
+    fontFamily: SERIF,
+    paddingVertical: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  sortRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 22,
+    paddingVertical: 14,
+    gap: 12,
+  },
+  sortItem: { paddingBottom: 4 },
+  sortText: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.8 },
+  sortSep: { fontSize: 14, paddingHorizontal: 2 },
+  sortRule: { height: 1, marginTop: 4, width: "100%" },
+  shortcutRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 20,
+    paddingHorizontal: 22,
+    paddingTop: 12,
+  },
+  shortcut: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.6 },
+  sectionHeader: {
+    paddingHorizontal: 22,
     paddingTop: 18,
-  },
-  captionRow: {
-    paddingHorizontal: 20,
-    paddingTop: 6,
-    paddingBottom: 18,
-  },
-  filterRow: {
-    flexDirection: "row",
-    paddingHorizontal: 16,
-    gap: 4,
-    paddingBottom: 14,
-  },
-  filterChip: {
-    paddingHorizontal: 6,
-    paddingVertical: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: "transparent",
-  },
-  driftBanner: {
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    gap: 4,
-  },
-  driftHeader: {
-    flexDirection: "row",
-  },
-  driftName: {
-    fontSize: 24,
-    lineHeight: 28,
-  },
-  driftSub: {
-    fontSize: 14,
-    lineHeight: 18,
+    paddingBottom: 0,
   },
   center: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 32,
-    gap: 12,
+    gap: 14,
+    paddingHorizontal: 40,
   },
-  emptyBody: { fontSize: 15 },
-  emptyCta: { paddingTop: 8 },
-  footerCta: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    borderTopWidth: StyleSheet.hairlineWidth,
+  emptyTitle: { fontSize: 24, fontFamily: SERIF, letterSpacing: -0.3 },
+  emptyText: { fontSize: 13, fontFamily: SERIF, textAlign: "center", lineHeight: 19, fontStyle: "italic" },
+  emptyBtn: {
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    borderWidth: 1,
+    marginTop: 8,
   },
-  footerInner: {
-    paddingVertical: 16,
-    alignItems: "center",
-  },
+  emptyBtnText: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.6 },
 });

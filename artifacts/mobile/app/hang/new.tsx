@@ -1,26 +1,21 @@
 import React, { useState, useCallback, useMemo } from "react";
 import {
   View,
+  Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
   TextInput,
   Alert,
   ActivityIndicator,
-  Platform,
 } from "react-native";
 import { useRouter, useLocalSearchParams, Stack } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 
-import { HairlineDivider } from "@/components/HairlineDivider";
-import { MonogramTile } from "@/components/MonogramTile";
-import { PT } from "@/components/PT";
-import { StatusBarRow } from "@/components/StatusBarRow";
-import { SANS_REGULAR, SERIF_REGULAR } from "@/constants/typography";
 import { useColors } from "@/hooks/useColors";
-import { VenueCard, type VenueSummary } from "@/components/VenueCard";
+import { useAppContext } from "@/context/AppContext";
 import {
   listContacts,
   createHang,
@@ -29,23 +24,30 @@ import {
   generateHangInvites,
 } from "@workspace/api-client-react";
 import type { Contact } from "@workspace/api-client-react";
+import { VenueCard, type VenueSummary } from "@/components/VenueCard";
+import { MonogramTile } from "@/components/MonogramTile";
+import { HairlineDivider } from "@/components/HairlineDivider";
+import { DottedDivider } from "@/components/DottedDivider";
+import { Eyebrow } from "@/components/Eyebrow";
+import { SERIF, SERIF_ITALIC, INTER_SB, INTER_MED } from "@/constants/fonts";
 
 const STEPS = ["crew", "place", "time", "review"] as const;
 type Step = (typeof STEPS)[number];
-const STEP_TITLES: Record<Step, string> = {
-  crew: "who?",
-  place: "where?",
-  time: "when?",
-  review: "send.",
+
+const STEP_LABELS: Record<Step, string> = {
+  crew: "CREW",
+  place: "PLACE",
+  time: "TIME",
+  review: "REVIEW",
 };
 
 type Vibe = "chill" | "catch_up" | "activity" | "celebration";
 
 const VIBE_OPTIONS: ReadonlyArray<{ value: Vibe; label: string }> = [
-  { value: "chill", label: "chill" },
-  { value: "catch_up", label: "catch-up" },
-  { value: "activity", label: "activity" },
-  { value: "celebration", label: "celebration" },
+  { value: "chill", label: "Chill" },
+  { value: "catch_up", label: "Catch Up" },
+  { value: "activity", label: "Activity" },
+  { value: "celebration", label: "Celebration" },
 ];
 
 const DURATION_OPTIONS = [60, 90, 120, 180];
@@ -55,6 +57,7 @@ export default function NewHangScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
+  useAppContext();
   const params = useLocalSearchParams<{ contactId?: string }>();
 
   const [step, setStep] = useState<Step>("crew");
@@ -73,6 +76,7 @@ export default function NewHangScreen() {
     queryKey: ["contacts"],
     queryFn: () => listContacts(),
   });
+
   const { data: venuesData, isLoading: loadingVenues } = useQuery({
     queryKey: ["venues-all"],
     queryFn: () => listVenues(),
@@ -84,6 +88,7 @@ export default function NewHangScreen() {
     const t = setTimeout(() => setDebouncedQuery(venueQuery.trim()), 300);
     return () => clearTimeout(t);
   }, [venueQuery]);
+
   const { data: searchResults, isFetching: searching } = useQuery({
     queryKey: ["venues-search", debouncedQuery],
     queryFn: () => searchVenues({ q: debouncedQuery }),
@@ -134,23 +139,32 @@ export default function NewHangScreen() {
     );
   }, [allVenues, venueQuery, searchResults]);
 
-  const toggleContact = (id: number) =>
-    setSelectedContactIds((prev) => (prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id]));
+  const toggleContact = (id: number) => {
+    setSelectedContactIds((prev) =>
+      prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id],
+    );
+  };
 
   const stepIndex = STEPS.indexOf(step);
 
   const goNext = async () => {
     if (step === "crew" && selectedContactIds.length === 0) {
-      Alert.alert("Select at least one person");
+      Alert.alert("Pick at least one person.");
       return;
     }
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if (stepIndex < STEPS.length - 1) setStep(STEPS[stepIndex + 1]);
+    if (stepIndex < STEPS.length - 1) {
+      setStep(STEPS[stepIndex + 1]);
+    }
   };
+
   const goBack = async () => {
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if (stepIndex > 0) setStep(STEPS[stepIndex - 1]);
-    else router.back();
+    if (stepIndex > 0) {
+      setStep(STEPS[stepIndex - 1]);
+    } else {
+      router.back();
+    }
   };
 
   const handleCreate = useCallback(async () => {
@@ -175,95 +189,120 @@ export default function NewHangScreen() {
     });
   }, [createMutation, placeKind, selectedVenue, customPlace, selectedContactIds, scheduledAt, durationMinutes, vibe]);
 
-  const topPad = Platform.OS === "web" ? 8 : insets.top;
-
   return (
     <>
-      <Stack.Screen options={{ headerShown: false }} />
-      <View style={[styles.container, { backgroundColor: colors.ink, paddingTop: topPad }]}>
-        <StatusBarRow />
-
-        {/* Header: ← BACK · STEP n / 4 · CANCEL */}
-        <View style={styles.headerRow}>
-          <TouchableOpacity onPress={goBack}>
-            <PT preset="meta" color={colors.stone}>
-              ← {stepIndex === 0 ? "Cancel" : "Back"}
-            </PT>
-          </TouchableOpacity>
-          <PT preset="meta" color={colors.stone}>
-            Step {stepIndex + 1} / {STEPS.length}
-          </PT>
-          <TouchableOpacity onPress={() => router.back()}>
-            <PT preset="meta" color={colors.stone}>
-              Close
-            </PT>
-          </TouchableOpacity>
+      <Stack.Screen
+        options={{
+          title: "Plan a Hang",
+          headerStyle: { backgroundColor: colors.ink },
+          headerTintColor: colors.paper,
+          headerTitleStyle: { fontFamily: SERIF, fontSize: 17 },
+        }}
+      />
+      <View style={[styles.container, { backgroundColor: colors.ink }]}>
+        <View style={styles.stepRow}>
+          {STEPS.map((s, i) => {
+            const active = i === stepIndex;
+            const past = i < stepIndex;
+            return (
+              <View key={s} style={styles.stepItem}>
+                <Text
+                  style={[
+                    styles.stepNum,
+                    { color: active ? colors.terracotta : past ? colors.paper : colors.stone },
+                  ]}
+                >
+                  {String(i + 1).padStart(2, "0")}
+                </Text>
+                <Text
+                  style={[
+                    styles.stepLabel,
+                    { color: active ? colors.terracotta : colors.stone },
+                  ]}
+                >
+                  {STEP_LABELS[s]}
+                </Text>
+                <View
+                  style={[
+                    styles.stepRule,
+                    { backgroundColor: active ? colors.terracotta : past ? colors.paper : colors.ink2 },
+                  ]}
+                />
+              </View>
+            );
+          })}
         </View>
-
-        <View style={styles.titleRow}>
-          <PT preset="serifDisplay">{STEP_TITLES[step]}</PT>
-        </View>
-
-        <HairlineDivider />
 
         <ScrollView
-          contentContainerStyle={{ paddingBottom: insets.bottom + 110 }}
+          style={styles.content}
+          contentContainerStyle={{ paddingBottom: insets.bottom + 120 }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {/* STEP 1 — CREW */}
           {step === "crew" && (
-            <>
-              <View style={styles.captionRow}>
-                <PT preset="meta" color={colors.stone}>
-                  {selectedContactIds.length} selected · sorted by drift
-                </PT>
-              </View>
+            <View style={styles.stepContent}>
+              <Eyebrow>STEP 01</Eyebrow>
+              <Text style={[styles.stepTitle, { color: colors.paper }]}>Who's coming?</Text>
+              <Text style={[styles.stepSubtitle, { color: colors.stone }]}>
+                Sorted by drift — longest unseen first.
+              </Text>
+              <View style={{ height: 6 }} />
+              <HairlineDivider />
               {loadingContacts ? (
-                <ActivityIndicator color={colors.terracotta} style={{ marginTop: 30 }} />
+                <ActivityIndicator color={colors.terracotta} style={{ marginTop: 20 }} />
               ) : (
                 contacts
                   .slice()
                   .sort(
-                    (a, b) => (b.daysSinceLastHang ?? 0) - (a.daysSinceLastHang ?? 0),
+                    (a: Contact, b: Contact) =>
+                      (b.daysSinceLastHang ?? 0) - (a.daysSinceLastHang ?? 0),
                   )
-                  .map((contact) => {
+                  .map((contact: Contact) => {
                     const selected = selectedContactIds.includes(contact.id);
                     return (
-                      <View key={contact.id}>
-                        <TouchableOpacity
-                          style={styles.contactRow}
-                          onPress={() => toggleContact(contact.id)}
-                          activeOpacity={0.65}
+                      <TouchableOpacity
+                        key={contact.id}
+                        style={styles.contactRow}
+                        onPress={() => toggleContact(contact.id)}
+                        activeOpacity={0.6}
+                      >
+                        <MonogramTile name={contact.name} size={36} accent={selected} />
+                        <View style={{ flex: 1 }}>
+                          <Text style={[styles.contactName, { color: colors.paper }]}>{contact.name}</Text>
+                          <Text style={[styles.contactMeta, { color: colors.stone }]}>
+                            {contact.daysSinceLastHang != null
+                              ? `${contact.daysSinceLastHang}D AGO`
+                              : "NEVER"}
+                            {"  ·  "}
+                            {contact.totalHallHours}H
+                          </Text>
+                        </View>
+                        <Text
+                          style={[
+                            styles.checkMark,
+                            { color: selected ? colors.terracotta : colors.stone },
+                          ]}
                         >
-                          <MonogramTile name={contact.name} active={selected} />
-                          <View style={styles.contactInfo}>
-                            <PT preset="serifBody" style={styles.contactName}>
-                              {contact.name.toLowerCase()}
-                            </PT>
-                            <PT preset="meta" color={colors.stone}>
-                              {contact.daysSinceLastHang != null
-                                ? `${contact.daysSinceLastHang}d ago`
-                                : "never"}
-                              {`  ·  ${contact.totalHallHours}h`}
-                            </PT>
-                          </View>
-                          <PT preset="cta" color={selected ? colors.terracotta : colors.stone}>
-                            {selected ? "✓" : "+"}
-                          </PT>
-                        </TouchableOpacity>
-                        <HairlineDivider />
-                      </View>
+                          {selected ? "◆" : "◇"}
+                        </Text>
+                      </TouchableOpacity>
                     );
                   })
+                  .reduce<React.ReactNode[]>((acc, row, idx) => {
+                    if (idx > 0) acc.push(<HairlineDivider key={`d-${idx}`} />);
+                    acc.push(row);
+                    return acc;
+                  }, [])
               )}
-            </>
+            </View>
           )}
 
-          {/* STEP 2 — PLACE */}
           {step === "place" && (
-            <>
-              <View style={styles.placeKindRow}>
+            <View style={styles.stepContent}>
+              <Eyebrow>STEP 02</Eyebrow>
+              <Text style={[styles.stepTitle, { color: colors.paper }]}>Where?</Text>
+
+              <View style={styles.kindRow}>
                 {(["suggested", "home", "custom"] as const).map((pk) => {
                   const active = placeKind === pk;
                   return (
@@ -273,236 +312,250 @@ export default function NewHangScreen() {
                         setPlaceKind(pk);
                         if (pk !== "suggested") setSelectedVenue(null);
                       }}
-                      style={[
-                        styles.placeKindChip,
-                        active && { borderBottomColor: colors.terracotta, borderBottomWidth: 1 },
-                      ]}
+                      style={styles.kindBtn}
                     >
-                      <PT preset="meta" color={active ? colors.paper : colors.stone}>
-                        {pk === "suggested" ? "Suggest" : pk === "home" ? "Home" : "Custom"}
-                      </PT>
+                      <Text
+                        style={[
+                          styles.kindText,
+                          { color: active ? colors.terracotta : colors.stone },
+                        ]}
+                      >
+                        {pk === "suggested" ? "SUGGEST" : pk === "home" ? "HOME" : "CUSTOM"}
+                      </Text>
+                      {active ? (
+                        <View style={[styles.kindRule, { backgroundColor: colors.terracotta }]} />
+                      ) : null}
                     </TouchableOpacity>
                   );
                 })}
               </View>
 
+              <HairlineDivider />
+
               {placeKind === "suggested" && (
                 <>
-                  <View style={[styles.searchBox, { borderBottomColor: colors.ink2 }]}>
-                    <PT preset="meta" color={colors.stone}>
-                      Search
-                    </PT>
+                  <View style={styles.searchRow}>
+                    <Text style={[styles.searchPrefix, { color: colors.stone }]}>FIND.</Text>
                     <TextInput
                       value={venueQuery}
                       onChangeText={setVenueQuery}
-                      placeholder="venue or neighborhood"
+                      placeholder="search venues…"
                       placeholderTextColor={colors.stone}
-                      style={[styles.searchInput, { color: colors.paper }]}
-                      autoCorrect={false}
+                      style={[styles.searchInput, { color: colors.paper, borderBottomColor: colors.ink2 }]}
                     />
                   </View>
 
-                  {loadingVenues || (searching && filteredVenues.length === 0) ? (
-                    <ActivityIndicator color={colors.terracotta} style={{ marginTop: 24 }} />
-                  ) : filteredVenues.length === 0 ? (
-                    <View style={styles.emptyVenues}>
-                      <PT preset="serifBody" color={colors.stone} align="center">
-                        no matches.
-                      </PT>
-                      <PT preset="meta" color={colors.stone} align="center" style={{ marginTop: 4 }}>
-                        try Custom to type a place.
-                      </PT>
+                  {selectedVenue ? (
+                    <View style={{ marginTop: 8 }}>
+                      <Eyebrow color={colors.terracotta}>SELECTED</Eyebrow>
+                      <View style={{ height: 8 }} />
+                      <VenueCard venue={selectedVenue} selected large showScore />
+                      <View style={{ height: 18 }} />
+                      <Eyebrow>OTHER OPTIONS</Eyebrow>
+                      <View style={{ height: 8 }} />
+                      <HairlineDivider />
                     </View>
+                  ) : null}
+
+                  {loadingVenues || (searching && filteredVenues.length === 0) ? (
+                    <ActivityIndicator color={colors.terracotta} style={{ marginTop: 20 }} />
+                  ) : filteredVenues.length === 0 ? (
+                    <Text style={[styles.emptyText, { color: colors.stone }]}>
+                      No matches. Try Custom to enter your own.
+                    </Text>
                   ) : (
-                    filteredVenues.map((venue) => (
-                      <View key={venue.id}>
-                        <TouchableOpacity
-                          onPress={() => setSelectedVenue(venue)}
-                          activeOpacity={0.65}
-                          style={selectedVenue?.id === venue.id ? styles.venueSelected : undefined}
-                        >
-                          <VenueCard venue={venue} />
-                        </TouchableOpacity>
-                        <HairlineDivider />
-                      </View>
-                    ))
+                    <View style={{ gap: 12, marginTop: 8 }}>
+                      {filteredVenues
+                        .filter((v) => v.id !== selectedVenue?.id)
+                        .map((venue) => (
+                          <VenueCard
+                            key={venue.id}
+                            venue={venue}
+                            onPress={() => setSelectedVenue(venue)}
+                            selected={selectedVenue?.id === venue.id}
+                          />
+                        ))}
+                    </View>
                   )}
                 </>
               )}
 
               {placeKind === "home" && (
-                <View style={styles.homeBox}>
-                  <PT preset="serifTitle">home.</PT>
-                  <PT preset="serifItalic" color={colors.stone}>
-                    private, comfortable, no time pressure.
-                  </PT>
+                <View style={styles.infoBox}>
+                  <Text style={[styles.infoLine, { color: colors.paper }]}>
+                    <Text style={{ color: colors.stone }}>HOME. </Text>
+                    Your place. Private, comfortable, no time pressure.
+                  </Text>
                 </View>
               )}
 
               {placeKind === "custom" && (
-                <View style={[styles.inputWrap, { borderBottomColor: colors.ink2 }]}>
+                <View style={{ gap: 8 }}>
+                  <Eyebrow>VENUE NAME</Eyebrow>
                   <TextInput
                     value={customPlace}
                     onChangeText={setCustomPlace}
-                    style={[styles.fieldInput, { color: colors.paper }]}
+                    style={[
+                      styles.fieldInput,
+                      { color: colors.paper, borderBottomColor: colors.ink2 },
+                    ]}
                     placeholder="enter a place name or address"
                     placeholderTextColor={colors.stone}
                   />
                 </View>
               )}
-            </>
+            </View>
           )}
 
-          {/* STEP 3 — TIME & VIBE */}
           {step === "time" && (
-            <View style={{ gap: 24, paddingTop: 8 }}>
-              <View style={styles.fieldGroup}>
-                <PT preset="eyebrow" color={colors.stone}>
-                  Date & time
-                </PT>
-                <View style={[styles.inputWrap, { borderBottomColor: colors.ink2 }]}>
-                  <TextInput
-                    value={scheduledAt}
-                    onChangeText={setScheduledAt}
-                    style={[styles.fieldInput, { color: colors.paper }]}
-                    placeholder="e.g., Saturday 2pm (or leave blank)"
-                    placeholderTextColor={colors.stone}
-                  />
-                </View>
+            <View style={styles.stepContent}>
+              <Eyebrow>STEP 03</Eyebrow>
+              <Text style={[styles.stepTitle, { color: colors.paper }]}>When and how?</Text>
+              <View style={{ height: 6 }} />
+              <HairlineDivider />
+
+              <Eyebrow>DATE & TIME</Eyebrow>
+              <TextInput
+                value={scheduledAt}
+                onChangeText={setScheduledAt}
+                style={[styles.fieldInput, { color: colors.paper, borderBottomColor: colors.ink2 }]}
+                placeholder="e.g., Saturday 2pm (or leave blank)"
+                placeholderTextColor={colors.stone}
+              />
+
+              <View style={{ height: 14 }} />
+              <Eyebrow>DURATION</Eyebrow>
+              <View style={styles.pillRow}>
+                {DURATION_OPTIONS.map((d) => {
+                  const active = durationMinutes === d;
+                  return (
+                    <TouchableOpacity
+                      key={d}
+                      onPress={() => setDurationMinutes(d)}
+                      style={[
+                        styles.pill,
+                        {
+                          borderColor: active ? colors.terracotta : colors.ink2,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.pillText, { color: active ? colors.terracotta : colors.paper }]}>
+                        {d < 60 ? `${d}m` : `${d / 60}h`}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
 
-              <View style={styles.fieldGroup}>
-                <PT preset="eyebrow" color={colors.stone}>
-                  Duration
-                </PT>
-                <View style={styles.optionRow}>
-                  {DURATION_OPTIONS.map((d) => {
-                    const active = durationMinutes === d;
-                    return (
-                      <TouchableOpacity
-                        key={d}
-                        onPress={() => setDurationMinutes(d)}
-                        style={[
-                          styles.optionChip,
-                          active && { borderBottomColor: colors.terracotta, borderBottomWidth: 1 },
-                        ]}
-                      >
-                        <PT preset="serifBody" color={active ? colors.paper : colors.stone}>
-                          {d < 60 ? `${d}m` : `${d / 60}h`}
-                        </PT>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </View>
-
-              <View style={styles.fieldGroup}>
-                <PT preset="eyebrow" color={colors.stone}>
-                  Vibe
-                </PT>
-                <View style={styles.optionRow}>
-                  {VIBE_OPTIONS.map((v) => {
-                    const active = vibe === v.value;
-                    return (
-                      <TouchableOpacity
-                        key={v.value}
-                        onPress={() => setVibe(v.value)}
-                        style={[
-                          styles.optionChip,
-                          active && { borderBottomColor: colors.terracotta, borderBottomWidth: 1 },
-                        ]}
-                      >
-                        <PT preset="serifBody" color={active ? colors.paper : colors.stone}>
-                          {v.label}
-                        </PT>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
+              <View style={{ height: 14 }} />
+              <Eyebrow>VIBE</Eyebrow>
+              <View style={styles.pillRow}>
+                {VIBE_OPTIONS.map((v) => {
+                  const active = vibe === v.value;
+                  return (
+                    <TouchableOpacity
+                      key={v.value}
+                      onPress={() => setVibe(v.value)}
+                      style={[
+                        styles.pill,
+                        {
+                          borderColor: active ? colors.terracotta : colors.ink2,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.pillText, { color: active ? colors.terracotta : colors.paper }]}>
+                        {v.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
             </View>
           )}
 
-          {/* STEP 4 — REVIEW */}
           {step === "review" && (
-            <View style={{ paddingTop: 8 }}>
-              <View style={styles.summarySection}>
-                <PT preset="eyebrow" color={colors.stone}>
-                  Crew
-                </PT>
-                <PT preset="serifBody" style={styles.summaryValue}>
+            <View style={styles.stepContent}>
+              <Eyebrow>STEP 04</Eyebrow>
+              <Text style={[styles.stepTitle, { color: colors.paper }]}>Review</Text>
+              <View style={{ height: 6 }} />
+              <HairlineDivider />
+
+              <View style={styles.reviewBlock}>
+                <Eyebrow>WITH</Eyebrow>
+                <Text style={[styles.reviewBody, { color: colors.paper }]}>
                   {contacts
                     .filter((c) => selectedContactIds.includes(c.id))
-                    .map((c) => c.name.toLowerCase())
-                    .join(", ")}
-                </PT>
+                    .map((c) => c.name.split(" ")[0])
+                    .join(", ") || "—"}
+                </Text>
               </View>
               <HairlineDivider />
-
-              <View style={styles.summarySection}>
-                <PT preset="eyebrow" color={colors.stone}>
-                  Place
-                </PT>
-                <PT preset="serifBody" style={styles.summaryValue}>
-                  {(placeKind === "suggested"
-                    ? selectedVenue?.name ?? "venue tbd"
+              <View style={styles.reviewBlock}>
+                <Eyebrow>AT</Eyebrow>
+                <Text style={[styles.reviewBody, { color: colors.paper }]}>
+                  {placeKind === "suggested"
+                    ? selectedVenue?.name ?? "Venue TBD"
                     : placeKind === "home"
-                      ? "home"
-                      : customPlace || "tbd"
-                  ).toLowerCase()}
-                </PT>
+                      ? "Home"
+                      : customPlace || "TBD"}
+                </Text>
               </View>
               <HairlineDivider />
-
-              <View style={styles.summarySection}>
-                <PT preset="eyebrow" color={colors.stone}>
-                  When
-                </PT>
-                <PT preset="serifBody" style={styles.summaryValue}>
-                  {scheduledAt ? scheduledAt : "time tbd"}
-                </PT>
-                <PT preset="meta" color={colors.stone}>
-                  {durationMinutes / 60}h · {vibe.replace("_", " ")}
-                </PT>
+              <View style={styles.reviewBlock}>
+                <Eyebrow>WHEN</Eyebrow>
+                <Text style={[styles.reviewBody, { color: colors.paper }]}>
+                  {scheduledAt || "Time TBD"} · {durationMinutes / 60}h
+                </Text>
               </View>
               <HairlineDivider />
-
-              <View style={styles.reviewNote}>
-                <PT preset="serifItalic" color={colors.stone}>
-                  ↑ Claude will draft personalized invites, ready to send via SMS, email, or WhatsApp.
-                </PT>
+              <View style={styles.reviewBlock}>
+                <Eyebrow>VIBE</Eyebrow>
+                <Text style={[styles.reviewBody, { color: colors.paper }]}>
+                  {vibe.replace("_", " ")}
+                </Text>
               </View>
+              <DottedDivider />
+              <Text style={[styles.reviewNote, { color: colors.stone }]}>
+                Next: Claude drafts personalized invites — ready to hand off to iMessage.
+              </Text>
             </View>
           )}
         </ScrollView>
 
-        {/* Bottom CTA */}
         <View
           style={[
             styles.bottomBar,
-            { borderTopColor: colors.ink2, paddingBottom: insets.bottom + 12 },
+            {
+              backgroundColor: colors.ink,
+              borderTopColor: colors.ink2,
+              paddingBottom: insets.bottom + 14,
+            },
           ]}
         >
+          {stepIndex > 0 ? (
+            <TouchableOpacity onPress={goBack} style={styles.backBtn}>
+              <Text style={[styles.backText, { color: colors.stone }]}>← BACK</Text>
+            </TouchableOpacity>
+          ) : <View style={{ width: 60 }} />}
           {step === "review" ? (
             <TouchableOpacity
+              style={[styles.nextBtn, { borderColor: colors.terracotta }]}
               onPress={handleCreate}
               disabled={createMutation.isPending}
               testID="create-hang-btn"
-              style={styles.bottomCta}
             >
               {createMutation.isPending ? (
                 <ActivityIndicator color={colors.terracotta} />
               ) : (
-                <PT preset="cta" color={colors.terracotta}>
-                  send invites  →
-                </PT>
+                <Text style={[styles.nextText, { color: colors.terracotta }]}>SEND TO iMESSAGE →</Text>
               )}
             </TouchableOpacity>
           ) : (
-            <TouchableOpacity onPress={goNext} style={styles.bottomCta} testID="wizard-next-btn">
-              <PT preset="cta" color={colors.terracotta}>
-                next  →
-              </PT>
+            <TouchableOpacity
+              style={[styles.nextBtn, { borderColor: colors.terracotta }]}
+              onPress={goNext}
+            >
+              <Text style={[styles.nextText, { color: colors.terracotta }]}>CONTINUE →</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -513,88 +566,67 @@ export default function NewHangScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  headerRow: {
+  stepRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 20,
-    paddingTop: 14,
+    paddingHorizontal: 22,
+    paddingVertical: 16,
+    gap: 8,
   },
-  titleRow: { paddingHorizontal: 20, paddingVertical: 16 },
-  captionRow: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 8 },
+  stepItem: { flex: 1 },
+  stepNum: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.4 },
+  stepLabel: { fontSize: 9, fontFamily: INTER_SB, letterSpacing: 1.6, marginTop: 2 },
+  stepRule: { height: 1, marginTop: 6 },
+  content: { flex: 1 },
+  stepContent: { paddingHorizontal: 22, gap: 12 },
+  stepTitle: { fontSize: 30, fontFamily: SERIF, letterSpacing: -0.4, marginTop: 4 },
+  stepSubtitle: { fontSize: 13, fontFamily: SERIF, fontStyle: "italic", marginTop: -4 },
   contactRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 16,
     paddingVertical: 14,
     gap: 14,
   },
-  contactInfo: { flex: 1, gap: 4 },
-  contactName: { fontSize: 18 },
-  placeKindRow: {
-    flexDirection: "row",
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 14,
-    gap: 4,
-  },
-  placeKindChip: {
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: "transparent",
-  },
-  searchBox: {
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    gap: 6,
-  },
+  contactName: { fontSize: 17, fontFamily: SERIF, letterSpacing: -0.2 },
+  contactMeta: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.4, marginTop: 2 },
+  checkMark: { fontSize: 22, fontFamily: SERIF },
+  kindRow: { flexDirection: "row", gap: 22, paddingTop: 6, paddingBottom: 4 },
+  kindBtn: { paddingBottom: 4 },
+  kindText: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.6 },
+  kindRule: { height: 1, marginTop: 4 },
+  searchRow: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 8, marginBottom: 4 },
+  searchPrefix: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.6 },
   searchInput: {
-    fontSize: 16,
-    fontFamily: SERIF_REGULAR,
-    paddingVertical: 4,
-  },
-  emptyVenues: { padding: 32 },
-  venueSelected: {
-    borderLeftWidth: 2,
-    borderLeftColor: "#b34a2c",
-  },
-  homeBox: { padding: 24, gap: 8 },
-  inputWrap: {
-    paddingHorizontal: 20,
-    paddingVertical: 12,
+    flex: 1,
+    fontSize: 15,
+    fontFamily: SERIF,
+    paddingVertical: 6,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  emptyText: { fontSize: 13, fontFamily: SERIF, fontStyle: "italic", textAlign: "center", paddingVertical: 30 },
+  infoBox: { paddingVertical: 18 },
+  infoLine: { fontSize: 14, fontFamily: SERIF, lineHeight: 20 },
   fieldInput: {
-    fontSize: 18,
-    fontFamily: SERIF_REGULAR,
-    paddingVertical: 4,
+    fontSize: 15,
+    fontFamily: SERIF,
+    paddingVertical: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  fieldGroup: { gap: 10, paddingHorizontal: 20 },
-  optionRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  optionChip: {
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: "transparent",
-  },
-  summarySection: {
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    gap: 6,
-  },
-  summaryValue: { fontSize: 20, lineHeight: 26 },
-  reviewNote: { paddingHorizontal: 20, paddingTop: 18 },
+  pillRow: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 4 },
+  pill: { paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1 },
+  pillText: { fontSize: 12, fontFamily: INTER_SB, letterSpacing: 1.2 },
+  reviewBlock: { paddingVertical: 14 },
+  reviewBody: { fontSize: 18, fontFamily: SERIF, marginTop: 6, letterSpacing: -0.2 },
+  reviewNote: { fontSize: 12, fontFamily: SERIF, fontStyle: "italic", lineHeight: 18, marginTop: 14 },
   bottomBar: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 22,
+    paddingTop: 12,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  bottomCta: {
-    paddingVertical: 18,
-    alignItems: "center",
-  },
+  backBtn: { paddingVertical: 12 },
+  backText: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.6 },
+  nextBtn: { paddingHorizontal: 18, paddingVertical: 14, borderWidth: 1 },
+  nextText: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.6 },
 });

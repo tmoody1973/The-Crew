@@ -1,9 +1,7 @@
 import React from "react";
-import { View, StyleSheet, TouchableOpacity } from "react-native";
-
-import { HairlineDivider } from "@/components/HairlineDivider";
-import { PT } from "@/components/PT";
+import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
 import { useColors } from "@/hooks/useColors";
+import { SERIF, INTER_SB, INTER_MED } from "@/constants/fonts";
 
 export interface VenueSummary {
   id: string;
@@ -20,100 +18,76 @@ interface VenueCardProps {
   venue: VenueSummary;
   onPress?: () => void;
   showScore?: boolean;
-  /** When true, render the full Place-detail layout (giant 91 score + breakdown). */
-  detailed?: boolean;
+  selected?: boolean;
+  large?: boolean;
 }
 
-// Print-only iconography: single-letter monogram per category. No emoji.
-const CATEGORY_GLYPHS: Record<string, string> = {
-  cafe: "C",
-  bar: "B",
-  brewery: "B",
-  bookstore: "L",
-  "record-shop": "R",
-  outdoor: "O",
-  restaurant: "R",
-  community: "H",
-};
-
-/**
- * Print-style venue row — flat hairline layout, glyph + Georgia paper name,
- * uppercase Inter stone meta (`CAFÉ · BEST 2PM`), trailing big score in
- * Georgia paper. The `detailed` variant matches print 16's place detail page.
- */
-export function VenueCard({ venue, onPress, showScore = true, detailed = false }: VenueCardProps) {
+export function VenueCard({ venue, onPress, showScore = true, selected, large = false }: VenueCardProps) {
   const colors = useColors();
-  const glyph = CATEGORY_GLYPHS[venue.category] ?? "◆";
-
-  if (detailed) {
-    return (
-      <View style={styles.detail}>
-        <PT preset="eyebrow" color={colors.stone}>
-          Talk-friendliness
-        </PT>
-        <PT preset="serifTitle" style={styles.detailName}>
-          {venue.name.toLowerCase()}
-        </PT>
-        <PT preset="meta" color={colors.stone} style={styles.detailMeta}>
-          {(venue.address || "").toUpperCase()}
-        </PT>
-
-        <View style={styles.scoreRow}>
-          <PT preset="serifDisplay" style={styles.bigScore}>
-            {venue.talkFriendlinessScore}
-          </PT>
-          <View style={styles.scoreSide}>
-            <PT preset="serifItalic" color={colors.stone}>
-              {venue.rationale || "built for sitting and reading"}
-            </PT>
-            <PT preset="meta" color={colors.terracotta} style={styles.bestTime}>
-              {(venue.bestTime || "BEST 2PM").toUpperCase()}  ·  ↑ Claude
-            </PT>
-          </View>
-        </View>
-
-        {venue.tags.length > 0 && (
-          <View style={styles.tagsRow}>
-            {venue.tags.slice(0, 5).map((tag) => (
-              <PT key={tag} preset="serifBody" color={colors.paper} style={styles.tagChip}>
-                {tag.toLowerCase()}
-              </PT>
-            ))}
-          </View>
-        )}
-
-        <HairlineDivider style={{ marginTop: 12 }} />
-      </View>
-    );
-  }
+  const accent = selected ? colors.terracotta : colors.ink2;
 
   const content = (
-    <View style={styles.row}>
-      <View style={styles.glyphBox}>
-        <PT preset="serifTitle" color={colors.paper} style={styles.glyph}>
-          {glyph}
-        </PT>
+    <View
+      style={[
+        styles.card,
+        {
+          borderLeftColor: selected ? colors.terracotta : colors.stone,
+          borderLeftWidth: 2,
+          borderTopColor: accent,
+          borderBottomColor: accent,
+          borderRightColor: accent,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderRightWidth: StyleSheet.hairlineWidth,
+        },
+      ]}
+    >
+      <View style={styles.header}>
+        <View style={styles.titleArea}>
+          <Text style={[styles.eyebrow, { color: colors.stone }]}>
+            {(venue.category || "place").toUpperCase()} · {(venue.bestTime || "anytime").toUpperCase()}
+          </Text>
+          <Text style={[large ? styles.nameLarge : styles.name, { color: colors.paper }]} numberOfLines={2}>
+            {venue.name}
+          </Text>
+          {venue.address ? (
+            <Text style={[styles.address, { color: colors.stone }]} numberOfLines={1}>
+              {venue.address}
+            </Text>
+          ) : null}
+        </View>
+        {showScore && venue.talkFriendlinessScore > 0 && (
+          <View style={styles.scoreBlock}>
+            <Text
+              style={[
+                large ? styles.scoreLarge : styles.score,
+                { color: colors.terracotta },
+              ]}
+            >
+              {venue.talkFriendlinessScore}
+            </Text>
+            <Text style={[styles.scoreLabel, { color: colors.stone }]}>TALK</Text>
+          </View>
+        )}
       </View>
-      <View style={styles.info}>
-        <PT preset="serifBody" numberOfLines={1} style={styles.name}>
-          {venue.name.toLowerCase()}
-        </PT>
-        <PT preset="meta" color={colors.stone} numberOfLines={1}>
-          {(venue.category || "").toUpperCase()}
-          {venue.bestTime ? `  ·  ${venue.bestTime.toUpperCase()}` : ""}
-        </PT>
-      </View>
-      {showScore && venue.talkFriendlinessScore > 0 && (
-        <PT preset="serifTitle" color={colors.paper} style={styles.score}>
-          {venue.talkFriendlinessScore}
-        </PT>
+
+      {venue.rationale ? (
+        <Text style={[styles.rationale, { color: colors.paper }]} numberOfLines={large ? 4 : 2}>
+          "{venue.rationale}"
+        </Text>
+      ) : null}
+
+      {venue.tags.length > 0 && (
+        <Text style={[styles.tags, { color: colors.stone }]} numberOfLines={1}>
+          {venue.tags.slice(0, 4).join(" · ").toUpperCase()}
+        </Text>
       )}
     </View>
   );
 
   if (onPress) {
     return (
-      <TouchableOpacity onPress={onPress} activeOpacity={0.65} testID={`venue-${venue.id}`}>
+      <TouchableOpacity onPress={onPress} activeOpacity={0.7} testID={`venue-${venue.id}`}>
         {content}
       </TouchableOpacity>
     );
@@ -122,49 +96,21 @@ export function VenueCard({ venue, onPress, showScore = true, detailed = false }
 }
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-  },
-  glyphBox: {
-    width: 36,
-    height: 36,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  glyph: { fontSize: 22, lineHeight: 26 },
-  info: { flex: 1, gap: 4 },
-  name: { fontSize: 19, lineHeight: 22 },
-  score: { fontSize: 22, lineHeight: 22 },
-  detail: {
-    paddingHorizontal: 20,
+  card: {
     paddingVertical: 16,
-    gap: 6,
+    paddingHorizontal: 16,
+    gap: 10,
   },
-  detailName: { fontSize: 28, lineHeight: 32, marginTop: 4 },
-  detailMeta: { marginBottom: 12 },
-  scoreRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 18,
-    marginVertical: 8,
-  },
-  bigScore: { fontSize: 64, lineHeight: 64 },
-  scoreSide: { flex: 1, gap: 6, paddingTop: 6 },
-  bestTime: { marginTop: 4 },
-  tagsRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 12,
-    marginTop: 8,
-  },
-  tagChip: {
-    fontSize: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "#f4f1e8",
-    paddingBottom: 1,
-  },
+  header: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
+  titleArea: { flex: 1, gap: 4 },
+  eyebrow: { fontSize: 9, fontFamily: INTER_SB, letterSpacing: 1.6 },
+  name: { fontSize: 20, fontFamily: SERIF, letterSpacing: -0.2 },
+  nameLarge: { fontSize: 32, fontFamily: SERIF, letterSpacing: -0.5, lineHeight: 36 },
+  address: { fontSize: 11, fontFamily: SERIF, fontStyle: "italic" },
+  scoreBlock: { alignItems: "center", minWidth: 60 },
+  score: { fontSize: 32, fontFamily: SERIF, letterSpacing: -1, lineHeight: 36 },
+  scoreLarge: { fontSize: 72, fontFamily: SERIF, letterSpacing: -2, lineHeight: 76 },
+  scoreLabel: { fontSize: 9, fontFamily: INTER_SB, letterSpacing: 1.6, marginTop: 2 },
+  rationale: { fontSize: 13, fontFamily: SERIF, fontStyle: "italic", lineHeight: 19 },
+  tags: { fontSize: 10, fontFamily: INTER_MED, letterSpacing: 1.2 },
 });

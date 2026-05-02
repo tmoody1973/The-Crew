@@ -1,61 +1,33 @@
 import React from "react";
-import { View, StyleSheet, type ViewStyle } from "react-native";
-
-import { PT } from "@/components/PT";
+import { View, StyleSheet } from "react-native";
+import Svg, { Line } from "react-native-svg";
 import { useColors } from "@/hooks/useColors";
 
-interface DottedDividerProps {
-  /** Optional center label, e.g. "HANG RECAP". */
-  label?: string;
-  style?: ViewStyle;
+interface Props {
+  color?: string;
+  height?: number;
 }
 
-/**
- * Dotted hairline divider — the print prototype uses a `4 6` dasharray.
- * In React Native we approximate with a row of `·` glyphs (it's pixel-cheap
- * and renders consistently across iOS / Android / web).
- */
-export function DottedDivider({ label, style }: DottedDividerProps) {
+export function DottedDivider({ color, height = 1 }: Props) {
   const colors = useColors();
-  // ~28 dots reads as a hairline at typical row widths
-  const dots = "·  ".repeat(28);
-
-  if (!label) {
-    return (
-      <View style={[styles.row, style]}>
-        <PT preset="meta" color={colors.ink3} numberOfLines={1}>
-          {dots}
-        </PT>
-      </View>
-    );
-  }
-
+  const stroke = color ?? colors.stone;
   return (
-    <View style={[styles.labeledRow, style]}>
-      <PT preset="meta" color={colors.ink3} numberOfLines={1} style={styles.flex}>
-        ·  ·  ·  ·  ·  ·  ·  ·  ·
-      </PT>
-      <PT preset="meta" color={colors.stone} style={styles.label}>
-        {label}
-      </PT>
-      <PT preset="meta" color={colors.ink3} numberOfLines={1} style={styles.flex}>
-        ·  ·  ·  ·  ·  ·  ·  ·  ·
-      </PT>
+    <View style={[styles.wrap, { height: Math.max(height, 2) }]}>
+      <Svg width="100%" height={Math.max(height, 2)}>
+        <Line
+          x1="0"
+          y1="1"
+          x2="100%"
+          y2="1"
+          stroke={stroke}
+          strokeWidth={height}
+          strokeDasharray="4 6"
+        />
+      </Svg>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
-    overflow: "hidden",
-    paddingVertical: 6,
-  },
-  labeledRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingVertical: 6,
-  },
-  flex: { flex: 1 },
-  label: {},
+  wrap: { width: "100%" },
 });

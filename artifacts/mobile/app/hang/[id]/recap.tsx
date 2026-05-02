@@ -1,6 +1,7 @@
 import React, { useState, useCallback } from "react";
 import {
   View,
+  Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
@@ -10,20 +11,20 @@ import {
   ActivityIndicator,
   Platform,
 } from "react-native";
-import { useLocalSearchParams, useRouter, Stack } from "expo-router";
+import { useLocalSearchParams, useRouter, Stack, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
 
-import { ClaudeSuggestsCard } from "@/components/ClaudeSuggestsCard";
-import { HairlineDivider } from "@/components/HairlineDivider";
-import { HallHoursRuler } from "@/components/HallHoursRuler";
-import { MonogramTile } from "@/components/MonogramTile";
-import { PT } from "@/components/PT";
-import { StatusBarRow } from "@/components/StatusBarRow";
-import { SERIF_REGULAR } from "@/constants/typography";
 import { useColors } from "@/hooks/useColors";
+import { HallHoursRuler } from "@/components/HallHoursRuler";
+import { HairlineDivider } from "@/components/HairlineDivider";
+import { DottedDivider } from "@/components/DottedDivider";
+import { Eyebrow } from "@/components/Eyebrow";
+import { PrintHeader } from "@/components/PrintHeader";
+import { MonogramTile } from "@/components/MonogramTile";
+import { SERIF, SERIF_ITALIC, INTER_SB, INTER_MED } from "@/constants/fonts";
 import {
   getHang,
   submitHangRecap,
@@ -84,7 +85,9 @@ export default function HangRecapScreen() {
             allowsEditing: true,
             aspect: [4, 3],
           });
-          if (!result.canceled && result.assets[0]?.uri) setPhotoUri(result.assets[0].uri);
+          if (!result.canceled && result.assets[0]?.uri) {
+            setPhotoUri(result.assets[0].uri);
+          }
         },
       },
       {
@@ -101,7 +104,9 @@ export default function HangRecapScreen() {
             allowsEditing: true,
             aspect: [4, 3],
           });
-          if (!result.canceled && result.assets[0]?.uri) setPhotoUri(result.assets[0].uri);
+          if (!result.canceled && result.assets[0]?.uri) {
+            setPhotoUri(result.assets[0].uri);
+          }
         },
       },
       { text: "Cancel", style: "cancel" },
@@ -117,11 +122,9 @@ export default function HangRecapScreen() {
     });
   };
 
-  const topPad = Platform.OS === "web" ? 8 : insets.top;
-
   if (isLoading || !hang) {
     return (
-      <View style={[styles.container, styles.center, { backgroundColor: colors.ink, paddingTop: topPad }]}>
+      <View style={[styles.container, styles.center, { backgroundColor: colors.ink }]}>
         <ActivityIndicator color={colors.terracotta} />
       </View>
     );
@@ -143,245 +146,205 @@ export default function HangRecapScreen() {
 
     return (
       <>
-        <Stack.Screen options={{ headerShown: false }} />
-        <View style={[styles.container, { backgroundColor: colors.ink, paddingTop: topPad }]}>
-          <StatusBarRow />
-          <View style={styles.headerRow}>
-            <TouchableOpacity onPress={() => router.back()}>
-              <PT preset="meta" color={colors.stone}>
-                ← Done
-              </PT>
-            </TouchableOpacity>
-          </View>
+        <Stack.Screen
+          options={{
+            title: "Recap",
+            headerStyle: { backgroundColor: colors.ink },
+            headerTintColor: colors.paper,
+            headerTitleStyle: { fontFamily: SERIF, fontSize: 17 },
+          }}
+        />
+        <ScrollView
+          style={[styles.container, { backgroundColor: colors.ink }]}
+          contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
+          showsVerticalScrollIndicator={false}
+        >
+          <PrintHeader
+            title={hang.placeName || "The Hang"}
+            eyebrow="LOGGED ✓"
+            meta={`${(hoursAdded).toFixed(1)}h added · ${attendees.length} attendees`}
+          />
 
-          <ScrollView
-            contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
-            showsVerticalScrollIndicator={false}
-          >
-            {/* Hero */}
-            <View style={styles.hero}>
-              <PT preset="eyebrow" color={colors.stone}>
-                Recap · saved
-              </PT>
-              <PT preset="serifDisplay" style={styles.heroTitle}>
-                {(hang.placeName || "the hang").toLowerCase()}.
-              </PT>
-              <PT preset="meta" color={colors.stone}>
-                +{hoursAdded.toFixed(1)}H ADDED · {attendees.length}{" "}
-                {attendees.length === 1 ? "PERSON" : "PEOPLE"}
-              </PT>
+          {photoUri ? (
+            <Image source={{ uri: photoUri }} style={styles.recapPhoto} resizeMode="cover" />
+          ) : null}
+
+          {recapNote ? (
+            <View style={styles.noteQuoteWrap}>
+              <Text style={[styles.noteQuote, { color: colors.paper, borderLeftColor: colors.terracotta }]}>
+                "{recapNote}"
+              </Text>
             </View>
+          ) : null}
 
-            {photoUri && (
-              <View style={styles.polaroid}>
-                <Image source={{ uri: photoUri }} style={styles.polaroidImg} resizeMode="cover" />
-                {recapNote ? (
-                  <PT preset="serifItalic" color={colors.ink} style={styles.polaroidCaption}>
-                    "{recapNote}"
-                  </PT>
-                ) : null}
-              </View>
-            )}
-
-            {!photoUri && recapNote ? (
-              <View style={styles.noteOnly}>
-                <PT preset="serifItalic" color={colors.stone} style={{ fontSize: 17, lineHeight: 24 }}>
-                  "{recapNote}"
-                </PT>
-              </View>
-            ) : null}
-
-            <HairlineDivider />
-
-            <View style={styles.section}>
-              <PT preset="eyebrow" color={colors.stone}>
-                Hall hours
-              </PT>
+          <View style={styles.updatesWrap}>
+            <View style={{ paddingHorizontal: 22 }}>
+              <Eyebrow>HALL HOURS LEDGER</Eyebrow>
+              <View style={{ height: 8 }} />
+              <HairlineDivider />
             </View>
-
-            {updates.map((u) => (
-              <View key={u.contactId} style={styles.updateBlock}>
-                <View style={styles.updateHeader}>
-                  <MonogramTile name={u.contactName} active />
-                  <View style={{ flex: 1, gap: 4 }}>
-                    <PT preset="serifBody" style={{ fontSize: 18 }}>
-                      {u.contactName.toLowerCase()}
-                    </PT>
-                    <PT preset="meta" color={colors.terracotta}>
-                      +{hoursAdded.toFixed(1)}H · NOW {u.newHours}H
-                    </PT>
+            {updates.map((update: HallHoursUpdate) => (
+              <View key={update.contactId} style={styles.updateRow}>
+                <View style={styles.updateHead}>
+                  <MonogramTile name={update.contactName} size={32} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.updateName, { color: colors.paper }]}>{update.contactName}</Text>
+                    <Text style={[styles.updateDelta, { color: colors.terracotta }]}>
+                      +{hoursAdded.toFixed(1)}H
+                    </Text>
                   </View>
                 </View>
-                <View style={styles.rulerWrap}>
-                  <HallHoursRuler hours={u.newHours} previousHours={u.previousHours} showLabel />
-                </View>
-                <HairlineDivider soft />
+                <View style={{ height: 8 }} />
+                <HallHoursRuler hours={update.newHours} previousHours={update.previousHours} showLabel />
+                <View style={{ height: 12 }} />
+                <HairlineDivider />
               </View>
             ))}
+          </View>
 
-            {mostDrifting && (
-              <View style={styles.nextMove}>
-                <ClaudeSuggestsCard label="↑ Next move">
-                  <PT preset="serifTitle" style={{ fontSize: 20 }}>
-                    plan one with {mostDrifting.contact.name.split(" ")[0].toLowerCase()}.
-                  </PT>
-                  <PT preset="serifItalic" color={colors.stone} style={{ marginTop: 6 }}>
-                    {mostDrifting.contact.daysSinceLastHang}d since last hang — drift creeping in.
-                  </PT>
-                  <TouchableOpacity
-                    style={styles.nextMoveBtn}
-                    onPress={() => {
-                      router.back();
-                      router.push({
-                        pathname: "/hang/new",
-                        params: { contactId: mostDrifting.contactId },
-                      });
-                    }}
-                  >
-                    <PT preset="cta" color={colors.terracotta}>
-                      + plan a hang  →
-                    </PT>
-                  </TouchableOpacity>
-                </ClaudeSuggestsCard>
-              </View>
-            )}
+          {mostDrifting && (
+            <View style={styles.nextMoveBlock}>
+              <DottedDivider color={colors.terracotta} />
+              <View style={{ height: 14 }} />
+              <Eyebrow color={colors.terracotta}>STILL DRIFTING</Eyebrow>
+              <View style={{ height: 8 }} />
+              <Text style={[styles.driftLine, { color: colors.paper }]}>
+                {mostDrifting.contact.name} · {mostDrifting.contact.daysSinceLastHang ?? "—"}d
+              </Text>
+              <TouchableOpacity
+                style={[styles.nextBtn, { borderColor: colors.terracotta }]}
+                onPress={() => {
+                  router.back();
+                  router.push({
+                    pathname: "/hang/new",
+                    params: { contactId: mostDrifting.contactId },
+                  });
+                }}
+              >
+                <Text style={[styles.nextBtnText, { color: colors.terracotta }]}>
+                  PLAN A HANG WITH {mostDrifting.contact.name.split(" ")[0].toUpperCase()} →
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
 
-            <TouchableOpacity onPress={() => router.back()} style={styles.doneBtn}>
-              <PT preset="cta" color={colors.stone}>
-                done
-              </PT>
-            </TouchableOpacity>
-          </ScrollView>
-        </View>
+          <TouchableOpacity
+            style={[styles.doneBtn, { borderColor: colors.ink2 }]}
+            onPress={() => router.back()}
+          >
+            <Text style={[styles.doneBtnText, { color: colors.paper }]}>DONE</Text>
+          </TouchableOpacity>
+        </ScrollView>
       </>
     );
   }
 
   return (
     <>
-      <Stack.Screen options={{ headerShown: false }} />
-      <View style={[styles.container, { backgroundColor: colors.ink, paddingTop: topPad }]}>
-        <StatusBarRow />
-        <View style={styles.headerRow}>
-          <TouchableOpacity onPress={() => router.back()}>
-            <PT preset="meta" color={colors.stone}>
-              ← Cancel
-            </PT>
-          </TouchableOpacity>
-          <PT preset="meta" color={colors.stone}>
-            Recap
-          </PT>
-          <View style={{ width: 50 }} />
+      <Stack.Screen
+        options={{
+          title: "Log Hang",
+          headerStyle: { backgroundColor: colors.ink },
+          headerTintColor: colors.paper,
+          headerTitleStyle: { fontFamily: SERIF, fontSize: 17 },
+        }}
+      />
+      <ScrollView
+        style={[styles.container, { backgroundColor: colors.ink }]}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <PrintHeader
+          title={`${hang.placeName || "Saturday"}`}
+          eyebrow="RECAP"
+          meta={`${duration} minutes · ${attendees.length} ${attendees.length === 1 ? "person" : "people"}`}
+        />
+
+        <View style={{ paddingHorizontal: 22, paddingTop: 18 }}>
+          <Eyebrow>MEMORY NOTE</Eyebrow>
+          <View style={{ height: 8 }} />
+          <TextInput
+            value={recapNote}
+            onChangeText={setRecapNote}
+            style={[styles.noteInput, { color: colors.paper, borderColor: colors.ink2 }]}
+            placeholder="the conversation about Marcus's dad …"
+            placeholderTextColor={colors.stone}
+            multiline
+          />
         </View>
 
-        <ScrollView
-          contentContainerStyle={{ paddingBottom: insets.bottom + 110 }}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
-          {/* Hero */}
-          <View style={styles.hero}>
-            <PT preset="eyebrow" color={colors.stone}>
-              Log it
-            </PT>
-            <PT preset="serifDisplay" style={styles.heroTitle}>
-              {(hang.placeName || "the hang").toLowerCase()}.
-            </PT>
-            <PT preset="meta" color={colors.stone}>
-              {duration} MINUTES · {attendees.length} {attendees.length === 1 ? "PERSON" : "PEOPLE"}
-            </PT>
-          </View>
+        <View style={{ paddingHorizontal: 22, paddingTop: 14 }}>
+          <TouchableOpacity
+            style={[styles.voiceMemoBtn, { borderColor: colors.terracotta }]}
+            onPress={() => router.push(`/hang/${id}/voice-memo` as Href)}
+          >
+            <Text style={[styles.voiceMemoText, { color: colors.terracotta }]}>
+              ◆ PRO · DICTATE A 30-SECOND MEMO →
+            </Text>
+          </TouchableOpacity>
+        </View>
 
-          <HairlineDivider />
-
-          {/* Preview */}
-          <View style={styles.section}>
-            <PT preset="eyebrow" color={colors.stone}>
-              Hall hours preview
-            </PT>
-          </View>
-          {attendees.map((inv) => (
-            <View key={inv.id} style={styles.updateBlock}>
-              <View style={styles.updateHeader}>
-                <MonogramTile name={inv.contact.name} />
-                <View style={{ flex: 1, gap: 4 }}>
-                  <PT preset="serifBody" style={{ fontSize: 18 }}>
-                    {inv.contact.name.toLowerCase()}
-                  </PT>
-                  <PT preset="meta" color={colors.stone}>
-                    {inv.contact.totalHallHours}H → {(inv.contact.totalHallHours + Math.round(hoursAdded * 10) / 10).toFixed(1)}H
-                  </PT>
-                </View>
-                <PT preset="tag" color={colors.terracotta}>
-                  +{hoursAdded.toFixed(1)}H
-                </PT>
-              </View>
-              <View style={styles.rulerWrap}>
-                <HallHoursRuler hours={inv.contact.totalHallHours} compact showLabel={false} />
-              </View>
-              <HairlineDivider soft />
-            </View>
-          ))}
-
-          {/* Photo */}
-          <View style={styles.section}>
-            <PT preset="eyebrow" color={colors.stone}>
-              Memory photo · optional
-            </PT>
-          </View>
+        <View style={{ paddingHorizontal: 22, paddingTop: 18 }}>
+          <Eyebrow>MEMORY PHOTO</Eyebrow>
+          <View style={{ height: 8 }} />
           {photoUri ? (
-            <View style={styles.photoPreview}>
+            <View style={[styles.photoPreview, { borderColor: colors.ink2 }]}>
               <Image source={{ uri: photoUri }} style={styles.photoImg} resizeMode="cover" />
-              <TouchableOpacity onPress={() => setPhotoUri(null)} style={styles.photoRemove}>
-                <PT preset="meta" color={colors.paper}>
-                  ✕  REMOVE
-                </PT>
+              <TouchableOpacity
+                style={[styles.photoRemove, { backgroundColor: colors.ink }]}
+                onPress={() => setPhotoUri(null)}
+              >
+                <Text style={[styles.photoRemoveText, { color: colors.paper }]}>✕</Text>
               </TouchableOpacity>
             </View>
           ) : (
-            <TouchableOpacity onPress={handlePickPhoto} style={styles.photoBtn} testID="add-photo-btn">
-              <PT preset="cta" color={colors.terracotta}>
-                + add a polaroid  →
-              </PT>
+            <TouchableOpacity
+              style={[styles.photoBtn, { borderColor: colors.ink2 }]}
+              onPress={handlePickPhoto}
+              testID="add-photo-btn"
+            >
+              <Text style={[styles.photoBtnText, { color: colors.stone }]}>＋ ADD PHOTO</Text>
             </TouchableOpacity>
           )}
-
-          {/* Note */}
-          <View style={styles.section}>
-            <PT preset="eyebrow" color={colors.stone}>
-              Memory note · optional
-            </PT>
-          </View>
-          <View style={styles.noteWrap}>
-            <TextInput
-              value={recapNote}
-              onChangeText={setRecapNote}
-              style={[styles.noteInput, { color: colors.paper, borderBottomColor: colors.ink2 }]}
-              placeholder={`"the conversation about marcus's dad" · one line`}
-              placeholderTextColor={colors.stone}
-              multiline
-            />
-          </View>
-        </ScrollView>
-
-        {/* Bottom CTA */}
-        <View style={[styles.bottomBar, { borderTopColor: colors.ink2, paddingBottom: insets.bottom + 12 }]}>
-          <TouchableOpacity
-            onPress={handleSubmit}
-            disabled={recapMutation.isPending}
-            style={styles.bottomCta}
-            testID="submit-recap-btn"
-          >
-            {recapMutation.isPending ? (
-              <ActivityIndicator color={colors.terracotta} />
-            ) : (
-              <PT preset="cta" color={colors.terracotta}>
-                log Hall hours  →
-              </PT>
-            )}
-          </TouchableOpacity>
         </View>
-      </View>
+
+        <View style={{ paddingHorizontal: 22, paddingTop: 22 }}>
+          <Eyebrow>PREVIEW · HALL HOURS</Eyebrow>
+          <View style={{ height: 8 }} />
+          <HairlineDivider />
+        </View>
+        {attendees.map((inv) => (
+          <View key={inv.id} style={styles.previewRow}>
+            <View style={styles.updateHead}>
+              <MonogramTile name={inv.contact.name} size={32} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.updateName, { color: colors.paper }]}>{inv.contact.name}</Text>
+                <Text style={[styles.updateDelta, { color: colors.terracotta }]}>
+                  {inv.contact.totalHallHours}H → {(inv.contact.totalHallHours + Math.round(hoursAdded * 10) / 10).toFixed(1)}H
+                </Text>
+              </View>
+            </View>
+            <View style={{ height: 8 }} />
+            <HallHoursRuler hours={inv.contact.totalHallHours} compact showLabel={false} />
+            <View style={{ height: 12 }} />
+            <HairlineDivider />
+          </View>
+        ))}
+
+        <TouchableOpacity
+          style={[styles.submitBtn, { borderColor: colors.terracotta }]}
+          onPress={handleSubmit}
+          disabled={recapMutation.isPending}
+          testID="submit-recap-btn"
+        >
+          {recapMutation.isPending ? (
+            <ActivityIndicator color={colors.terracotta} />
+          ) : (
+            <Text style={[styles.submitBtnText, { color: colors.terracotta }]}>LOG HALL HOURS →</Text>
+          )}
+        </TouchableOpacity>
+      </ScrollView>
     </>
   );
 }
@@ -389,73 +352,77 @@ export default function HangRecapScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   center: { alignItems: "center", justifyContent: "center" },
-  headerRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 20,
-    paddingTop: 14,
+  recapPhoto: { width: "100%", height: 220, marginTop: 14 },
+  noteQuoteWrap: { paddingHorizontal: 22, paddingTop: 18 },
+  noteQuote: {
+    fontSize: 17,
+    fontFamily: SERIF,
+    fontStyle: "italic",
+    lineHeight: 25,
+    paddingLeft: 14,
+    borderLeftWidth: 2,
   },
-  hero: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 18, gap: 6 },
-  heroTitle: { fontSize: 32, lineHeight: 36, marginVertical: 4 },
-  section: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 8 },
-  polaroid: {
-    marginHorizontal: 28,
-    marginVertical: 12,
-    backgroundColor: "#f4f1e8",
+  updatesWrap: { paddingTop: 24 },
+  updateRow: { paddingHorizontal: 22, paddingTop: 14 },
+  updateHead: { flexDirection: "row", alignItems: "center", gap: 12 },
+  updateName: { fontSize: 16, fontFamily: SERIF, letterSpacing: -0.2 },
+  updateDelta: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.4, marginTop: 2 },
+  previewRow: { paddingHorizontal: 22, paddingTop: 14 },
+  noteInput: {
+    fontSize: 14,
+    fontFamily: SERIF,
     padding: 12,
-    paddingBottom: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    minHeight: 90,
+    textAlignVertical: "top",
   },
-  polaroidImg: { width: "100%", height: 200 },
-  polaroidCaption: { marginTop: 12, textAlign: "center", fontSize: 15 },
-  noteOnly: { paddingHorizontal: 24, paddingVertical: 12 },
-  updateBlock: {
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    gap: 12,
+  photoBtn: {
+    paddingVertical: 30,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    alignItems: "center",
   },
-  updateHeader: { flexDirection: "row", alignItems: "center", gap: 14 },
-  rulerWrap: { paddingTop: 4 },
+  photoBtnText: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.6 },
   photoPreview: {
-    marginHorizontal: 20,
-    marginTop: 4,
+    borderWidth: 1,
+    overflow: "hidden",
     position: "relative",
   },
-  photoImg: { width: "100%", height: 200 },
+  photoImg: { width: "100%", height: 180 },
   photoRemove: {
     position: "absolute",
     top: 8,
     right: 8,
-    backgroundColor: "rgba(26,29,41,0.75)",
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    width: 28,
+    height: 28,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  photoBtn: {
-    paddingHorizontal: 20,
-    paddingVertical: 18,
+  photoRemoveText: { fontSize: 14, fontFamily: SERIF },
+  nextMoveBlock: { paddingHorizontal: 22, paddingTop: 22 },
+  driftLine: { fontSize: 18, fontFamily: SERIF, letterSpacing: -0.2 },
+  nextBtn: { marginTop: 14, paddingVertical: 14, borderWidth: 1, alignItems: "center" },
+  nextBtnText: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.6 },
+  doneBtn: {
+    marginHorizontal: 22,
+    marginTop: 18,
+    paddingVertical: 14,
+    borderWidth: 1,
     alignItems: "center",
   },
-  noteWrap: { paddingHorizontal: 20 },
-  noteInput: {
-    fontSize: 17,
-    fontFamily: SERIF_REGULAR,
-    minHeight: 80,
-    textAlignVertical: "top",
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    paddingVertical: 8,
-  },
-  nextMove: { paddingHorizontal: 20, paddingTop: 24 },
-  nextMoveBtn: { marginTop: 12, alignItems: "flex-start" },
-  doneBtn: { paddingVertical: 28, alignItems: "center" },
-  bottomBar: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  bottomCta: {
-    paddingVertical: 18,
+  doneBtnText: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.6 },
+  voiceMemoBtn: {
+    paddingVertical: 12,
+    borderWidth: 1,
     alignItems: "center",
   },
+  voiceMemoText: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.6 },
+  submitBtn: {
+    marginHorizontal: 22,
+    marginTop: 24,
+    paddingVertical: 16,
+    borderWidth: 1,
+    alignItems: "center",
+  },
+  submitBtnText: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.6 },
 });

@@ -1,15 +1,17 @@
 import React, { useState, useCallback } from "react";
 import {
   View,
+  Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  TextInput,
   Alert,
   Linking,
   ActivityIndicator,
   Platform,
 } from "react-native";
-import { useLocalSearchParams, useRouter, Stack } from "expo-router";
+import { useLocalSearchParams, useRouter, Stack, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
@@ -25,14 +27,15 @@ type FileSystemSurface = {
   File?: new (path: string) => { write: (content: string) => Promise<void> };
 };
 
-import { ClaudeSuggestsCard } from "@/components/ClaudeSuggestsCard";
-import { HairlineDivider } from "@/components/HairlineDivider";
+import { useColors } from "@/hooks/useColors";
 import { InviteCard, type InviteCardData } from "@/components/InviteCard";
 import { MonogramTile } from "@/components/MonogramTile";
-import { PT } from "@/components/PT";
-import { StatusBarRow } from "@/components/StatusBarRow";
-import { useAppContext } from "@/context/AppContext";
-import { useColors } from "@/hooks/useColors";
+import { HairlineDivider } from "@/components/HairlineDivider";
+import { DottedDivider } from "@/components/DottedDivider";
+import { Eyebrow } from "@/components/Eyebrow";
+import { PrintHeader } from "@/components/PrintHeader";
+import { IMessageHandoff } from "@/components/IMessageHandoff";
+import { SERIF, SERIF_ITALIC, INTER_SB, INTER_MED } from "@/constants/fonts";
 import {
   getHang,
   generateHangInvites,
@@ -43,14 +46,15 @@ import {
   getHangIcs,
   resolveConflict,
 } from "@workspace/api-client-react";
+import { useAppContext } from "@/context/AppContext";
 
-const STATUS_LABEL: Record<string, { label: string; emoji: string }> = {
-  drafted: { label: "PENDING", emoji: "··" },
-  sent: { label: "SENT", emoji: "→" },
-  yes: { label: "YES", emoji: "✓" },
-  no: { label: "NO", emoji: "✗" },
-  maybe: { label: "MAYBE", emoji: "?" },
-  proposed_other: { label: "ALT TIME", emoji: "↻" },
+const STATUS_GLYPH: Record<string, { glyph: string; label: string; tone: "ok" | "no" | "pending" | "alt" }> = {
+  drafted: { glyph: "⋯", label: "DRAFT", tone: "pending" },
+  sent: { glyph: "→", label: "SENT", tone: "pending" },
+  yes: { glyph: "◆", label: "IN", tone: "ok" },
+  no: { glyph: "◇", label: "NO", tone: "no" },
+  maybe: { glyph: "⋯", label: "MAYBE", tone: "pending" },
+  proposed_other: { glyph: "↺", label: "ALT", tone: "alt" },
 };
 
 type Channel = "sms" | "email" | "whatsapp" | "copy";
@@ -71,23 +75,17 @@ function buildChannelUrl(channel: Channel, invite: InviteCardData, email?: strin
   return null;
 }
 
-interface ConflictResolverProps {
+type ClaudeSuggestsProps = {
   originalTime: string | null;
   placeName: string | null;
   pendingAlternates: Array<{ id: number; contactName: string; proposedAlternate: string | null }>;
   onAcceptAlternate: (invId: number, name: string, alt: string) => void;
   onLockAndConfirm: (chosenTime: string) => void | Promise<void>;
   isPending: boolean;
-}
+};
 
-function ConflictResolverCard({
-  originalTime,
-  placeName,
-  pendingAlternates,
-  onAcceptAlternate,
-  onLockAndConfirm,
-  isPending,
-}: ConflictResolverProps) {
+function ClaudeSuggestsCard(props: ClaudeSuggestsProps) {
+  const { originalTime, placeName, pendingAlternates, onAcceptAlternate, onLockAndConfirm } = props;
   const colors = useColors();
 
   const proposalStrings = pendingAlternates
@@ -95,12 +93,7 @@ function ConflictResolverCard({
     .filter((p): p is string => !!p && p.trim().length > 0);
 
   const { data: suggestion, isFetching: loadingSuggestion } = useQuery({
-    queryKey: [
-      "resolve-conflict",
-      originalTime ?? "",
-      placeName ?? "",
-      proposalStrings.join("|"),
-    ],
+    queryKey: ["resolve-conflict", originalTime ?? "", placeName ?? "", proposalStrings.join("|")],
     queryFn: () =>
       resolveConflict({
         originalTime: originalTime ?? "TBD",
@@ -123,101 +116,67 @@ function ConflictResolverCard({
   };
 
   return (
-    <View style={resolverStyles.wrap} testID="conflict-resolver">
-      <View style={resolverStyles.headerRow}>
-        <PT preset="eyebrow" color={colors.terracotta}>
-          {pendingAlternates.length} alternate{pendingAlternates.length > 1 ? "s" : ""} proposed
-        </PT>
-      </View>
+    <View style={[styles.suggestsBlock, { borderColor: colors.terracotta }]} testID="conflict-resolver">
+      <Eyebrow color={colors.terracotta}>
+        ⚠ {pendingAlternates.length} ALTERNATE{pendingAlternates.length > 1 ? "S" : ""} PROPOSED
+      </Eyebrow>
+      <View style={{ height: 10 }} />
+      <DottedDivider color={colors.terracotta} />
 
       {pendingAlternates.map((inv) => (
-        <View key={inv.id}>
-          <View style={resolverStyles.altRow}>
-            <View style={{ flex: 1, gap: 4 }}>
-              <PT preset="serifBody" style={{ fontSize: 17 }}>
-                {inv.contactName.toLowerCase()}
-              </PT>
-              <PT preset="serifItalic" color={colors.stone}>
-                "{inv.proposedAlternate || "no specific time provided"}"
-              </PT>
-            </View>
-            {inv.proposedAlternate && (
-              <TouchableOpacity
-                onPress={() => onAcceptAlternate(inv.id, inv.contactName, inv.proposedAlternate!)}
-                disabled={isPending}
-              >
-                <PT preset="cta" color={colors.terracotta}>
-                  Accept  →
-                </PT>
-              </TouchableOpacity>
-            )}
+        <View key={inv.id} style={styles.altRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.altName, { color: colors.paper }]}>{inv.contactName}</Text>
+            <Text style={[styles.altText, { color: colors.stone }]}>
+              {inv.proposedAlternate || "(no specific time provided)"}
+            </Text>
           </View>
-          <HairlineDivider soft />
+          {inv.proposedAlternate ? (
+            <TouchableOpacity
+              style={[styles.acceptBtn, { borderColor: colors.terracotta }]}
+              onPress={() => onAcceptAlternate(inv.id, inv.contactName, inv.proposedAlternate!)}
+            >
+              <Text style={[styles.acceptText, { color: colors.terracotta }]}>ACCEPT</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
       ))}
 
       {proposalStrings.length > 0 && (
-        <View style={resolverStyles.suggestion} testID="claude-suggestion">
-          <ClaudeSuggestsCard label="↑ Claude suggests" testID="claude-suggestion-card">
-            {loadingSuggestion && !suggestion ? (
-              <ActivityIndicator color={colors.terracotta} />
-            ) : suggestion?.suggestion ? (
-              <>
-                <PT preset="serifTitle" style={{ fontSize: 20 }}>
-                  {suggestion.suggestion.toLowerCase()}.
-                </PT>
-                {suggestion.reasoning && (
-                  <PT preset="serifItalic" color={colors.stone} style={{ marginTop: 6 }}>
-                    {suggestion.reasoning}
-                  </PT>
+        <View style={styles.suggestionInner} testID="claude-suggestion">
+          <Eyebrow>CLAUDE SUGGESTS</Eyebrow>
+          <View style={{ height: 6 }} />
+          {loadingSuggestion && !suggestion ? (
+            <ActivityIndicator color={colors.terracotta} />
+          ) : suggestion?.suggestion ? (
+            <>
+              <Text style={[styles.suggestionText, { color: colors.paper }]}>{suggestion.suggestion}</Text>
+              {suggestion.reasoning ? (
+                <Text style={[styles.suggestionReason, { color: colors.stone }]}>{suggestion.reasoning}</Text>
+              ) : null}
+              <TouchableOpacity
+                style={[styles.lockBtn, { borderColor: colors.terracotta }]}
+                onPress={handleLock}
+                disabled={locking}
+                testID="lock-and-confirm-btn"
+              >
+                {locking ? (
+                  <ActivityIndicator size="small" color={colors.terracotta} />
+                ) : (
+                  <Text style={[styles.lockText, { color: colors.terracotta }]}>LOCK THIS TIME →</Text>
                 )}
-                <TouchableOpacity
-                  onPress={handleLock}
-                  disabled={locking}
-                  style={resolverStyles.lockBtn}
-                  testID="lock-and-confirm-btn"
-                >
-                  {locking ? (
-                    <ActivityIndicator color={colors.terracotta} size="small" />
-                  ) : (
-                    <PT preset="cta" color={colors.terracotta}>
-                      lock this time & confirm  →
-                    </PT>
-                  )}
-                </TouchableOpacity>
-              </>
-            ) : (
-              <PT preset="serifItalic" color={colors.stone}>
-                couldn't generate a suggestion yet.
-              </PT>
-            )}
-          </ClaudeSuggestsCard>
+              </TouchableOpacity>
+            </>
+          ) : (
+            <Text style={[styles.suggestionReason, { color: colors.stone }]}>
+              Couldn't generate a suggestion yet.
+            </Text>
+          )}
         </View>
       )}
     </View>
   );
 }
-
-const resolverStyles = StyleSheet.create({
-  wrap: { paddingTop: 12 },
-  headerRow: {
-    paddingHorizontal: 20,
-    paddingBottom: 12,
-  },
-  altRow: {
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  suggestion: { paddingHorizontal: 20, paddingTop: 12 },
-  lockBtn: {
-    marginTop: 12,
-    paddingTop: 8,
-    alignItems: "flex-start",
-  },
-});
 
 export default function HangDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -225,10 +184,11 @@ export default function HangDetailScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
-  const { user } = useAppContext();
+  useAppContext();
   const [generatingInvites, setGeneratingInvites] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [localMessages, setLocalMessages] = useState<Record<number, string>>({});
+  const [handoff, setHandoff] = useState<{ recipient: string; message: string } | null>(null);
 
   const { data: hang, isLoading } = useQuery({
     queryKey: ["hang", id],
@@ -244,8 +204,7 @@ export default function HangDetailScreen() {
 
   const markSentMutation = useMutation({
     mutationFn: ({ invId, channel }: { invId: number; channel: Channel }) => {
-      const stored: "sms" | "email" | "phone" | "copy" =
-        channel === "whatsapp" ? "sms" : channel;
+      const stored: "sms" | "email" | "phone" | "copy" = channel === "whatsapp" ? "sms" : channel;
       return updateInvitation(invId, { status: "sent", channel: stored });
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["hang", id] }),
@@ -264,10 +223,7 @@ export default function HangDetailScreen() {
     },
     onError: (err: Error) => {
       if (err.message === "UNPARSEABLE_DATE") {
-        Alert.alert(
-          "Need a clearer time",
-          "We couldn't read that proposed time. Please reschedule the hang manually with a specific date.",
-        );
+        Alert.alert("Need a clearer time", "We couldn't read that proposed time. Please reschedule manually.");
       } else {
         Alert.alert("Error", "Could not reschedule the hang.");
       }
@@ -345,6 +301,15 @@ export default function HangDetailScreen() {
 
   const handlePickChannel = useCallback(
     (invite: InviteCardData, email?: string) => {
+      // Show iMessage handoff briefly when on a phone, then proceed.
+      if (invite.phone && Platform.OS !== "web") {
+        setHandoff({ recipient: invite.contactName, message: invite.messageText });
+        setTimeout(() => {
+          setHandoff(null);
+          sendViaChannel(invite, "sms");
+        }, 1300);
+        return;
+      }
       if (Platform.OS === "web" && typeof window !== "undefined") {
         const options: Channel[] = [];
         if (invite.phone) options.push("sms", "whatsapp");
@@ -363,12 +328,15 @@ export default function HangDetailScreen() {
         sendViaChannel(invite, trimmed, trimmed === "email" ? email : undefined);
         return;
       }
+
       const buttons: Array<{ text: string; onPress?: () => void; style?: "cancel" | "destructive" }> = [];
       if (invite.phone) {
         buttons.push({ text: "iMessage / SMS", onPress: () => sendViaChannel(invite, "sms") });
         buttons.push({ text: "WhatsApp", onPress: () => sendViaChannel(invite, "whatsapp") });
       }
-      if (email) buttons.push({ text: "Email", onPress: () => sendViaChannel(invite, "email", email) });
+      if (email) {
+        buttons.push({ text: "Email", onPress: () => sendViaChannel(invite, "email", email) });
+      }
       buttons.push({ text: "Copy message", onPress: () => sendViaChannel(invite, "copy") });
       buttons.push({ text: "Cancel", style: "cancel" });
       Alert.alert(`Send to ${invite.contactName}`, "Choose how you want to send this invite.", buttons);
@@ -391,7 +359,7 @@ export default function HangDetailScreen() {
         URL.revokeObjectURL(url);
       } else {
         const FS = FileSystem as unknown as FileSystemSurface;
-        const dir = FS.cacheDirectory ?? FS.documentDirectory ?? undefined;
+        const dir: string | undefined = FS.cacheDirectory ?? FS.documentDirectory ?? undefined;
         if (!dir) {
           Alert.alert("Saved", "Calendar generated but no writable directory.");
           return;
@@ -442,128 +410,124 @@ export default function HangDetailScreen() {
 
   const handleSaveEdit = async (invId: number) => {
     const text = localMessages[invId];
-    if (text) await updateMsgMutation.mutateAsync({ invId, text });
+    if (text) {
+      await updateMsgMutation.mutateAsync({ invId, text });
+    }
     setEditingId(null);
   };
 
-  const topPad = Platform.OS === "web" ? 8 : insets.top;
-
   if (isLoading || !hang) {
     return (
-      <View style={[styles.container, styles.center, { backgroundColor: colors.ink, paddingTop: topPad }]}>
+      <View style={[styles.container, styles.center, { backgroundColor: colors.ink }]}>
         <ActivityIndicator color={colors.terracotta} />
       </View>
     );
   }
 
   const invitations = hang.invitations ?? [];
+  const hasMessages = invitations.some((i) => !!i.messageText);
   const pendingAlternates = invitations.filter((i) => i.status === "proposed_other");
   const isCompleted = hang.status === "completed";
-  const yesCount = invitations.filter((i) => i.status === "yes").length;
+  const isConfirmed = hang.status === "confirmed";
 
   const formatDate = (d: string | null | undefined) => {
-    if (!d) return "date tbd";
+    if (!d) return "DATE TBD";
     const date = new Date(d);
     if (isNaN(date.getTime())) return d;
-    return date
-      .toLocaleDateString("en-US", {
-        weekday: "short",
-        month: "short",
-        day: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-      })
-      .toLowerCase();
+    return date.toLocaleDateString("en-US", {
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    });
   };
 
   return (
     <>
-      <Stack.Screen options={{ headerShown: false }} />
-      <View style={[styles.container, { backgroundColor: colors.ink, paddingTop: topPad }]}>
-        <StatusBarRow />
+      <Stack.Screen
+        options={{
+          title: hang.placeName ?? "Hang",
+          headerStyle: { backgroundColor: colors.ink },
+          headerTintColor: colors.paper,
+          headerTitleStyle: { fontFamily: SERIF, fontSize: 17 },
+          headerRight: () =>
+            !isCompleted ? (
+              <TouchableOpacity onPress={() => router.push(`/hang/${id}/recap`)}>
+                <Text style={{ color: colors.terracotta, fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.6 }}>
+                  RECAP →
+                </Text>
+              </TouchableOpacity>
+            ) : null,
+        }}
+      />
+      <ScrollView
+        style={[styles.container, { backgroundColor: colors.ink }]}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 80 }}
+        showsVerticalScrollIndicator={false}
+      >
+        <PrintHeader
+          title={hang.placeName || "Place TBD"}
+          eyebrow={(hang.status || "draft").toUpperCase()}
+          meta={`${formatDate(hang.scheduledAt ?? undefined)} · ${hang.durationMinutes || 90}m · ${(hang.vibe ?? "chill").replace("_", " ")}`}
+        />
 
-        {/* Header row */}
-        <View style={styles.headerRow}>
-          <TouchableOpacity onPress={() => router.back()}>
-            <PT preset="meta" color={colors.stone}>
-              ← Plan
-            </PT>
-          </TouchableOpacity>
-          {!isCompleted && (
-            <TouchableOpacity onPress={() => router.push(`/hang/${id}/recap`)}>
-              <PT preset="meta" color={colors.terracotta}>
-                Recap  →
-              </PT>
+        {!isCompleted && (
+          <View style={styles.actionRow}>
+            <TouchableOpacity
+              style={[styles.smallBtn, { borderColor: colors.ink2 }]}
+              onPress={handleDownloadIcs}
+              testID="download-ics-btn"
+            >
+              <Text style={[styles.smallBtnText, { color: colors.paper }]}>+ CALENDAR</Text>
             </TouchableOpacity>
-          )}
-        </View>
-
-        <ScrollView
-          contentContainerStyle={{ paddingBottom: insets.bottom + 80 }}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Place + time hero */}
-          <View style={styles.hero}>
-            <PT preset="eyebrow" color={colors.stone}>
-              {hang.vibe ? hang.vibe.replace("_", " ") : "hang"}
-            </PT>
-            <PT preset="serifDisplay" style={styles.heroTitle}>
-              {(hang.placeName || "place tbd").toLowerCase()}.
-            </PT>
-            <PT preset="meta" color={colors.stone}>
-              {formatDate(hang.scheduledAt ?? undefined).toUpperCase()}
-              {hang.durationMinutes ? `  ·  ${hang.durationMinutes / 60}H` : ""}
-            </PT>
-            {invitations.length > 0 && (
-              <PT preset="meta" color={colors.stone} style={{ marginTop: 4 }}>
-                {yesCount}/{invitations.length} YES
-              </PT>
-            )}
+            <TouchableOpacity
+              style={[styles.smallBtn, { borderColor: colors.terracotta }]}
+              onPress={handleCancelHang}
+              testID="cancel-hang-btn"
+            >
+              <Text style={[styles.smallBtnText, { color: colors.terracotta }]}>✕ CANCEL</Text>
+            </TouchableOpacity>
           </View>
+        )}
 
-          <HairlineDivider />
-
-          {/* Invitee rows */}
-          <View style={styles.section}>
-            <PT preset="eyebrow" color={colors.stone}>
-              The crew
-            </PT>
-          </View>
-          {invitations.map((inv) => {
-            const cfg = STATUS_LABEL[inv.status] ?? STATUS_LABEL.drafted;
-            const isYes = inv.status === "yes";
-            const isAlt = inv.status === "proposed_other";
-            return (
-              <View key={inv.id}>
-                <View style={styles.inviteeRow}>
-                  <MonogramTile name={inv.contact.name} active={isYes} />
-                  <View style={styles.inviteeInfo}>
-                    <PT preset="serifBody" style={styles.inviteeName}>
-                      {inv.contact.name.toLowerCase()}
-                    </PT>
-                    <PT preset="meta" color={colors.stone}>
-                      {inv.contact.tier === "inner_5"
-                        ? "INNER 5"
-                        : inv.contact.tier === "sympathy_15"
-                          ? "SYMPATHY 15"
-                          : "AFFINITY 50"}
-                    </PT>
+        {invitations.length > 0 && (
+          <View style={styles.rsvpSection}>
+            <View style={{ paddingHorizontal: 22 }}>
+              <Eyebrow>RSVP</Eyebrow>
+              <View style={{ height: 8 }} />
+              <HairlineDivider />
+            </View>
+            {invitations.map((inv, idx) => {
+              const cfg = STATUS_GLYPH[inv.status] ?? STATUS_GLYPH.drafted;
+              const tint =
+                cfg.tone === "ok"
+                  ? colors.paper
+                  : cfg.tone === "alt"
+                    ? colors.terracotta
+                    : cfg.tone === "no"
+                      ? colors.stone
+                      : colors.stone;
+              const isOpen = cfg.tone === "pending" || cfg.tone === "alt";
+              return (
+                <React.Fragment key={inv.id}>
+                  <View style={styles.rsvpRow}>
+                    <Text style={[styles.rsvpGlyph, { color: tint }]}>{cfg.glyph}</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.rsvpName, { color: colors.paper }]}>{inv.contact.name}</Text>
+                      <Text style={[styles.rsvpStatusLine, { color: colors.stone }]}>{cfg.label}</Text>
+                    </View>
                   </View>
-                  <PT
-                    preset="tag"
-                    color={isYes ? colors.terracotta : isAlt ? colors.terracotta : colors.stone}
-                  >
-                    {cfg.emoji} {cfg.label}
-                  </PT>
-                </View>
-                <HairlineDivider soft />
-              </View>
-            );
-          })}
+                  {isOpen ? <DottedDivider /> : <HairlineDivider />}
+                </React.Fragment>
+              );
+            })}
+          </View>
+        )}
 
-          {/* Conflict resolver */}
-          {pendingAlternates.length > 0 && (
-            <ConflictResolverCard
+        {pendingAlternates.length > 0 && (
+          <View style={{ paddingHorizontal: 22, paddingTop: 18 }}>
+            <ClaudeSuggestsCard
               originalTime={hang.scheduledAt ?? null}
               placeName={hang.placeName ?? null}
               pendingAlternates={pendingAlternates.map((inv) => ({
@@ -582,81 +546,111 @@ export default function HangDetailScreen() {
                   await Promise.all(
                     pendingAlternates.map((p) => updateInvitation(p.id, { status: "yes" })),
                   );
-                  queryClient.invalidateQueries({ queryKey: ["hang", id] });
+                  await queryClient.invalidateQueries({ queryKey: ["hang", id] });
+                  Alert.alert("Locked in", "Hang confirmed and crew updated.");
                 } catch {
-                  Alert.alert("Error", "Could not lock time.");
+                  Alert.alert("Error", "Could not lock in this time.");
                 }
               }}
               isPending={acceptAlternateMutation.isPending}
             />
-          )}
+          </View>
+        )}
 
-          {/* Invites */}
-          {invitations.length > 0 && (
-            <>
-              <View style={[styles.section, { marginTop: 24 }]}>
-                <View style={styles.sectionHeader}>
-                  <PT preset="eyebrow" color={colors.stone}>
-                    Invites
-                  </PT>
-                  {!invitations.some((i) => !!i.messageText) && (
-                    <TouchableOpacity onPress={handleGenerateInvites} disabled={generatingInvites}>
-                      <PT preset="cta" color={colors.terracotta}>
-                        {generatingInvites ? "drafting…" : "↑ draft with Claude  →"}
-                      </PT>
-                    </TouchableOpacity>
-                  )}
-                </View>
+        {isConfirmed && pendingAlternates.length === 0 && (
+          <View style={[styles.confirmedBanner, { borderColor: colors.terracotta }]}>
+            <Text style={[styles.confirmedText, { color: colors.terracotta }]}>◆ HANG CONFIRMED</Text>
+          </View>
+        )}
+
+        <View style={styles.invitesSection}>
+          <View style={styles.invitesHeader}>
+            <Eyebrow>INVITES ({invitations.length})</Eyebrow>
+            <TouchableOpacity
+              style={[styles.regenBtn, { borderColor: colors.terracotta }]}
+              onPress={handleGenerateInvites}
+              disabled={generatingInvites}
+            >
+              {generatingInvites ? (
+                <ActivityIndicator size="small" color={colors.terracotta} />
+              ) : (
+                <Text style={[styles.regenText, { color: colors.terracotta }]}>
+                  ⚡ {hasMessages ? "REGENERATE" : "GENERATE"}
+                </Text>
+              )}
+            </TouchableOpacity>
+          </View>
+
+          <View style={{ height: 8 }} />
+          <HairlineDivider />
+          <View style={{ height: 14 }} />
+
+          {invitations.map((inv) => {
+            const isEditing = editingId === inv.id;
+            const message = localMessages[inv.id] ?? inv.messageText ?? "";
+            const email = inv.contact.email ?? undefined;
+            return (
+              <View key={inv.id} style={{ marginBottom: 14 }}>
+                <InviteCard
+                  invite={{
+                    invitationId: inv.id,
+                    contactId: inv.contactId,
+                    contactName: inv.contact.name,
+                    messageText: message,
+                    rsvpToken: inv.rsvpToken,
+                    tier: inv.contact.tier,
+                    phone: inv.contact.phone,
+                    channel: inv.channel,
+                  }}
+                  isSent={["sent", "yes", "no", "maybe", "proposed_other"].includes(inv.status)}
+                  isEditing={isEditing}
+                  onMessageChange={handleMessageChange}
+                  onSend={(invite) => handlePickChannel(invite, email)}
+                />
+                {message ? (
+                  <View style={styles.editRow}>
+                    {isEditing ? (
+                      <>
+                        <TouchableOpacity
+                          onPress={() => handleSaveEdit(inv.id)}
+                          style={[styles.editBtn, { borderColor: colors.terracotta }]}
+                        >
+                          <Text style={[styles.editBtnText, { color: colors.terracotta }]}>SAVE</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          onPress={() => setEditingId(null)}
+                          style={[styles.editBtn, { borderColor: colors.ink2 }]}
+                        >
+                          <Text style={[styles.editBtnText, { color: colors.stone }]}>CANCEL</Text>
+                        </TouchableOpacity>
+                      </>
+                    ) : (
+                      <TouchableOpacity onPress={() => setEditingId(inv.id)}>
+                        <Text style={[styles.editBtnText, { color: colors.stone }]}>EDIT MESSAGE</Text>
+                      </TouchableOpacity>
+                    )}
+                    {["yes", "no", "maybe", "proposed_other"].includes(inv.status) ? (
+                      <TouchableOpacity
+                        onPress={() => router.push(`/hang/${id}/reply/${inv.contactId}` as Href)}
+                        style={{ marginLeft: "auto" }}
+                      >
+                        <Text style={[styles.editBtnText, { color: colors.terracotta }]}>VIEW REPLY →</Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+                ) : null}
               </View>
-              {invitations.map((inv) => {
-                const data: InviteCardData = {
-                  invitationId: inv.id,
-                  contactId: inv.contactId,
-                  contactName: inv.contact.name,
-                  messageText: localMessages[inv.id] ?? inv.messageText ?? "",
-                  rsvpToken: inv.rsvpToken ?? undefined,
-                  tier: inv.contact.tier,
-                  phone: inv.contact.phone,
-                  channel: inv.channel ?? undefined,
-                };
-                if (!data.messageText) return null;
-                const isSent = ["sent", "yes", "no", "maybe"].includes(inv.status);
-                return (
-                  <InviteCard
-                    key={inv.id}
-                    invite={data}
-                    isSent={isSent}
-                    isEditing={editingId === inv.id}
-                    onMessageChange={handleMessageChange}
-                    onEditToggle={(invId) => {
-                      if (editingId === invId) handleSaveEdit(invId);
-                      else setEditingId(invId);
-                    }}
-                    onSend={(invite) => handlePickChannel(invite, inv.contact.email ?? undefined)}
-                  />
-                );
-              })}
-            </>
-          )}
+            );
+          })}
+        </View>
+      </ScrollView>
 
-          {/* Footer actions */}
-          {!isCompleted && (
-            <View style={styles.footerActions}>
-              <TouchableOpacity onPress={handleDownloadIcs} testID="download-ics-btn" style={styles.footerBtn}>
-                <PT preset="cta" color={colors.terracotta}>
-                  add to calendar  →
-                </PT>
-              </TouchableOpacity>
-              <HairlineDivider soft />
-              <TouchableOpacity onPress={handleCancelHang} testID="cancel-hang-btn" style={styles.footerBtn}>
-                <PT preset="cta" color={colors.stone}>
-                  cancel hang
-                </PT>
-              </TouchableOpacity>
-            </View>
-          )}
-        </ScrollView>
-      </View>
+      <IMessageHandoff
+        visible={!!handoff}
+        recipient={handoff?.recipient}
+        message={handoff?.message}
+        onClose={() => setHandoff(null)}
+      />
     </>
   );
 }
@@ -664,43 +658,57 @@ export default function HangDetailScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   center: { alignItems: "center", justifyContent: "center" },
-  headerRow: {
+  actionRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 20,
-    paddingTop: 14,
+    gap: 10,
+    paddingHorizontal: 22,
+    paddingTop: 16,
   },
-  hero: {
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 18,
-    gap: 4,
-  },
-  heroTitle: { fontSize: 32, lineHeight: 36, marginVertical: 4 },
-  section: {
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 8,
-  },
-  sectionHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  inviteeRow: {
+  smallBtn: { flex: 1, paddingVertical: 10, borderWidth: 1, alignItems: "center" },
+  smallBtnText: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.4 },
+  rsvpSection: { paddingTop: 22 },
+  rsvpRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 14,
-    paddingHorizontal: 20,
+    paddingHorizontal: 22,
     paddingVertical: 12,
   },
-  inviteeInfo: { flex: 1, gap: 4 },
-  inviteeName: { fontSize: 18 },
-  footerActions: { marginTop: 24 },
-  footerBtn: {
-    paddingVertical: 18,
-    paddingHorizontal: 20,
+  rsvpGlyph: { fontSize: 18, fontFamily: SERIF, width: 22 },
+  rsvpName: { fontSize: 16, fontFamily: SERIF, letterSpacing: -0.2 },
+  rsvpStatusLine: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.4, marginTop: 2 },
+  suggestsBlock: {
+    borderWidth: 1,
+    padding: 16,
+  },
+  altRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingTop: 12,
+  },
+  altName: { fontSize: 14, fontFamily: SERIF, letterSpacing: -0.2 },
+  altText: { fontSize: 12, fontFamily: SERIF, fontStyle: "italic", marginTop: 2 },
+  acceptBtn: { paddingHorizontal: 12, paddingVertical: 7, borderWidth: 1 },
+  acceptText: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.4 },
+  suggestionInner: { marginTop: 14, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "#3a3d4a" },
+  suggestionText: { fontSize: 18, fontFamily: SERIF, letterSpacing: -0.2 },
+  suggestionReason: { fontSize: 12, fontFamily: SERIF, fontStyle: "italic", lineHeight: 18, marginTop: 4 },
+  lockBtn: { marginTop: 12, paddingVertical: 11, alignItems: "center", borderWidth: 1 },
+  lockText: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.6 },
+  confirmedBanner: {
+    marginHorizontal: 22,
+    marginTop: 18,
+    padding: 14,
+    borderWidth: 1,
     alignItems: "center",
   },
+  confirmedText: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.6 },
+  invitesSection: { paddingHorizontal: 22, paddingTop: 26 },
+  invitesHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  regenBtn: { paddingHorizontal: 12, paddingVertical: 7, borderWidth: 1 },
+  regenText: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.4 },
+  editRow: { flexDirection: "row", gap: 10, paddingTop: 8, paddingLeft: 4 },
+  editBtn: { paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1 },
+  editBtnText: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.4 },
 });

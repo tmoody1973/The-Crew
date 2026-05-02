@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import {
   View,
+  Text,
   TextInput,
   StyleSheet,
   TouchableOpacity,
@@ -10,16 +11,17 @@ import {
   KeyboardAvoidingView,
   ScrollView,
 } from "react-native";
-import { useRouter, Stack } from "expo-router";
+import { useRouter, Stack, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 
-import { HairlineDivider } from "@/components/HairlineDivider";
-import { PT } from "@/components/PT";
-import { StatusBarRow } from "@/components/StatusBarRow";
-import { SANS_REGULAR } from "@/constants/typography";
-import { useAppContext } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
+import { useAppContext } from "@/context/AppContext";
+import { StatusBar9to41 } from "@/components/StatusBar9to41";
+import { HairlineDivider } from "@/components/HairlineDivider";
+import { DottedDivider } from "@/components/DottedDivider";
+import { Eyebrow } from "@/components/Eyebrow";
+import { SERIF, SERIF_ITALIC, INTER_SB } from "@/constants/fonts";
 
 export default function LoginScreen() {
   const colors = useColors();
@@ -67,10 +69,7 @@ export default function LoginScreen() {
       if (data.loginEmail && data.loginPassword) {
         setEmail(data.loginEmail);
         setPassword(data.loginPassword);
-        showInfo(
-          "Demo ready",
-          `Email: ${data.loginEmail}\nPassword: ${data.loginPassword}\n\nTap "Sign in" to continue.`,
-        );
+        showInfo("Demo ready", `Email: ${data.loginEmail}\nPassword: ${data.loginPassword}\n\nTap "Sign in" to continue.`);
       } else {
         showInfo("Done", "Seed result: " + JSON.stringify(data));
       }
@@ -81,37 +80,35 @@ export default function LoginScreen() {
     }
   };
 
-  const topPad = Platform.OS === "web" ? 8 : insets.top;
+  const topPad = Platform.OS === "web" ? 32 : insets.top;
 
   return (
     <>
       <Stack.Screen options={{ headerShown: false }} />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
-        style={[styles.container, { backgroundColor: colors.ink, paddingTop: topPad }]}
+        style={[styles.container, { backgroundColor: colors.ink }]}
       >
-        <StatusBarRow />
+        <View style={{ paddingTop: topPad }}>
+          <StatusBar9to41 />
+        </View>
         <ScrollView
-          contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 40 }]}
+          contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.brand}>
-            <PT preset="eyebrow" color={colors.stone}>
-              Welcome
-            </PT>
-            <PT preset="serifDisplay" style={styles.title}>
-              the people who matter.
-            </PT>
-            <PT preset="serifItalic" color={colors.stone} style={styles.tagline}>
-              "a friendship is a function of hours · Hall, 2018."
-            </PT>
+            <Text style={[styles.eyebrow, { color: colors.stone }]}>VOL. 01 — A FRIENDSHIP O.S.</Text>
+            <Text style={[styles.title, { color: colors.paper }]}>The{"\n"}Crew.</Text>
+            <Text style={[styles.tagline, { color: colors.stone }]}>
+              Hall hours · Dunbar tiers · letterpress invites for the people who matter.
+            </Text>
+            <View style={{ height: 18 }} />
+            <DottedDivider />
           </View>
 
           <View style={styles.form}>
-            <PT preset="meta" color={colors.stone}>
-              Email
-            </PT>
+            <Eyebrow>EMAIL</Eyebrow>
             <TextInput
               value={email}
               onChangeText={setEmail}
@@ -124,9 +121,8 @@ export default function LoginScreen() {
               testID="login-email"
             />
 
-            <PT preset="meta" color={colors.stone} style={{ marginTop: 16 }}>
-              Password
-            </PT>
+            <View style={{ height: 18 }} />
+            <Eyebrow>PASSWORD</Eyebrow>
             <TextInput
               value={password}
               onChangeText={setPassword}
@@ -141,7 +137,7 @@ export default function LoginScreen() {
             />
 
             <TouchableOpacity
-              style={styles.signInBtn}
+              style={[styles.signInBtn, { borderColor: colors.terracotta }]}
               onPress={handleLogin}
               disabled={submitting}
               testID="login-submit"
@@ -149,24 +145,32 @@ export default function LoginScreen() {
               {submitting ? (
                 <ActivityIndicator color={colors.terracotta} />
               ) : (
-                <PT preset="cta" color={colors.terracotta}>
-                  Sign in  →
-                </PT>
+                <Text style={[styles.signInText, { color: colors.terracotta }]}>SIGN IN →</Text>
               )}
             </TouchableOpacity>
 
-            <HairlineDivider style={{ marginTop: 24 }} />
-
             <TouchableOpacity onPress={handleSeed} disabled={submitting} style={styles.demoBtn}>
-              <PT preset="meta" color={colors.stone}>
-                Reviewer? Tap to seed the demo account.
-              </PT>
+              <Text style={[styles.demoText, { color: colors.stone }]}>
+                Reviewer? Tap here to seed the demo account.
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => router.push("/onboarding" as Href)}
+              style={styles.firstTimeBtn}
+            >
+              <Text style={[styles.firstTimeText, { color: colors.terracotta }]}>
+                FIRST TIME? READ THE THESIS →
+              </Text>
             </TouchableOpacity>
           </View>
 
-          <PT preset="meta" color={colors.stone} align="center" style={styles.footer}>
-            The Crew · for the people who matter
-          </PT>
+          <View style={{ paddingTop: 30 }}>
+            <HairlineDivider />
+            <Text style={[styles.footer, { color: colors.stone }]}>
+              Built for Replit 10 Buildathon · Personal CRM for adult friendships
+            </Text>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </>
@@ -175,25 +179,35 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scroll: { paddingHorizontal: 28, gap: 28 },
-  brand: { gap: 12, paddingTop: 60, alignItems: "center" },
-  title: { fontSize: 30, lineHeight: 34, textAlign: "center", marginTop: 4 },
-  tagline: { fontSize: 14, textAlign: "center", marginTop: 6 },
-  form: { gap: 8 },
+  scroll: { paddingHorizontal: 28, paddingBottom: 40, paddingTop: 32 },
+  brand: { gap: 10, paddingTop: 24 },
+  eyebrow: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.8 },
+  title: { fontSize: 64, fontFamily: SERIF, letterSpacing: -1.5, lineHeight: 64 },
+  tagline: { fontSize: 14, fontFamily: SERIF, fontStyle: "italic", lineHeight: 20, marginTop: 6 },
+  form: { paddingTop: 32 },
   input: {
-    paddingVertical: 14,
+    fontSize: 17,
+    fontFamily: SERIF,
+    paddingVertical: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    fontSize: 16,
-    fontFamily: SANS_REGULAR,
     marginTop: 6,
   },
   signInBtn: {
-    paddingVertical: 22,
+    paddingVertical: 16,
+    borderWidth: 1,
     alignItems: "center",
+    marginTop: 28,
   },
-  demoBtn: {
-    paddingVertical: 18,
-    alignItems: "center",
+  signInText: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.8 },
+  demoBtn: { paddingVertical: 14, alignItems: "center" },
+  demoText: { fontSize: 12, fontFamily: SERIF, fontStyle: "italic", textAlign: "center" },
+  firstTimeBtn: { paddingVertical: 10, alignItems: "center" },
+  firstTimeText: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.6 },
+  footer: {
+    fontSize: 10,
+    fontFamily: INTER_SB,
+    letterSpacing: 1.4,
+    textAlign: "center",
+    paddingTop: 18,
   },
-  footer: { marginTop: 12 },
 });

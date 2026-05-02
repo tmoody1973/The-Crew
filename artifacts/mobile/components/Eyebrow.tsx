@@ -1,18 +1,29 @@
 import React from "react";
+import { Text, StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { useColors } from "@/hooks/useColors";
+import { INTER_SB } from "@/constants/fonts";
 
-import { PT } from "@/components/PT";
-
-interface EyebrowProps {
+interface Props {
   children: React.ReactNode;
   color?: string;
-  style?: React.ComponentProps<typeof PT>["style"];
+  style?: StyleProp<TextStyle>;
+  containerStyle?: StyleProp<ViewStyle>;
 }
 
-/** Small-caps Inter line that introduces every section / screen header. */
-export function Eyebrow({ children, color, style }: EyebrowProps) {
+export function Eyebrow({ children, color, style, containerStyle }: Props) {
+  const colors = useColors();
   return (
-    <PT preset="eyebrow" color={color} style={style}>
-      {children}
-    </PT>
+    <View style={containerStyle}>
+      <Text style={[styles.text, { color: color ?? colors.stone }, style]}>{children}</Text>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  text: {
+    fontSize: 10,
+    fontFamily: INTER_SB,
+    letterSpacing: 1.8,
+    textTransform: "uppercase",
+  },
+});

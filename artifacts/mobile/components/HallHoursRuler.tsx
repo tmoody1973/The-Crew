@@ -1,177 +1,128 @@
 import React from "react";
-import { View, StyleSheet, type DimensionValue } from "react-native";
-
-import { PT } from "@/components/PT";
+import { View, Text, StyleSheet, type DimensionValue } from "react-native";
 import { useColors } from "@/hooks/useColors";
+import { INTER_SB, INTER_MED, SERIF } from "@/constants/fonts";
 
 interface HallHoursRulerProps {
   hours: number;
-  /** Prior total (renders as paper fill); current `hours - previousHours` renders terracotta. */
   previousHours?: number;
-  /** Hide the header `143.5` row — used in compact stat strips. */
   showLabel?: boolean;
   compact?: boolean;
-  /** Override the trailing copy under the bar (e.g. recap-specific sentence). */
-  caption?: string;
 }
 
 const THRESHOLDS = [
-  { hours: 50, label: "CASUAL", short: "50" },
-  { hours: 90, label: "FRIEND", short: "90" },
-  { hours: 200, label: "CLOSE", short: "200" },
+  { hours: 50, label: "casual" },
+  { hours: 90, label: "friend" },
+  { hours: 200, label: "close" },
 ];
 
 const MAX = 220;
 
-function pct(v: number): DimensionValue {
-  const clamped = Math.max(0, Math.min(v, MAX));
+function toPct(v: number): DimensionValue {
+  const clamped = Math.min(v, MAX);
   return `${((clamped / MAX) * 100).toFixed(2)}%` as DimensionValue;
 }
 
-/**
- * Print-style horizontal Hall-hours ruler.
- * - 1px stone baseline spans the full width.
- * - Prior-total fills paper.
- * - Today's increment fills terracotta and overlaps the paper layer.
- * - Three labeled tick marks at 50 / 90 / 200 (CASUAL · FRIEND · CLOSE).
- */
-export function HallHoursRuler({
-  hours,
-  previousHours,
-  showLabel = true,
-  compact = false,
-  caption,
-}: HallHoursRulerProps) {
+export function HallHoursRuler({ hours, previousHours, showLabel = true, compact = false }: HallHoursRulerProps) {
   const colors = useColors();
-  const prior = previousHours != null ? Math.max(0, Math.min(previousHours, hours)) : hours;
-  const gain = hours - prior;
-  const nextThreshold = THRESHOLDS.find((t) => t.hours > hours);
-  const trackHeight = compact ? 6 : 10;
+  const hasGain = previousHours != null && hours > previousHours;
+  const currentStage = THRESHOLDS.filter((t) => hours >= t.hours).pop()?.label ?? "acquaintance";
+  const trackHeight = compact ? 14 : 22;
+  const tickHeight = compact ? 10 : 14;
 
   return (
     <View style={styles.container}>
       {showLabel && (
         <View style={styles.headerRow}>
-          <PT preset="serifTitle" style={styles.hours}>
-            {hours.toFixed(hours % 1 === 0 ? 0 : 1)}
-            <PT preset="meta" color={colors.stone}>{"  HRS"}</PT>
-          </PT>
-          {gain > 0 && (
-            <PT preset="meta" color={colors.terracotta}>
-              +{gain.toFixed(gain % 1 === 0 ? 0 : 1)} HRS
-            </PT>
-          )}
+          <Text style={[styles.hours, { color: colors.paper }]}>
+            {hours}
+            <Text style={[styles.unit, { color: colors.stone }]}> hrs</Text>
+          </Text>
+          <Text style={[styles.stage, { color: colors.stone }]}>{currentStage.toUpperCase()}</Text>
         </View>
       )}
 
-      <View style={styles.trackWrap}>
-        {/* baseline */}
-        <View
-          style={[
-            styles.baseline,
-            { backgroundColor: colors.stone, top: trackHeight / 2 - StyleSheet.hairlineWidth / 2 },
-          ]}
-        />
+      <View style={[styles.track, { height: trackHeight, borderBottomColor: colors.ink2 }]}>
+        {hasGain && previousHours != null && (
+          <View
+            style={[
+              styles.fillRow,
+              { left: 0, width: toPct(previousHours), backgroundColor: colors.terracotta + "33" },
+            ]}
+          />
+        )}
+        {hasGain && previousHours != null && (
+          <View
+            style={[
+              styles.fillRow,
+              {
+                left: toPct(previousHours),
+                width: toPct(hours - previousHours),
+                backgroundColor: colors.terracotta,
+              },
+            ]}
+          />
+        )}
+        {!hasGain && (
+          <View
+            style={[
+              styles.fillRow,
+              { left: 0, width: toPct(hours), backgroundColor: colors.terracotta + "55" },
+            ]}
+          />
+        )}
 
-        <View style={[styles.track, { height: trackHeight }]}>
-          {/* prior fill (paper) */}
-          {prior > 0 && (
-            <View
-              style={[
-                StyleSheet.absoluteFill,
-                { width: pct(prior), backgroundColor: colors.paper },
-              ]}
-            />
-          )}
-          {/* today's increment (terracotta) */}
-          {gain > 0 && (
-            <View
-              style={[
-                styles.gain,
-                {
-                  left: pct(prior),
-                  width: pct(gain),
-                  height: trackHeight,
-                  backgroundColor: colors.terracotta,
-                },
-              ]}
-            />
-          )}
-
-          {/* tick marks */}
-          {THRESHOLDS.map((t) => (
-            <View
-              key={t.hours}
-              style={[
-                styles.tick,
-                {
-                  left: pct(t.hours),
-                  height: trackHeight + 6,
-                  top: -3,
-                  backgroundColor: hours >= t.hours ? colors.paper : colors.stone,
-                },
-              ]}
-            />
-          ))}
-        </View>
+        {THRESHOLDS.map((t) => (
+          <View
+            key={t.hours}
+            style={[
+              styles.tick,
+              {
+                left: toPct(t.hours),
+                height: tickHeight,
+                backgroundColor: hours >= t.hours ? colors.paper : colors.stone,
+              },
+            ]}
+          />
+        ))}
       </View>
 
       {!compact && (
         <View style={styles.tickLabels}>
           {THRESHOLDS.map((t) => (
-            <View key={t.hours} style={[styles.tickLabelWrapper, { left: pct(t.hours) }]}>
-              <PT preset="meta" color={colors.stone}>
-                {t.short} · {t.label}
-              </PT>
+            <View key={t.hours} style={[styles.tickLabelWrapper, { left: toPct(t.hours) }]}>
+              <Text style={[styles.tickLabel, { color: colors.stone }]}>{t.hours}</Text>
             </View>
           ))}
         </View>
-      )}
-
-      {!compact && (caption || (showLabel && nextThreshold)) && (
-        <PT preset="serifBody" color={colors.paper} style={styles.caption}>
-          {caption ??
-            `${hours.toFixed(hours % 1 === 0 ? 0 : 1)} / ${nextThreshold!.hours} hours to ${nextThreshold!.label.toLowerCase()}-friend. ${(nextThreshold!.hours - hours).toFixed(hours % 1 === 0 ? 0 : 1)} to go.`}
-        </PT>
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    gap: 8,
-  },
+  container: { gap: 4 },
   headerRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "baseline",
   },
-  hours: {
-    fontSize: 22,
-  },
-  trackWrap: {
-    position: "relative",
-    height: 16,
-    justifyContent: "center",
-  },
-  baseline: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    height: StyleSheet.hairlineWidth,
-  },
+  hours: { fontSize: 22, fontFamily: SERIF },
+  unit: { fontSize: 12, fontFamily: INTER_MED },
+  stage: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.8 },
   track: {
     position: "relative",
-    overflow: "visible",
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  gain: {
+  fillRow: {
     position: "absolute",
-    top: 0,
+    bottom: 0,
+    height: 4,
   },
   tick: {
     position: "absolute",
-    width: StyleSheet.hairlineWidth * 2,
+    width: 1,
+    bottom: 0,
   },
   tickLabels: {
     position: "relative",
@@ -180,11 +131,7 @@ const styles = StyleSheet.create({
   },
   tickLabelWrapper: {
     position: "absolute",
-    transform: [{ translateX: -22 }],
+    transform: [{ translateX: -8 }],
   },
-  caption: {
-    fontSize: 14,
-    lineHeight: 19,
-    marginTop: 4,
-  },
+  tickLabel: { fontSize: 9, fontFamily: INTER_SB, letterSpacing: 1 },
 });

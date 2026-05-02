@@ -1,9 +1,8 @@
 import React from "react";
-import { View, StyleSheet, TouchableOpacity } from "react-native";
-
-import { MonogramTile } from "@/components/MonogramTile";
-import { PT } from "@/components/PT";
+import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
 import { useColors } from "@/hooks/useColors";
+import { MonogramTile } from "./MonogramTile";
+import { SERIF, INTER_SB, INTER_MED } from "@/constants/fonts";
 
 export interface ContactSummary {
   id: number;
@@ -14,70 +13,74 @@ export interface ContactSummary {
   totalHallHours: number;
   daysSinceLastHang?: number | null;
   obsessions?: string[] | null;
-  city?: string | null;
 }
 
 interface ContactCardProps {
   contact: ContactSummary;
   onPress: () => void;
-  /** Show selected state in wizard / multi-pick contexts. */
-  selected?: boolean;
-  /** Trailing element override (e.g. a custom day-counter chip). */
-  trailing?: React.ReactNode;
+  drifting?: boolean;
 }
 
 const TIER_LABELS: Record<string, string> = {
-  inner_5: "Inner 5",
-  sympathy_15: "Sympathy 15",
-  affinity_50: "Affinity 50",
-  unranked: "Unranked",
+  inner_5: "INNER 5",
+  sympathy_15: "SYMPATHY 15",
+  affinity_50: "AFFINITY 50",
+  unranked: "UNRANKED",
 };
 
-function formatDays(days: number | null | undefined): string | null {
-  if (days == null) return null;
-  if (days === 0) return "TODAY";
-  return `${days}D AGO`;
+function getDriftStatus(tier: string, days: number | null | undefined): "ok" | "warn" | "danger" {
+  if (days == null) return "ok";
+  const thresholds: Record<string, number> = {
+    inner_5: 21,
+    sympathy_15: 45,
+    affinity_50: 90,
+    unranked: 180,
+  };
+  const threshold = thresholds[tier] ?? 90;
+  if (days > threshold * 1.5) return "danger";
+  if (days > threshold) return "warn";
+  return "ok";
 }
 
-/**
- * Print-style flat row: monogram tile + Georgia paper name on line 1,
- * uppercase Inter stone meta (`156D AGO · AFFINITY 50 · LAGOS`) on line 2,
- * `›` chevron right. No card fill, no shadow, no tier color, no obsessions
- * preview, no hours number — those are conveyed in the contact profile
- * surface, not in the list.
- */
-export function ContactCard({ contact, onPress, selected, trailing }: ContactCardProps) {
+export function ContactCard({ contact, onPress, drifting }: ContactCardProps) {
   const colors = useColors();
-
-  const metaParts = [
-    formatDays(contact.daysSinceLastHang),
-    TIER_LABELS[contact.tier],
-    contact.city ?? (contact.locality === "diaspora" ? "DIASPORA" : null),
-  ].filter((p): p is string => !!p);
+  const drift = drifting ? "danger" : getDriftStatus(contact.tier, contact.daysSinceLastHang);
+  const isDanger = drift === "danger";
 
   return (
     <TouchableOpacity
       style={styles.row}
       onPress={onPress}
-      activeOpacity={0.65}
+      activeOpacity={0.6}
       testID={`contact-card-${contact.id}`}
     >
-      <MonogramTile name={contact.name} selected={selected} />
+      <MonogramTile name={contact.name} size={40} accent={isDanger} />
 
       <View style={styles.info}>
-        <PT preset="serifBody" numberOfLines={1} style={styles.name}>
-          {contact.name.toLowerCase()}
-        </PT>
-        <PT preset="meta" color={colors.stone} numberOfLines={1}>
-          {metaParts.join(" · ")}
-        </PT>
+        <Text style={[styles.name, { color: colors.paper }]} numberOfLines={1}>
+          {contact.name}
+        </Text>
+        <View style={styles.metaRow}>
+          {contact.daysSinceLastHang != null ? (
+            <Text
+              style={[
+                styles.meta,
+                { color: isDanger ? colors.terracotta : colors.stone },
+              ]}
+            >
+              {contact.daysSinceLastHang}D AGO
+            </Text>
+          ) : (
+            <Text style={[styles.meta, { color: colors.stone }]}>NEVER</Text>
+          )}
+          <Text style={[styles.meta, { color: colors.stone }]}>·</Text>
+          <Text style={[styles.meta, { color: colors.stone }]}>
+            {TIER_LABELS[contact.tier] ?? "UNRANKED"}
+          </Text>
+        </View>
       </View>
 
-      {trailing ?? (
-        <PT preset="serifTitle" color={colors.stone} style={styles.chevron}>
-          ›
-        </PT>
-      )}
+      <Text style={[styles.chevron, { color: colors.stone }]}>›</Text>
     </TouchableOpacity>
   );
 }
@@ -86,20 +89,13 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 14,
     paddingVertical: 14,
-    paddingHorizontal: 16,
+    paddingHorizontal: 22,
+    gap: 14,
   },
-  info: {
-    flex: 1,
-    gap: 4,
-  },
-  name: {
-    fontSize: 19,
-    lineHeight: 22,
-  },
-  chevron: {
-    fontSize: 20,
-    lineHeight: 20,
-  },
+  info: { flex: 1, gap: 4 },
+  name: { fontSize: 19, fontFamily: SERIF, letterSpacing: -0.2 },
+  metaRow: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
+  meta: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.4 },
+  chevron: { fontSize: 24, fontFamily: SERIF, lineHeight: 24 },
 });

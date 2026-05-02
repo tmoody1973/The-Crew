@@ -1,79 +1,119 @@
 import { Tabs } from "expo-router";
 import React from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
 
-import { PT } from "@/components/PT";
 import { useColors } from "@/hooks/useColors";
+import { INTER_SB, SERIF } from "@/constants/fonts";
 
-/**
- * Print-style flat tab bar: ink background, single ink-2 hairline on top,
- * monoglyph text icons (C / + / ◆ / ≡), uppercase Inter labels.
- * Active label = terracotta, inactive = stone. No blur, no fancy chrome.
- */
-
-interface TabIconProps {
+interface IconProps {
   glyph: string;
-  label: string;
-  focused: boolean;
+  active: boolean;
+  serif?: boolean;
 }
 
-function TabIcon({ glyph, label, focused }: TabIconProps) {
+function TextGlyph({ glyph, active, serif }: IconProps) {
   const colors = useColors();
-  const tint = focused ? colors.terracotta : colors.stone;
   return (
-    <View style={styles.tabItem}>
-      <PT preset="serifTitle" color={tint} style={styles.glyph}>
-        {glyph}
-      </PT>
-      <PT preset="meta" color={tint} style={styles.label}>
-        {label}
-      </PT>
-    </View>
+    <Text
+      style={{
+        fontSize: 18,
+        fontFamily: serif ? SERIF : INTER_SB,
+        color: active ? colors.terracotta : colors.stone,
+        lineHeight: 22,
+      }}
+    >
+      {glyph}
+    </Text>
+  );
+}
+
+function TabLabel({ children, active }: { children: string; active: boolean }) {
+  const colors = useColors();
+  return (
+    <Text
+      style={{
+        fontSize: 10,
+        fontFamily: SERIF,
+        letterSpacing: 1.4,
+        color: active ? colors.terracotta : colors.stone,
+        marginTop: 2,
+      }}
+    >
+      {children}
+    </Text>
   );
 }
 
 export default function TabLayout() {
   const colors = useColors();
+  const isWeb = Platform.OS === "web";
 
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
+        tabBarActiveTintColor: colors.terracotta,
+        tabBarInactiveTintColor: colors.stone,
         tabBarShowLabel: false,
         tabBarStyle: {
           backgroundColor: colors.ink,
           borderTopWidth: StyleSheet.hairlineWidth,
           borderTopColor: colors.ink2,
           elevation: 0,
-          shadowOpacity: 0,
-          height: Platform.OS === "ios" ? 84 : 64,
-          paddingTop: 8,
-          paddingBottom: Platform.OS === "ios" ? 28 : 8,
+          height: isWeb ? 72 : 84,
+          paddingTop: 10,
         },
+        tabBarBackground: () => (
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.ink }]} />
+        ),
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
-          tabBarIcon: ({ focused }) => <TabIcon glyph="C" label="Crew" focused={focused} />,
+          title: "Crew",
+          tabBarIcon: ({ focused }) => (
+            <View style={styles.iconWrap}>
+              <TextGlyph glyph="C" active={focused} serif />
+              <TabLabel active={focused}>CREW</TabLabel>
+            </View>
+          ),
         }}
       />
       <Tabs.Screen
-        name="hangs"
+        name="plan"
         options={{
-          tabBarIcon: ({ focused }) => <TabIcon glyph="+" label="Plan" focused={focused} />,
+          title: "Plan",
+          tabBarIcon: ({ focused }) => (
+            <View style={styles.iconWrap}>
+              <TextGlyph glyph="+" active={focused} serif />
+              <TabLabel active={focused}>PLAN</TabLabel>
+            </View>
+          ),
         }}
       />
       <Tabs.Screen
-        name="venues"
+        name="recap"
         options={{
-          tabBarIcon: ({ focused }) => <TabIcon glyph="◆" label="Recap" focused={focused} />,
+          title: "Recap",
+          tabBarIcon: ({ focused }) => (
+            <View style={styles.iconWrap}>
+              <TextGlyph glyph="◆" active={focused} serif />
+              <TabLabel active={focused}>RECAP</TabLabel>
+            </View>
+          ),
         }}
       />
       <Tabs.Screen
-        name="settings"
+        name="set"
         options={{
-          tabBarIcon: ({ focused }) => <TabIcon glyph="≡" label="Set" focused={focused} />,
+          title: "Set",
+          tabBarIcon: ({ focused }) => (
+            <View style={styles.iconWrap}>
+              <TextGlyph glyph="≡" active={focused} />
+              <TabLabel active={focused}>SET</TabLabel>
+            </View>
+          ),
         }}
       />
     </Tabs>
@@ -81,17 +121,9 @@ export default function TabLayout() {
 }
 
 const styles = StyleSheet.create({
-  tabItem: {
+  iconWrap: {
     alignItems: "center",
     justifyContent: "center",
-    gap: 2,
-    width: 60,
-  },
-  glyph: {
-    fontSize: 18,
-    lineHeight: 22,
-  },
-  label: {
-    fontSize: 10,
+    width: 64,
   },
 });

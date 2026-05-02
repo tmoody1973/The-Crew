@@ -1,85 +1,64 @@
-/**
- * The Crew — print/letterpress palette.
- *
- * Single dark palette only (no light mode). Cream paper on deep ink.
- * Terracotta is the ONLY saturated accent — used for primary CTAs,
- * the today's-increment bar on the Hall ruler, the Inner 5 fill,
- * the DRIFTING ↑ arrow, and YES RSVP pills.
- *
- * Tier and drift state are conveyed by typography (weight + tracking),
- * not by color. Sympathy / Affinity / Unranked all collapse to stone.
- */
-
-const print = {
+export const PALETTE = {
   ink: "#1a1d29",
-  ink2: "#3a3d4a",
-  ink3: "#5a5d6a",
   paper: "#f4f1e8",
   stone: "#8a8475",
+  ink2: "#3a3d4a",
+  ink3: "#5a5d6a",
   terracotta: "#b34a2c",
+  terracottaSoft: "#7a3020",
 };
 
-const palette = {
-  // — Print tokens (preferred for new code) —
-  ink: print.ink,
-  ink2: print.ink2,
-  ink3: print.ink3,
-  paper: print.paper,
-  stone: print.stone,
-  terracotta: print.terracotta,
+const dark = {
+  text: PALETTE.paper,
+  tint: PALETTE.terracotta,
 
-  // Semantic aliases on the print system
-  hairline: print.ink2,
-  hairlineSoft: print.ink3,
-  accent: print.terracotta,
+  background: PALETTE.ink,
+  foreground: PALETTE.paper,
 
-  // — Legacy shadcn-style aliases (mapped onto print tokens so existing
-  //   screens keep compiling while we restyle them screen-by-screen) —
-  text: print.paper,
-  tint: print.terracotta,
+  card: PALETTE.ink,
+  cardForeground: PALETTE.paper,
 
-  background: print.ink,
-  foreground: print.paper,
+  primary: PALETTE.terracotta,
+  primaryForeground: PALETTE.paper,
 
-  card: print.ink,
-  cardForeground: print.paper,
+  secondary: PALETTE.ink2,
+  secondaryForeground: PALETTE.paper,
 
-  primary: print.terracotta,
-  primaryForeground: print.paper,
+  muted: PALETTE.ink2,
+  mutedForeground: PALETTE.stone,
 
-  secondary: print.ink2,
-  secondaryForeground: print.paper,
+  accent: PALETTE.terracotta,
+  accentForeground: PALETTE.paper,
 
-  muted: print.ink2,
-  mutedForeground: print.stone,
+  destructive: PALETTE.terracotta,
+  destructiveForeground: PALETTE.paper,
 
-  accentForeground: print.paper,
+  border: PALETTE.ink2,
+  input: PALETTE.ink2,
 
-  destructive: print.terracotta,
-  destructiveForeground: print.paper,
+  inner5: PALETTE.terracotta,
+  sympathy15: PALETTE.stone,
+  affinity50: PALETTE.stone,
+  unranked: PALETTE.ink3,
 
-  border: print.ink2,
-  input: print.ink2,
+  hallHoursRuler: PALETTE.terracotta,
+  hallHoursFill: PALETTE.terracottaSoft,
+  hallHoursBackground: PALETTE.ink2,
 
-  // App-specific tokens — tier colors all collapse to stone (typographic
-  // ranking only). Inner 5 keeps terracotta because it's the one ring
-  // the prototype highlights with the accent.
-  inner5: print.terracotta,
-  sympathy15: print.stone,
-  affinity50: print.stone,
-  unranked: print.stone,
+  driftWarning: PALETTE.terracotta,
+  driftOk: PALETTE.stone,
 
-  hallHoursRuler: print.terracotta,
-  hallHoursFill: print.paper,
-  hallHoursBackground: print.ink2,
-
-  driftWarning: print.terracotta,
-  driftOk: print.stone,
+  ink: PALETTE.ink,
+  paper: PALETTE.paper,
+  stone: PALETTE.stone,
+  ink2: PALETTE.ink2,
+  ink3: PALETTE.ink3,
+  terracotta: PALETTE.terracotta,
 };
 
 const colors = {
-  light: palette,
-  dark: palette,
+  light: dark,
+  dark,
   radius: 0,
 };
 
