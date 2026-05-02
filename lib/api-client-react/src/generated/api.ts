@@ -22,6 +22,7 @@ import type {
   AttachVoiceMemoBody,
   AuthUser,
   ConflictResolution,
+  ConnectIntegrationBody,
   Contact,
   CreateContactBody,
   CreateHangBody,
@@ -38,6 +39,7 @@ import type {
   HealthStatus,
   ImportContactsBody,
   ImportContactsResult,
+  Integration,
   Invitation,
   LoginBody,
   LoginResponse,
@@ -3096,4 +3098,250 @@ export const useResolveConflict = <
   TContext
 > => {
   return useMutation(getResolveConflictMutationOptions(options));
+};
+
+/**
+ * @summary List all integrations and the current user's connection state
+ */
+export const getListIntegrationsUrl = () => {
+  return `/api/integrations`;
+};
+
+export const listIntegrations = async (
+  options?: RequestInit,
+): Promise<Integration[]> => {
+  return customFetch<Integration[]>(getListIntegrationsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListIntegrationsQueryKey = () => {
+  return [`/api/integrations`] as const;
+};
+
+export const getListIntegrationsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listIntegrations>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listIntegrations>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListIntegrationsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listIntegrations>>
+  > = ({ signal }) => listIntegrations({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listIntegrations>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListIntegrationsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listIntegrations>>
+>;
+export type ListIntegrationsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all integrations and the current user's connection state
+ */
+
+export function useListIntegrations<
+  TData = Awaited<ReturnType<typeof listIntegrations>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listIntegrations>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListIntegrationsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Mark an integration as connected for the current user
+ */
+export const getConnectIntegrationUrl = (id: string) => {
+  return `/api/integrations/${id}/connect`;
+};
+
+export const connectIntegration = async (
+  id: string,
+  connectIntegrationBody?: ConnectIntegrationBody,
+  options?: RequestInit,
+): Promise<Integration> => {
+  return customFetch<Integration>(getConnectIntegrationUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(connectIntegrationBody),
+  });
+};
+
+export const getConnectIntegrationMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof connectIntegration>>,
+    TError,
+    { id: string; data: BodyType<ConnectIntegrationBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof connectIntegration>>,
+  TError,
+  { id: string; data: BodyType<ConnectIntegrationBody> },
+  TContext
+> => {
+  const mutationKey = ["connectIntegration"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof connectIntegration>>,
+    { id: string; data: BodyType<ConnectIntegrationBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return connectIntegration(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ConnectIntegrationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof connectIntegration>>
+>;
+export type ConnectIntegrationMutationBody = BodyType<ConnectIntegrationBody>;
+export type ConnectIntegrationMutationError = ErrorType<ApiError>;
+
+/**
+ * @summary Mark an integration as connected for the current user
+ */
+export const useConnectIntegration = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof connectIntegration>>,
+    TError,
+    { id: string; data: BodyType<ConnectIntegrationBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof connectIntegration>>,
+  TError,
+  { id: string; data: BodyType<ConnectIntegrationBody> },
+  TContext
+> => {
+  return useMutation(getConnectIntegrationMutationOptions(options));
+};
+
+/**
+ * @summary Disconnect an integration for the current user
+ */
+export const getDisconnectIntegrationUrl = (id: string) => {
+  return `/api/integrations/${id}`;
+};
+
+export const disconnectIntegration = async (
+  id: string,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDisconnectIntegrationUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDisconnectIntegrationMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof disconnectIntegration>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof disconnectIntegration>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["disconnectIntegration"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof disconnectIntegration>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return disconnectIntegration(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DisconnectIntegrationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof disconnectIntegration>>
+>;
+
+export type DisconnectIntegrationMutationError = ErrorType<ApiError>;
+
+/**
+ * @summary Disconnect an integration for the current user
+ */
+export const useDisconnectIntegration = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof disconnectIntegration>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof disconnectIntegration>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getDisconnectIntegrationMutationOptions(options));
 };

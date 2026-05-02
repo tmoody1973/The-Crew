@@ -817,3 +817,43 @@ export const ResolveConflictResponse = zod.object({
   suggestion: zod.string(),
   reasoning: zod.string(),
 });
+
+/**
+ * @summary List all integrations and the current user's connection state
+ */
+export const ListIntegrationsResponseItem = zod.object({
+  id: zod.string(),
+  tier: zod.enum(["live", "pro", "impossible"]),
+  kind: zod.enum(["user_action", "infra"]),
+  connected: zod.boolean(),
+  connectedAt: zod.coerce.date().nullish(),
+  metadata: zod.record(zod.string(), zod.unknown()).nullish(),
+});
+export const ListIntegrationsResponse = zod.array(ListIntegrationsResponseItem);
+
+/**
+ * @summary Mark an integration as connected for the current user
+ */
+export const ConnectIntegrationParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const ConnectIntegrationBody = zod.object({
+  metadata: zod.record(zod.string(), zod.unknown()).optional(),
+});
+
+export const ConnectIntegrationResponse = zod.object({
+  id: zod.string(),
+  tier: zod.enum(["live", "pro", "impossible"]),
+  kind: zod.enum(["user_action", "infra"]),
+  connected: zod.boolean(),
+  connectedAt: zod.coerce.date().nullish(),
+  metadata: zod.record(zod.string(), zod.unknown()).nullish(),
+});
+
+/**
+ * @summary Disconnect an integration for the current user
+ */
+export const DisconnectIntegrationParams = zod.object({
+  id: zod.coerce.string(),
+});

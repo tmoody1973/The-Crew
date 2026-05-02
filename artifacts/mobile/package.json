@@ -58,6 +58,7 @@
   "dependencies": {
     "@expo-google-fonts/eb-garamond": "^0.4.2",
     "expo-audio": "^55.0.14",
+    "expo-calendar": "^55.0.14",
     "expo-clipboard": "^55.0.13",
     "expo-contacts": "^55.0.13",
     "expo-file-system": "^55.0.17",

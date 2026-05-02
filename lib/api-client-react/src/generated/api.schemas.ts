@@ -690,6 +690,40 @@ export interface ConflictResolution {
   reasoning: string;
 }
 
+export type IntegrationTier =
+  (typeof IntegrationTier)[keyof typeof IntegrationTier];
+
+export const IntegrationTier = {
+  live: "live",
+  pro: "pro",
+  impossible: "impossible",
+} as const;
+
+export type IntegrationKind =
+  (typeof IntegrationKind)[keyof typeof IntegrationKind];
+
+export const IntegrationKind = {
+  user_action: "user_action",
+  infra: "infra",
+} as const;
+
+export type IntegrationMetadata = { [key: string]: unknown } | null;
+
+export interface Integration {
+  id: string;
+  tier: IntegrationTier;
+  kind: IntegrationKind;
+  connected: boolean;
+  connectedAt?: string | null;
+  metadata?: IntegrationMetadata;
+}
+
+export type ConnectIntegrationBodyMetadata = { [key: string]: unknown };
+
+export interface ConnectIntegrationBody {
+  metadata?: ConnectIntegrationBodyMetadata;
+}
+
 export type SuggestVenuesParams = {
   limit?: number;
   category?: string;

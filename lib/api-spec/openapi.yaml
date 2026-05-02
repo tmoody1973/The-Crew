@@ -26,6 +26,8 @@ tags:
     description: Claude AI operations
   - name: storage
     description: Object storage uploads
+  - name: integrations
+    description: Per-user integration connection state
 paths:
   /healthz:
     get:
@@ -827,6 +829,80 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ConflictResolution"
+
+  # ── Integrations ──────────────────────────────────────────────────────────
+  /integrations:
+    get:
+      operationId: listIntegrations
+      tags: [integrations]
+      summary: List all integrations and the current user's connection state
+      responses:
+        "200":
+          description: Integrations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Integration"
+
+  /integrations/{id}/connect:
+    post:
+      operationId: connectIntegration
+      tags: [integrations]
+      summary: Mark an integration as connected for the current user
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConnectIntegrationBody"
+      responses:
+        "200":
+          description: Connection state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Integration"
+        "402":
+          description: Pro subscription required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Unknown integration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /integrations/{id}:
+    delete:
+      operationId: disconnectIntegration
+      tags: [integrations]
+      summary: Disconnect an integration for the current user
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Disconnected
+        "404":
+          description: Unknown integration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
 
 components:
   schemas:
@@ -1785,3 +1861,38 @@ components:
       required:
         - suggestion
         - reasoning
+
+    # ── Integrations schemas ───────────────────────────────────────────────
+    Integration:
+      type: object
+      properties:
+        id:
+          type: string
+        tier:
+          type: string
+          enum: [live, pro, impossible]
+        kind:
+          type: string
+          enum: [user_action, infra]
+        connected:
+          type: boolean
+        connectedAt:
+          type: string
+          format: date-time
+          nullable: true
+        metadata:
+          type: object
+          additionalProperties: true
+          nullable: true
+      required:
+        - id
+        - tier
+        - kind
+        - connected
+
+    ConnectIntegrationBody:
+      type: object
+      properties:
+        metadata:
+          type: object
+          additionalProperties: true

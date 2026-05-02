@@ -9,6 +9,7 @@ import hangLogsRouter from "./hangLogs";
 import claudeRouter from "./claude";
 import seedRouter from "./seed";
 import storageRouter from "./storage";
+import integrationsRouter from "./integrations";
 
 const router: IRouter = Router();
 
@@ -22,5 +23,6 @@ router.use(hangLogsRouter);
 router.use(claudeRouter);
 router.use(seedRouter);
 router.use(storageRouter);
+router.use(integrationsRouter);
 
 export default router;

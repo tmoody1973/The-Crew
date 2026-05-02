@@ -1,7 +1,21 @@
-import React from "react";
-import { View, Text, StyleSheet, ScrollView, Platform } from "react-native";
-import { Stack, useRouter } from "expo-router";
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  Platform,
+  Switch,
+  Pressable,
+  ActivityIndicator,
+  Alert,
+  Linking,
+} from "react-native";
+import { Stack, useRouter, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import * as Contacts from "expo-contacts";
+import * as Calendar from "expo-calendar";
+import * as SMS from "expo-sms";
 
 import { useColors } from "@/hooks/useColors";
 import { StatusBar9to41 } from "@/components/StatusBar9to41";
@@ -10,15 +24,28 @@ import { HairlineDivider } from "@/components/HairlineDivider";
 import { DottedDivider } from "@/components/DottedDivider";
 import { Eyebrow } from "@/components/Eyebrow";
 import { SERIF, SERIF_ITALIC, INTER_SB } from "@/constants/fonts";
+import { useAppContext } from "@/context/AppContext";
+import {
+  listIntegrations,
+  connectIntegration,
+  disconnectIntegration,
+  type Integration as ApiIntegration,
+} from "@workspace/api-client-react";
 
-interface Integration {
+interface IntegrationDef {
   id: string;
   name: string;
   blurb: string;
   status: "live" | "pro" | "impossible";
+  kind?: "user_action" | "infra";
 }
 
-const INTEGRATIONS: Integration[] = [
+// Server-side infrastructure integrations are always "on" and not
+// user-toggleable. Tracked locally too so the UI never shows them as a
+// toggle when the integrations fetch fails.
+const INFRA_IDS = new Set(["claude", "google-places"]);
+
+const INTEGRATIONS: IntegrationDef[] = [
   { id: "contacts", name: "Apple Contacts", blurb: "Imports name, phone, email, photo on demand.", status: "live" },
   { id: "sms", name: "iMessage / SMS", blurb: "expo-sms hand-off for invites.", status: "live" },
   { id: "claude", name: "Anthropic Claude", blurb: "Drafts invitation copy and resolves conflicts.", status: "live" },
@@ -36,13 +63,169 @@ const INTEGRATIONS: Integration[] = [
 
 const STATUS_LABEL: Record<string, string> = { live: "LIVE", pro: "PRO", impossible: "N/A" };
 
+class HandshakeError extends Error {}
+
+function showAlert(title: string, message: string): void {
+  if (Platform.OS === "web") {
+    if (typeof window !== "undefined") window.alert(`${title}\n\n${message}`);
+    return;
+  }
+  Alert.alert(title, message);
+}
+
+// Run the device-side handshake required to actually connect this integration.
+// Returns the metadata to persist on success. Throws HandshakeError when the
+// user denies permission, the platform doesn't support it, or the integration
+// has no presence on the device (e.g. WhatsApp not installed).
+async function runHandshake(
+  id: string,
+): Promise<Record<string, unknown> | undefined> {
+  switch (id) {
+    case "contacts": {
+      const { status } = await Contacts.requestPermissionsAsync();
+      if (status !== "granted") {
+        throw new HandshakeError("Contacts permission was denied.");
+      }
+      return { permission: "granted" };
+    }
+    case "sms": {
+      const available = await SMS.isAvailableAsync();
+      if (!available) {
+        throw new HandshakeError("SMS is not available on this device.");
+      }
+      return { available: true };
+    }
+    case "calendar": {
+      const { status } = await Calendar.requestCalendarPermissionsAsync();
+      if (status !== "granted") {
+        throw new HandshakeError("Calendar permission was denied.");
+      }
+      // Confirm we can actually read calendars — the real proof that the
+      // permission grant works end-to-end.
+      try {
+        const calendars = await Calendar.getCalendarsAsync(
+          Calendar.EntityTypes.EVENT,
+        );
+        return { permission: "granted", calendarCount: calendars.length };
+      } catch (err) {
+        throw new HandshakeError(
+          err instanceof Error ? err.message : "Could not read calendars.",
+        );
+      }
+    }
+    case "whatsapp": {
+      const supported = await Linking.canOpenURL("whatsapp://send").catch(
+        () => false,
+      );
+      if (!supported) {
+        throw new HandshakeError(
+          "WhatsApp is not installed. Install it from the App Store and try again.",
+        );
+      }
+      return { installed: true };
+    }
+    default:
+      return undefined;
+  }
+}
+
 export default function IntegrationsScreen() {
   const colors = useColors();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const topPad = Platform.OS === "web" ? 32 : insets.top;
+  const { userId, isProActive } = useAppContext();
 
-  const sections: Array<{ key: Integration["status"]; label: string; sub: string }> = [
+  const [serverState, setServerState] = useState<Record<string, ApiIntegration>>({});
+  const [loading, setLoading] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const loadState = useCallback(async () => {
+    if (!userId) {
+      setServerState({});
+      return;
+    }
+    setLoading(true);
+    try {
+      const list = await listIntegrations();
+      const next: Record<string, ApiIntegration> = {};
+      for (const item of list) next[item.id] = item;
+      setServerState(next);
+    } catch {
+      // Leave state untouched; toggles will reflect last-known values.
+    } finally {
+      setLoading(false);
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    loadState();
+  }, [loadState]);
+
+  // Re-fetch when returning from the paywall (Pro activation may have flipped).
+  useEffect(() => {
+    if (isProActive) loadState();
+  }, [isProActive, loadState]);
+
+  const handleToggle = useCallback(
+    async (intg: IntegrationDef, nextValue: boolean) => {
+      if (!userId) {
+        router.push("/login" as Href);
+        return;
+      }
+      if (intg.status === "impossible") return;
+      // RevenueCat connection IS the Pro purchase — route to the paywall
+      // which performs the real activation flow.
+      if (intg.id === "revenuecat" && nextValue) {
+        router.push("/paywall" as Href);
+        return;
+      }
+      if (intg.status === "pro" && !isProActive && nextValue) {
+        router.push("/paywall" as Href);
+        return;
+      }
+      setBusyId(intg.id);
+      try {
+        if (nextValue) {
+          let metadata: Record<string, unknown> | undefined;
+          try {
+            metadata = await runHandshake(intg.id);
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : "Handshake failed.";
+            showAlert(intg.name, msg);
+            return;
+          }
+          const result = await connectIntegration(
+            intg.id,
+            metadata ? { metadata } : {},
+          );
+          setServerState((prev) => ({ ...prev, [intg.id]: result }));
+        } else {
+          await disconnectIntegration(intg.id);
+          setServerState((prev) => {
+            const next = { ...prev };
+            const existing = next[intg.id];
+            if (existing) next[intg.id] = { ...existing, connected: false, connectedAt: null };
+            return next;
+          });
+        }
+      } catch (err) {
+        const msg =
+          err instanceof Error && err.message.includes("402")
+            ? "Pro subscription required."
+            : "Could not update integration. Please try again.";
+        showAlert(intg.name, msg);
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [isProActive, router, userId],
+  );
+
+  // Pro RevenueCat connection is implicitly true when Pro is active.
+  const revenueCatConnected = isProActive;
+
+  const sections: Array<{ key: IntegrationDef["status"]; label: string; sub: string }> = [
     { key: "live", label: "LIVE IN V1", sub: "wired and shipping today" },
     { key: "pro", label: "PRO TIER", sub: "behind the $4.99/mo paywall" },
     { key: "impossible", label: "NOT POSSIBLE", sub: "platform-restricted, listed for honesty" },
@@ -79,32 +262,66 @@ export default function IntegrationsScreen() {
                 <Text style={[styles.subLabel, { color: colors.stone }]}>{sec.sub}</Text>
                 <View style={{ height: 8 }} />
                 {sec.key === "pro" ? <DottedDivider /> : <HairlineDivider />}
-                {items.map((intg) => (
-                  <React.Fragment key={intg.id}>
-                    <View style={styles.row}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.name, { color: colors.paper }]}>{intg.name}</Text>
-                        <Text style={[styles.blurb, { color: colors.stone }]}>{intg.blurb}</Text>
+                {items.map((intg) => {
+                  const remote = serverState[intg.id];
+                  const isInfra = INFRA_IDS.has(intg.id) || remote?.kind === "infra";
+                  const isRevenueCat = intg.id === "revenuecat";
+                  const connected = isRevenueCat
+                    ? revenueCatConnected
+                    : Boolean(remote?.connected);
+                  const proLocked = sec.key === "pro" && !isProActive;
+                  const isBusy = busyId === intg.id;
+                  const interactive = sec.key !== "impossible" && !isInfra;
+                  return (
+                    <React.Fragment key={intg.id}>
+                      <View style={styles.row}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={[styles.name, { color: colors.paper }]}>{intg.name}</Text>
+                          <Text style={[styles.blurb, { color: colors.stone }]}>{intg.blurb}</Text>
+                        </View>
+                        {isInfra ? (
+                          <Text style={[styles.status, { color: colors.stone }]}>
+                            ALWAYS ON
+                          </Text>
+                        ) : !interactive ? (
+                          <Text style={[styles.status, { color: colors.ink3 }]}>
+                            {STATUS_LABEL[sec.key]}
+                          </Text>
+                        ) : isBusy ? (
+                          <ActivityIndicator color={colors.paper} />
+                        ) : proLocked ? (
+                          <Pressable
+                            onPress={() => router.push("/paywall" as Href)}
+                            hitSlop={8}
+                          >
+                            <Text style={[styles.status, { color: colors.terracotta }]}>
+                              UNLOCK PRO →
+                            </Text>
+                          </Pressable>
+                        ) : isRevenueCat && !connected ? (
+                          <Pressable
+                            onPress={() => router.push("/paywall" as Href)}
+                            hitSlop={8}
+                          >
+                            <Text style={[styles.status, { color: colors.terracotta }]}>
+                              ACTIVATE →
+                            </Text>
+                          </Pressable>
+                        ) : (
+                          <Switch
+                            value={connected}
+                            onValueChange={(v) => handleToggle(intg, v)}
+                            disabled={loading || !userId || (isRevenueCat && connected)}
+                            trackColor={{ false: colors.ink3, true: colors.terracotta }}
+                            thumbColor={connected ? colors.paper : colors.stone}
+                            ios_backgroundColor={colors.ink3}
+                          />
+                        )}
                       </View>
-                      <Text
-                        style={[
-                          styles.status,
-                          {
-                            color:
-                              sec.key === "live"
-                                ? colors.stone
-                                : sec.key === "pro"
-                                  ? colors.terracotta
-                                  : colors.ink3,
-                          },
-                        ]}
-                      >
-                        {STATUS_LABEL[sec.key]}
-                      </Text>
-                    </View>
-                    <HairlineDivider />
-                  </React.Fragment>
-                ))}
+                      <HairlineDivider />
+                    </React.Fragment>
+                  );
+                })}
               </View>
             );
           })}
