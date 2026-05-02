@@ -1,7 +1,8 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { contacts, hangLogs } from "@workspace/db/schema";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and } from "drizzle-orm";
+import { requireAuth, getUserId } from "../lib/auth";
 
 const router: IRouter = Router();
 
@@ -10,8 +11,8 @@ function daysSince(date: Date | null | undefined): number | null {
   return Math.floor((Date.now() - new Date(date).getTime()) / (1000 * 60 * 60 * 24));
 }
 
-router.get("/contacts", async (req, res) => {
-  const userId = parseInt((req.query.userId as string) || "1");
+router.get("/contacts", requireAuth, async (req, res) => {
+  const userId = getUserId(req);
   const rows = await db
     .select()
     .from(contacts)
@@ -24,9 +25,9 @@ router.get("/contacts", async (req, res) => {
   res.json(result);
 });
 
-router.post("/contacts", async (req, res) => {
-  const { userId, name, photoUrl, phone, email, preferredChannel, tier, locality, city, address, howWeMet, familyNotes, obsessions, notes, birthday } = req.body as {
-    userId: number;
+router.post("/contacts", requireAuth, async (req, res) => {
+  const userId = getUserId(req);
+  const { name, photoUrl, phone, email, preferredChannel, tier, locality, city, address, howWeMet, familyNotes, obsessions, notes, birthday } = req.body as {
     name: string;
     photoUrl?: string;
     phone?: string;
@@ -42,8 +43,8 @@ router.post("/contacts", async (req, res) => {
     notes?: string;
     birthday?: string;
   };
-  if (!userId || !name) {
-    res.status(400).json({ error: "userId and name are required" });
+  if (!name) {
+    res.status(400).json({ error: "name is required" });
     return;
   }
   const [contact] = await db
@@ -69,9 +70,56 @@ router.post("/contacts", async (req, res) => {
   res.status(201).json({ ...contact, daysSinceLastHang: null });
 });
 
-router.get("/contacts/:id", async (req, res) => {
-  const id = parseInt(req.params.id);
-  const [contact] = await db.select().from(contacts).where(eq(contacts.id, id));
+// POST /contacts/import — bulk import from device contacts
+router.post("/contacts/import", requireAuth, async (req, res) => {
+  const userId = getUserId(req);
+  const { contacts: incoming } = req.body as {
+    contacts: Array<{
+      name: string;
+      phone?: string;
+      email?: string;
+      photoUrl?: string;
+    }>;
+  };
+  if (!incoming?.length) {
+    res.status(400).json({ error: "contacts array is required" });
+    return;
+  }
+  // Deduplicate by phone or email against existing contacts
+  const existing = await db.select().from(contacts).where(eq(contacts.userId, userId));
+  const existingPhones = new Set(existing.map((c) => c.phone).filter(Boolean));
+  const existingEmails = new Set(existing.map((c) => c.email).filter(Boolean));
+  const toInsert = incoming
+    .filter((c) => c.name)
+    .filter((c) => {
+      if (c.phone && existingPhones.has(c.phone)) return false;
+      if (c.email && existingEmails.has(c.email)) return false;
+      return true;
+    })
+    .map((c) => ({
+      userId,
+      name: c.name,
+      phone: c.phone,
+      email: c.email,
+      photoUrl: c.photoUrl,
+      tier: "unranked" as const,
+      locality: "local" as const,
+    }));
+  if (!toInsert.length) {
+    res.json({ imported: 0, skipped: incoming.length });
+    return;
+  }
+  const inserted = await db.insert(contacts).values(toInsert).returning();
+  res.json({ imported: inserted.length, skipped: incoming.length - inserted.length });
+});
+
+router.get("/contacts/:id", requireAuth, async (req, res) => {
+  const userId = getUserId(req);
+  const id = parseInt(String(req.params.id));
+  const [contact] = await db
+    .select()
+    .from(contacts)
+    .where(and(eq(contacts.id, id), eq(contacts.userId, userId)));
   if (!contact) {
     res.status(404).json({ error: "Contact not found" });
     return;
@@ -79,29 +127,32 @@ router.get("/contacts/:id", async (req, res) => {
   res.json({ ...contact, daysSinceLastHang: daysSince(contact.lastHangAt) });
 });
 
-router.patch("/contacts/:id", async (req, res) => {
-  const id = parseInt(req.params.id);
-  const [existing] = await db.select().from(contacts).where(eq(contacts.id, id));
+router.patch("/contacts/:id", requireAuth, async (req, res) => {
+  const userId = getUserId(req);
+  const id = parseInt(String(req.params.id));
+  const [existing] = await db
+    .select()
+    .from(contacts)
+    .where(and(eq(contacts.id, id), eq(contacts.userId, userId)));
   if (!existing) {
     res.status(404).json({ error: "Contact not found" });
     return;
   }
-  const { name, photoUrl, phone, email, preferredChannel, tier, locality, city, address, howWeMet, familyNotes, obsessions, notes, birthday } = req.body as {
-    name?: string;
-    photoUrl?: string;
-    phone?: string;
-    email?: string;
-    preferredChannel?: "sms" | "email" | "phone" | "copy";
-    tier?: "inner_5" | "sympathy_15" | "affinity_50" | "unranked";
-    locality?: "local" | "diaspora";
-    city?: string;
-    address?: string;
-    howWeMet?: string;
-    familyNotes?: string;
-    obsessions?: string[];
-    notes?: string;
-    birthday?: string;
-  };
+  const { name, photoUrl, phone, email, preferredChannel, tier, locality, city, howWeMet, familyNotes, obsessions, notes, birthday } = req.body as Partial<{
+    name: string;
+    photoUrl: string;
+    phone: string;
+    email: string;
+    preferredChannel: "sms" | "email" | "phone" | "copy";
+    tier: "inner_5" | "sympathy_15" | "affinity_50" | "unranked";
+    locality: "local" | "diaspora";
+    city: string;
+    howWeMet: string;
+    familyNotes: string;
+    obsessions: string[];
+    notes: string;
+    birthday: string;
+  }>;
   const [updated] = await db
     .update(contacts)
     .set({
@@ -113,7 +164,6 @@ router.patch("/contacts/:id", async (req, res) => {
       tier,
       locality,
       city,
-      address,
       howWeMet,
       familyNotes,
       obsessions,
@@ -125,9 +175,13 @@ router.patch("/contacts/:id", async (req, res) => {
   res.json({ ...updated, daysSinceLastHang: daysSince(updated.lastHangAt) });
 });
 
-router.delete("/contacts/:id", async (req, res) => {
-  const id = parseInt(req.params.id);
-  const [existing] = await db.select().from(contacts).where(eq(contacts.id, id));
+router.delete("/contacts/:id", requireAuth, async (req, res) => {
+  const userId = getUserId(req);
+  const id = parseInt(String(req.params.id));
+  const [existing] = await db
+    .select()
+    .from(contacts)
+    .where(and(eq(contacts.id, id), eq(contacts.userId, userId)));
   if (!existing) {
     res.status(404).json({ error: "Contact not found" });
     return;
@@ -136,12 +190,22 @@ router.delete("/contacts/:id", async (req, res) => {
   res.status(204).send();
 });
 
-router.get("/contacts/:id/logs", async (req, res) => {
-  const contactId = parseInt(req.params.id);
+router.get("/contacts/:id/logs", requireAuth, async (req, res) => {
+  const userId = getUserId(req);
+  const id = parseInt(String(req.params.id));
+  // Verify ownership
+  const [contact] = await db
+    .select()
+    .from(contacts)
+    .where(and(eq(contacts.id, id), eq(contacts.userId, userId)));
+  if (!contact) {
+    res.status(404).json({ error: "Contact not found" });
+    return;
+  }
   const logs = await db
     .select()
     .from(hangLogs)
-    .where(eq(hangLogs.contactId, contactId))
+    .where(eq(hangLogs.contactId, id))
     .orderBy(desc(hangLogs.occurredAt));
   res.json(logs);
 });

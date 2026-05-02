@@ -1,40 +1,138 @@
-import React, { createContext, useContext, useState, useCallback } from "react";
+import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from "react";
+import * as SecureStore from "expo-secure-store";
+import { Platform } from "react-native";
+import { setAuthTokenGetter, login as apiLogin, getMe, type AuthUser } from "@workspace/api-client-react";
 
-export interface AppUser {
-  id: number;
-  name: string;
-  email: string;
-  phone?: string | null;
+const TOKEN_KEY = "thecrew.session.token";
+
+async function storeGet(key: string): Promise<string | null> {
+  if (Platform.OS === "web") {
+    try {
+      return globalThis.localStorage?.getItem(key) ?? null;
+    } catch {
+      return null;
+    }
+  }
+  return SecureStore.getItemAsync(key);
+}
+
+async function storeSet(key: string, value: string): Promise<void> {
+  if (Platform.OS === "web") {
+    try {
+      globalThis.localStorage?.setItem(key, value);
+    } catch {
+      // ignore
+    }
+    return;
+  }
+  await SecureStore.setItemAsync(key, value);
+}
+
+async function storeDelete(key: string): Promise<void> {
+  if (Platform.OS === "web") {
+    try {
+      globalThis.localStorage?.removeItem(key);
+    } catch {
+      // ignore
+    }
+    return;
+  }
+  await SecureStore.deleteItemAsync(key);
 }
 
 interface AppContextValue {
-  userId: number;
-  user: AppUser;
-  setUser: (user: AppUser) => void;
+  userId: number | null;
+  user: AuthUser | null;
+  isAuthLoading: boolean;
+  isProActive: boolean;
+  signIn: (email: string, password: string) => Promise<void>;
+  signOut: () => Promise<void>;
+  refreshUser: () => Promise<void>;
 }
 
-const DEFAULT_USER: AppUser = {
-  id: 1,
-  name: "Tarik Moody",
-  email: "tarik@thecrew.app",
-  phone: "+14145550001",
-};
-
 const AppContext = createContext<AppContextValue>({
-  userId: 1,
-  user: DEFAULT_USER,
-  setUser: () => {},
+  userId: null,
+  user: null,
+  isAuthLoading: true,
+  isProActive: false,
+  signIn: async () => {},
+  signOut: async () => {},
+  refreshUser: async () => {},
 });
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUserState] = useState<AppUser>(DEFAULT_USER);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [isAuthLoading, setIsAuthLoading] = useState(true);
+  const tokenRef = useRef<string | null>(null);
 
-  const setUser = useCallback((u: AppUser) => {
-    setUserState(u);
+  // Wire the auth token getter once on mount so all generated client calls get Authorization
+  useEffect(() => {
+    setAuthTokenGetter(() => tokenRef.current);
+    return () => setAuthTokenGetter(null);
   }, []);
 
+  // Bootstrap session from secure storage
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const stored = await storeGet(TOKEN_KEY);
+        if (stored) {
+          tokenRef.current = stored;
+          try {
+            const me = await getMe();
+            if (mounted) setUser(me);
+          } catch {
+            // Token expired/invalid — clear it
+            tokenRef.current = null;
+            await storeDelete(TOKEN_KEY);
+          }
+        }
+      } finally {
+        if (mounted) setIsAuthLoading(false);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const signIn = useCallback(async (email: string, password: string) => {
+    const result = await apiLogin({ email, password });
+    tokenRef.current = result.token;
+    await storeSet(TOKEN_KEY, result.token);
+    setUser(result.user);
+  }, []);
+
+  const signOut = useCallback(async () => {
+    tokenRef.current = null;
+    await storeDelete(TOKEN_KEY);
+    setUser(null);
+  }, []);
+
+  const refreshUser = useCallback(async () => {
+    if (!tokenRef.current) return;
+    try {
+      const me = await getMe();
+      setUser(me);
+    } catch {
+      // Token invalid — sign out
+      await signOut();
+    }
+  }, [signOut]);
+
   return (
-    <AppContext.Provider value={{ userId: user.id, user, setUser }}>
+    <AppContext.Provider
+      value={{
+        userId: user?.id ?? null,
+        user,
+        isAuthLoading,
+        isProActive: user?.proSubscriptionActive ?? false,
+        signIn,
+        signOut,
+        refreshUser,
+      }}
+    >
       {children}
     </AppContext.Provider>
   );

@@ -13,6 +13,94 @@ export interface ApiError {
   error: string;
 }
 
+export interface LoginBody {
+  email: string;
+  password: string;
+}
+
+export interface AuthUser {
+  id: number;
+  email: string;
+  name: string;
+  phone?: string | null;
+  proSubscriptionActive: boolean;
+  proSubscriptionExpiresAt?: string | null;
+}
+
+export interface LoginResponse {
+  token: string;
+  user: AuthUser;
+}
+
+export interface UpdateMeBody {
+  name?: string;
+  phone?: string;
+  address?: string;
+  password?: string;
+}
+
+export interface ActivateProBody {
+  expiresAt?: string;
+}
+
+export interface ProStatus {
+  proSubscriptionActive: boolean;
+  proSubscriptionExpiresAt?: string | null;
+}
+
+export interface ImportContactCandidate {
+  name: string;
+  phone?: string;
+  email?: string;
+  photoUrl?: string;
+}
+
+export interface ImportContactsBody {
+  contacts: ImportContactCandidate[];
+}
+
+export interface ImportContactsResult {
+  imported: number;
+  skipped: number;
+}
+
+export type UpdateInvitationBodyChannel =
+  (typeof UpdateInvitationBodyChannel)[keyof typeof UpdateInvitationBodyChannel];
+
+export const UpdateInvitationBodyChannel = {
+  sms: "sms",
+  email: "email",
+  phone: "phone",
+  copy: "copy",
+} as const;
+
+export type UpdateInvitationBodyStatus =
+  (typeof UpdateInvitationBodyStatus)[keyof typeof UpdateInvitationBodyStatus];
+
+export const UpdateInvitationBodyStatus = {
+  drafted: "drafted",
+  sent: "sent",
+  yes: "yes",
+  no: "no",
+  maybe: "maybe",
+  proposed_other: "proposed_other",
+} as const;
+
+export interface UpdateInvitationBody {
+  messageText?: string;
+  channel?: UpdateInvitationBodyChannel;
+  status?: UpdateInvitationBodyStatus;
+  proposedAlternate?: string;
+}
+
+export interface GeneratedHangInvite {
+  invitationId: number;
+  contactId: number;
+  contactName: string;
+  messageText: string;
+  rsvpToken: string;
+}
+
 export type ContactPreferredChannel =
   (typeof ContactPreferredChannel)[keyof typeof ContactPreferredChannel];
 
@@ -92,7 +180,7 @@ export const CreateContactBodyLocality = {
 } as const;
 
 export interface CreateContactBody {
-  userId: number;
+  userId?: number;
   name: string;
   photoUrl?: string;
   phone?: string;
@@ -307,7 +395,6 @@ export const CreateHangBodyVibe = {
 } as const;
 
 export interface CreateHangBody {
-  hostUserId: number;
   contactIds: number[];
   placeName?: string;
   placeAddress?: string;

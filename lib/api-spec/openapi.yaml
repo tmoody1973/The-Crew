@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication & session management
   - name: contacts
     description: Contact management
   - name: hangs
@@ -35,6 +37,87 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ── Auth ──────────────────────────────────────────────────────────────────
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Exchange email + password for a session token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginBody"
+      responses:
+        "200":
+          description: Authenticated session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get the current authenticated user
+      responses:
+        "200":
+          description: Authenticated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "401":
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    patch:
+      operationId: updateMe
+      tags: [auth]
+      summary: Update the current user's profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMeBody"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+
+  /auth/pro/activate:
+    post:
+      operationId: activatePro
+      tags: [auth]
+      summary: Activate Pro subscription (called after RevenueCat purchase)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActivateProBody"
+      responses:
+        "200":
+          description: Pro status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProStatus"
 
   # ── Contacts ──────────────────────────────────────────────────────────────
   /contacts:
@@ -142,6 +225,25 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
 
+  /contacts/import:
+    post:
+      operationId: importContacts
+      tags: [contacts]
+      summary: Bulk import contacts from device address book
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportContactsBody"
+      responses:
+        "200":
+          description: Import result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportContactsResult"
+
   /contacts/{id}/logs:
     get:
       operationId: listContactLogs
@@ -197,6 +299,25 @@ paths:
                 $ref: "#/components/schemas/Hang"
 
   /hangs/{id}:
+    delete:
+      operationId: deleteHang
+      tags: [hangs]
+      summary: Delete a hang and its invitations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
     get:
       operationId: getHang
       tags: [hangs]
@@ -243,6 +364,58 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Hang"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /hangs/{id}/generate-invites:
+    post:
+      operationId: generateHangInvites
+      tags: [hangs]
+      summary: Generate Claude-personalized invite messages for every invitee on a hang
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Generated invites (also persisted)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GeneratedHangInvite"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /hangs/{id}/ics:
+    get:
+      operationId: getHangIcs
+      tags: [hangs]
+      summary: Download iCalendar (.ics) file for a hang
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: ICS calendar file
+          content:
+            text/calendar:
+              schema:
+                type: string
         "404":
           description: Not found
           content:
@@ -357,6 +530,100 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
 
+  /r/{token}:
+    get:
+      operationId: getInvitationByTokenAlias
+      tags: [invitations]
+      summary: Public invitation lookup (short URL alias)
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Invitation details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicInvitation"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /r/{token}/respond:
+    post:
+      operationId: submitRsvpAlias
+      tags: [invitations]
+      summary: Public RSVP submission (short URL alias)
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RsvpBody"
+      responses:
+        "200":
+          description: Updated invitation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invitation"
+
+  /invitations/{id}:
+    patch:
+      operationId: updateInvitation
+      tags: [invitations]
+      summary: Update an invitation's message, channel, or status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateInvitationBody"
+      responses:
+        "200":
+          description: Updated invitation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invitation"
+    delete:
+      operationId: deleteInvitation
+      tags: [invitations]
+      summary: Delete an invitation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
   /invitations/{id}/message:
     patch:
       operationId: updateInvitationMessage
@@ -401,6 +668,27 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HangLog"
+
+  /hang-logs/{id}:
+    delete:
+      operationId: deleteHangLog
+      tags: [hangLogs]
+      summary: Delete a hang log (and reduce Hall hours)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
 
   # ── Venues ────────────────────────────────────────────────────────────────
   /venues:
@@ -521,6 +809,137 @@ components:
       required:
         - error
 
+    # ── Auth schemas ────────────────────────────────────────────────────────
+    LoginBody:
+      type: object
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+      required: [email, password]
+
+    LoginResponse:
+      type: object
+      properties:
+        token:
+          type: string
+        user:
+          $ref: "#/components/schemas/AuthUser"
+      required: [token, user]
+
+    AuthUser:
+      type: object
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+        name:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        proSubscriptionActive:
+          type: boolean
+        proSubscriptionExpiresAt:
+          type: string
+          format: date-time
+          nullable: true
+      required: [id, email, name, proSubscriptionActive]
+
+    UpdateMeBody:
+      type: object
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        password:
+          type: string
+
+    ActivateProBody:
+      type: object
+      properties:
+        expiresAt:
+          type: string
+          format: date-time
+
+    ProStatus:
+      type: object
+      properties:
+        proSubscriptionActive:
+          type: boolean
+        proSubscriptionExpiresAt:
+          type: string
+          format: date-time
+          nullable: true
+      required: [proSubscriptionActive]
+
+    # ── Import schemas ──────────────────────────────────────────────────────
+    ImportContactCandidate:
+      type: object
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        photoUrl:
+          type: string
+      required: [name]
+
+    ImportContactsBody:
+      type: object
+      properties:
+        contacts:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportContactCandidate"
+      required: [contacts]
+
+    ImportContactsResult:
+      type: object
+      properties:
+        imported:
+          type: integer
+        skipped:
+          type: integer
+      required: [imported, skipped]
+
+    # ── Invitation update schemas ──────────────────────────────────────────
+    UpdateInvitationBody:
+      type: object
+      properties:
+        messageText:
+          type: string
+        channel:
+          type: string
+          enum: [sms, email, phone, copy]
+        status:
+          type: string
+          enum: [drafted, sent, yes, no, maybe, proposed_other]
+        proposedAlternate:
+          type: string
+
+    GeneratedHangInvite:
+      type: object
+      properties:
+        invitationId:
+          type: integer
+        contactId:
+          type: integer
+        contactName:
+          type: string
+        messageText:
+          type: string
+        rsvpToken:
+          type: string
+      required: [invitationId, contactId, contactName, messageText, rsvpToken]
+
     # ── Contact schemas ──────────────────────────────────────────────────────
     Contact:
       type: object
@@ -630,7 +1049,6 @@ components:
         birthday:
           type: string
       required:
-        - userId
         - name
 
     UpdateContactBody:
@@ -783,8 +1201,6 @@ components:
     CreateHangBody:
       type: object
       properties:
-        hostUserId:
-          type: integer
         contactIds:
           type: array
           items:
@@ -807,7 +1223,6 @@ components:
           type: string
           enum: [chill, activity, catch_up, celebration]
       required:
-        - hostUserId
         - contactIds
 
     UpdateHangBody:

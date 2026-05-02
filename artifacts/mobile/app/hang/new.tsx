@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useMemo } from "react";
 import type { ComponentProps } from "react";
 import {
   View,
@@ -9,7 +9,6 @@ import {
   TextInput,
   Alert,
   ActivityIndicator,
-  FlatList,
 } from "react-native";
 import { useRouter, useLocalSearchParams, Stack } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -19,7 +18,7 @@ import * as Haptics from "expo-haptics";
 
 import { useColors } from "@/hooks/useColors";
 import { useAppContext } from "@/context/AppContext";
-import { listContacts, createHang, suggestVenues } from "@workspace/api-client-react";
+import { listContacts, createHang, listVenues, generateHangInvites, getHang } from "@workspace/api-client-react";
 import type { Contact } from "@workspace/api-client-react";
 import { VenueCard, type VenueSummary } from "@/components/VenueCard";
 
@@ -56,7 +55,7 @@ export default function NewHangScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
-  const { userId } = useAppContext();
+  const { user } = useAppContext();
   const params = useLocalSearchParams<{ contactId?: string }>();
 
   const [step, setStep] = useState<Step>("crew");
@@ -66,6 +65,7 @@ export default function NewHangScreen() {
   const [placeKind, setPlaceKind] = useState<"suggested" | "searched" | "home" | "custom">("suggested");
   const [selectedVenue, setSelectedVenue] = useState<VenueSummary | null>(null);
   const [customPlace, setCustomPlace] = useState("");
+  const [venueQuery, setVenueQuery] = useState("");
   const [scheduledAt, setScheduledAt] = useState("");
   const [durationMinutes, setDurationMinutes] = useState(90);
   const [vibe, setVibe] = useState<Vibe>("chill");
@@ -76,22 +76,44 @@ export default function NewHangScreen() {
   });
 
   const { data: venuesData, isLoading: loadingVenues } = useQuery({
-    queryKey: ["venues-suggest"],
-    queryFn: () => suggestVenues({ limit: 8 }),
+    queryKey: ["venues-all"],
+    queryFn: () => listVenues(),
     enabled: step === "place",
   });
 
   const createMutation = useMutation({
-    mutationFn: (body: Parameters<typeof createHang>[0]) => createHang(body),
+    mutationFn: async (body: Parameters<typeof createHang>[0]) => {
+      const hang = await createHang(body);
+      // Pre-generate Claude-powered invites server-side so the detail screen
+      // shows them immediately. Non-fatal on failure.
+      try {
+        await generateHangInvites(hang.id);
+      } catch (err) {
+        console.warn("Could not pre-generate invites:", err);
+      }
+      return hang;
+    },
     onSuccess: (hang) => {
       queryClient.invalidateQueries({ queryKey: ["hangs"] });
+      queryClient.invalidateQueries({ queryKey: ["hang", String(hang.id)] });
       router.replace(`/hang/${hang.id}`);
     },
     onError: () => Alert.alert("Error", "Could not create hang"),
   });
 
-  const contacts: Contact[] = contactsData ?? [];
-  const venues = (venuesData ?? []) as VenueSummary[];
+  const contacts: Contact[] = (contactsData ?? []) as Contact[];
+  const allVenues = (venuesData ?? []) as VenueSummary[];
+
+  const filteredVenues = useMemo(() => {
+    const q = venueQuery.trim().toLowerCase();
+    if (!q) return allVenues.slice(0, 8);
+    return allVenues.filter(
+      (v) =>
+        v.name.toLowerCase().includes(q) ||
+        (v.address ?? "").toLowerCase().includes(q) ||
+        (v.category ?? "").toLowerCase().includes(q),
+    );
+  }, [allVenues, venueQuery]);
 
   const toggleContact = (id: number) => {
     setSelectedContactIds((prev) =>
@@ -121,19 +143,18 @@ export default function NewHangScreen() {
     }
   };
 
-  const handleCreate = async () => {
+  const handleCreate = useCallback(async () => {
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    const placeName = placeKind === "suggested" || placeKind === "searched"
-      ? selectedVenue?.name
-      : placeKind === "home"
-      ? "Home"
-      : customPlace || undefined;
-    const placeAddress = placeKind === "suggested" || placeKind === "searched"
-      ? selectedVenue?.address
-      : undefined;
+    const placeName =
+      placeKind === "suggested" || placeKind === "searched"
+        ? selectedVenue?.name
+        : placeKind === "home"
+        ? "Home"
+        : customPlace || undefined;
+    const placeAddress =
+      placeKind === "suggested" || placeKind === "searched" ? selectedVenue?.address : undefined;
 
     createMutation.mutate({
-      hostUserId: userId,
       contactIds: selectedContactIds,
       placeName,
       placeAddress,
@@ -143,7 +164,7 @@ export default function NewHangScreen() {
       durationMinutes,
       vibe,
     });
-  };
+  }, [createMutation, placeKind, selectedVenue, customPlace, selectedContactIds, scheduledAt, durationMinutes, vibe]);
 
   const tierColor = (tier: string) => ({
     inner_5: colors.inner5,
@@ -171,11 +192,12 @@ export default function NewHangScreen() {
         <View style={styles.stepRow}>
           {STEPS.map((s, i) => (
             <View key={s} style={styles.stepItem}>
-              <View style={[
-                styles.stepDot,
-                { backgroundColor: i <= stepIndex ? colors.primary : colors.border },
-              ]} />
-              <Text style={[styles.stepLabel, { color: i === stepIndex ? colors.primary : colors.mutedForeground }]}>
+              <View
+                style={[styles.stepDot, { backgroundColor: i <= stepIndex ? colors.primary : colors.border }]}
+              />
+              <Text
+                style={[styles.stepLabel, { color: i === stepIndex ? colors.primary : colors.mutedForeground }]}
+              >
                 {STEP_LABELS[s]}
               </Text>
             </View>
@@ -224,7 +246,11 @@ export default function NewHangScreen() {
                         <View style={styles.contactInfo}>
                           <Text style={[styles.contactName, { color: colors.foreground }]}>{contact.name}</Text>
                           <Text style={[styles.contactMeta, { color: colors.mutedForeground }]}>
-                            {contact.daysSinceLastHang != null ? `${contact.daysSinceLastHang}d ago` : "never"} · {contact.totalHallHours}h
+                            {contact.daysSinceLastHang != null
+                              ? `${contact.daysSinceLastHang}d ago`
+                              : "never"}
+                            {" · "}
+                            {contact.totalHallHours}h
                           </Text>
                         </View>
                         {selected ? (
@@ -249,13 +275,24 @@ export default function NewHangScreen() {
                 {(["suggested", "home", "custom"] as const).map((pk) => (
                   <TouchableOpacity
                     key={pk}
-                    onPress={() => setPlaceKind(pk)}
+                    onPress={() => {
+                      setPlaceKind(pk);
+                      if (pk !== "suggested") setSelectedVenue(null);
+                    }}
                     style={[
                       styles.placeKindBtn,
-                      { backgroundColor: placeKind === pk ? colors.primary : colors.secondary, borderColor: placeKind === pk ? colors.primary : colors.border },
+                      {
+                        backgroundColor: placeKind === pk ? colors.primary : colors.secondary,
+                        borderColor: placeKind === pk ? colors.primary : colors.border,
+                      },
                     ]}
                   >
-                    <Text style={[styles.placeKindText, { color: placeKind === pk ? "#fff" : colors.mutedForeground }]}>
+                    <Text
+                      style={[
+                        styles.placeKindText,
+                        { color: placeKind === pk ? "#fff" : colors.mutedForeground },
+                      ]}
+                    >
                       {pk === "suggested" ? "Suggest" : pk === "home" ? "Home" : "Custom"}
                     </Text>
                   </TouchableOpacity>
@@ -264,18 +301,48 @@ export default function NewHangScreen() {
 
               {placeKind === "suggested" && (
                 <>
+                  {/* Venue search */}
+                  <View
+                    style={[
+                      styles.searchBox,
+                      { backgroundColor: colors.card, borderColor: colors.border },
+                    ]}
+                  >
+                    <Feather name="search" size={15} color={colors.mutedForeground} />
+                    <TextInput
+                      value={venueQuery}
+                      onChangeText={setVenueQuery}
+                      placeholder="Search Milwaukee venues by name, area, or category"
+                      placeholderTextColor={colors.mutedForeground}
+                      style={[styles.searchInput, { color: colors.foreground }]}
+                      autoCorrect={false}
+                    />
+                    {venueQuery ? (
+                      <TouchableOpacity onPress={() => setVenueQuery("")}>
+                        <Feather name="x" size={15} color={colors.mutedForeground} />
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+
                   {loadingVenues ? (
                     <ActivityIndicator color={colors.primary} style={{ marginTop: 20 }} />
+                  ) : filteredVenues.length === 0 ? (
+                    <Text style={[styles.emptyVenues, { color: colors.mutedForeground }]}>
+                      No matches. Try the Custom tab to enter your own.
+                    </Text>
                   ) : (
                     <View style={{ gap: 10 }}>
-                      {venues.map((venue) => (
-                        <TouchableOpacity
-                          key={venue.id}
-                          onPress={() => setSelectedVenue(venue)}
-                        >
-                          <View style={[
-                            selectedVenue?.id === venue.id && { borderColor: colors.primary, borderWidth: 2, borderRadius: 13 },
-                          ]}>
+                      {filteredVenues.map((venue) => (
+                        <TouchableOpacity key={venue.id} onPress={() => setSelectedVenue(venue)}>
+                          <View
+                            style={[
+                              selectedVenue?.id === venue.id && {
+                                borderColor: colors.primary,
+                                borderWidth: 2,
+                                borderRadius: 13,
+                              },
+                            ]}
+                          >
                             <VenueCard venue={venue} />
                           </View>
                         </TouchableOpacity>
@@ -286,7 +353,9 @@ export default function NewHangScreen() {
               )}
 
               {placeKind === "home" && (
-                <View style={[styles.infoBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <View
+                  style={[styles.infoBox, { backgroundColor: colors.card, borderColor: colors.border }]}
+                >
                   <Feather name="home" size={20} color={colors.primary} />
                   <Text style={[styles.infoText, { color: colors.foreground }]}>
                     Your place. Private, comfortable, no time pressure.
@@ -298,7 +367,10 @@ export default function NewHangScreen() {
                 <TextInput
                   value={customPlace}
                   onChangeText={setCustomPlace}
-                  style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
+                  style={[
+                    styles.input,
+                    { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground },
+                  ]}
                   placeholder="Enter a place name or address"
                   placeholderTextColor={colors.mutedForeground}
                 />
@@ -315,7 +387,10 @@ export default function NewHangScreen() {
               <TextInput
                 value={scheduledAt}
                 onChangeText={setScheduledAt}
-                style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
+                style={[
+                  styles.input,
+                  { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground },
+                ]}
                 placeholder="e.g., Saturday 2pm (or leave blank)"
                 placeholderTextColor={colors.mutedForeground}
               />
@@ -328,10 +403,18 @@ export default function NewHangScreen() {
                     onPress={() => setDurationMinutes(d)}
                     style={[
                       styles.durationPill,
-                      { backgroundColor: durationMinutes === d ? colors.primary : colors.secondary, borderColor: durationMinutes === d ? colors.primary : colors.border },
+                      {
+                        backgroundColor: durationMinutes === d ? colors.primary : colors.secondary,
+                        borderColor: durationMinutes === d ? colors.primary : colors.border,
+                      },
                     ]}
                   >
-                    <Text style={[styles.durationText, { color: durationMinutes === d ? "#fff" : colors.mutedForeground }]}>
+                    <Text
+                      style={[
+                        styles.durationText,
+                        { color: durationMinutes === d ? "#fff" : colors.mutedForeground },
+                      ]}
+                    >
                       {d < 60 ? `${d}m` : `${d / 60}h`}
                     </Text>
                   </TouchableOpacity>
@@ -346,11 +429,23 @@ export default function NewHangScreen() {
                     onPress={() => setVibe(v.value)}
                     style={[
                       styles.vibeBtn,
-                      { backgroundColor: vibe === v.value ? colors.primary : colors.secondary, borderColor: vibe === v.value ? colors.primary : colors.border },
+                      {
+                        backgroundColor: vibe === v.value ? colors.primary : colors.secondary,
+                        borderColor: vibe === v.value ? colors.primary : colors.border,
+                      },
                     ]}
                   >
-                    <Feather name={v.icon} size={18} color={vibe === v.value ? "#fff" : colors.mutedForeground} />
-                    <Text style={[styles.vibeText, { color: vibe === v.value ? "#fff" : colors.mutedForeground }]}>
+                    <Feather
+                      name={v.icon}
+                      size={18}
+                      color={vibe === v.value ? "#fff" : colors.mutedForeground}
+                    />
+                    <Text
+                      style={[
+                        styles.vibeText,
+                        { color: vibe === v.value ? "#fff" : colors.mutedForeground },
+                      ]}
+                    >
                       {v.label}
                     </Text>
                   </TouchableOpacity>
@@ -364,7 +459,9 @@ export default function NewHangScreen() {
             <View style={styles.stepContent}>
               <Text style={[styles.stepTitle, { color: colors.foreground }]}>Review your hang</Text>
 
-              <View style={[styles.summaryCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <View
+                style={[styles.summaryCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+              >
                 <View style={styles.summaryRow}>
                   <Feather name="users" size={16} color={colors.mutedForeground} />
                   <Text style={[styles.summaryText, { color: colors.foreground }]}>
@@ -377,7 +474,11 @@ export default function NewHangScreen() {
                 <View style={styles.summaryRow}>
                   <Feather name="map-pin" size={16} color={colors.mutedForeground} />
                   <Text style={[styles.summaryText, { color: colors.foreground }]}>
-                    {placeKind === "suggested" ? selectedVenue?.name ?? "Venue TBD" : placeKind === "home" ? "Home" : customPlace || "TBD"}
+                    {placeKind === "suggested"
+                      ? selectedVenue?.name ?? "Venue TBD"
+                      : placeKind === "home"
+                      ? "Home"
+                      : customPlace || "TBD"}
                   </Text>
                 </View>
                 {scheduledAt && (
@@ -395,22 +496,36 @@ export default function NewHangScreen() {
               </View>
 
               <Text style={[styles.reviewNote, { color: colors.mutedForeground }]}>
-                After creating, Claude will generate personalized invites for each person.
+                After creating, Claude will draft personalized invites for each person —
+                ready to send via SMS, email, or WhatsApp.
               </Text>
             </View>
           )}
         </ScrollView>
 
         {/* Bottom nav */}
-        <View style={[styles.bottomBar, { backgroundColor: colors.background, paddingBottom: insets.bottom + 12, borderTopColor: colors.border }]}>
+        <View
+          style={[
+            styles.bottomBar,
+            {
+              backgroundColor: colors.background,
+              paddingBottom: insets.bottom + 12,
+              borderTopColor: colors.border,
+            },
+          ]}
+        >
           {step === "review" ? (
             <TouchableOpacity
               style={[styles.nextBtn, { backgroundColor: colors.primary }]}
               onPress={handleCreate}
               disabled={createMutation.isPending}
+              testID="create-hang-btn"
             >
               {createMutation.isPending ? (
-                <ActivityIndicator color="#fff" />
+                <>
+                  <ActivityIndicator color="#fff" />
+                  <Text style={[styles.nextBtnText, { marginLeft: 8 }]}>Drafting invites…</Text>
+                </>
               ) : (
                 <>
                   <Feather name="zap" size={18} color="#fff" />
@@ -477,6 +592,22 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   placeKindText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  searchBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 12,
+    height: 42,
+    borderRadius: 10,
+    borderWidth: 1,
+    gap: 8,
+  },
+  searchInput: { flex: 1, fontSize: 14, fontFamily: "Inter_400Regular" },
+  emptyVenues: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    textAlign: "center",
+    paddingVertical: 30,
+  },
   infoBox: {
     flexDirection: "row",
     alignItems: "center",

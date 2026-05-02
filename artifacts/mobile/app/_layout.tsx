@@ -6,33 +6,63 @@ import {
   useFonts,
 } from "@expo-google-fonts/inter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Stack } from "expo-router";
+import { Stack, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect } from "react";
+import { ActivityIndicator, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { AppProvider } from "@/context/AppContext";
+import { AppProvider, useAppContext } from "@/context/AppContext";
+import { useColors } from "@/hooks/useColors";
 import { setBaseUrl } from "@workspace/api-client-react";
 
 setBaseUrl(`https://${process.env.EXPO_PUBLIC_DOMAIN}`);
 
-// Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
 
 const queryClient = new QueryClient();
 
+function AuthGate({ children }: { children: React.ReactNode }) {
+  const { user, isAuthLoading } = useAppContext();
+  const segments = useSegments();
+  const router = useRouter();
+  const colors = useColors();
+
+  useEffect(() => {
+    if (isAuthLoading) return;
+    const inAuthScreen = segments[0] === "login";
+    const inPublicRoute = segments[0] === "r"; // Public RSVP route stays accessible
+    if (!user && !inAuthScreen && !inPublicRoute) {
+      router.replace("/login");
+    } else if (user && inAuthScreen) {
+      router.replace("/(tabs)");
+    }
+  }, [user, isAuthLoading, segments, router]);
+
+  if (isAuthLoading) {
+    return (
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.background }}>
+        <ActivityIndicator color={colors.primary} />
+      </View>
+    );
+  }
+  return <>{children}</>;
+}
+
 function RootLayoutNav() {
   return (
     <Stack screenOptions={{ headerBackTitle: "Back" }}>
+      <Stack.Screen name="login" options={{ headerShown: false, presentation: "card" }} />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="contact/new" options={{ presentation: "modal" }} />
       <Stack.Screen name="contact/[id]" options={{}} />
       <Stack.Screen name="hang/new" options={{ presentation: "modal" }} />
       <Stack.Screen name="hang/[id]" options={{}} />
       <Stack.Screen name="hang/[id]/recap" options={{ presentation: "modal" }} />
+      <Stack.Screen name="r/[token]" options={{ headerShown: false }} />
     </Stack>
   );
 }
@@ -60,7 +90,9 @@ export default function RootLayout() {
           <QueryClientProvider client={queryClient}>
             <GestureHandlerRootView>
               <KeyboardProvider>
-                <RootLayoutNav />
+                <AuthGate>
+                  <RootLayoutNav />
+                </AuthGate>
               </KeyboardProvider>
             </GestureHandlerRootView>
           </QueryClientProvider>

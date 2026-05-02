@@ -2,26 +2,55 @@ import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { users, contacts } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
+import { hashPassword } from "../lib/auth";
 
 const router: IRouter = Router();
 
+const DEFAULT_PASSWORD = "milwaukee2026";
+
 router.post("/seed/demo", async (_req, res) => {
+  // Gate the demo seed endpoint so it cannot be hit on a production
+  // deployment unless the operator explicitly opts in. The endpoint returns
+  // working credentials and would otherwise be a credential-leak surface.
+  if (process.env.NODE_ENV === "production" && process.env.ENABLE_DEMO_SEED !== "true") {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+
   const existing = await db.select().from(users).where(eq(users.email, "tarik@thecrew.app"));
   let userId: number;
 
   if (existing.length > 0) {
     userId = existing[0].id;
+    // Backfill password if not set yet
+    if (!existing[0].passwordHash) {
+      const { salt, hash } = hashPassword(DEFAULT_PASSWORD);
+      await db.update(users).set({ passwordSalt: salt, passwordHash: hash }).where(eq(users.id, userId));
+    }
   } else {
+    const { salt, hash } = hashPassword(DEFAULT_PASSWORD);
     const [user] = await db
       .insert(users)
-      .values({ email: "tarik@thecrew.app", name: "Tarik Moody", phone: "+14145550001" })
+      .values({
+        email: "tarik@thecrew.app",
+        name: "Tarik Moody",
+        phone: "+14145550001",
+        passwordSalt: salt,
+        passwordHash: hash,
+      })
       .returning();
     userId = user.id;
   }
 
   const existingContacts = await db.select().from(contacts).where(eq(contacts.userId, userId));
   if (existingContacts.length > 0) {
-    res.json({ message: "Already seeded", userId, contactCount: existingContacts.length });
+    res.json({
+      message: "Already seeded",
+      userId,
+      contactCount: existingContacts.length,
+      loginEmail: "tarik@thecrew.app",
+      loginPassword: DEFAULT_PASSWORD,
+    });
     return;
   }
 
@@ -88,7 +117,13 @@ router.post("/seed/demo", async (_req, res) => {
   ];
 
   const inserted = await db.insert(contacts).values(demoContacts).returning();
-  res.json({ message: "Demo seeded", userId, contacts: inserted.map((c) => c.name) });
+  res.json({
+    message: "Demo seeded",
+    userId,
+    contacts: inserted.map((c) => c.name),
+    loginEmail: "tarik@thecrew.app",
+    loginPassword: DEFAULT_PASSWORD,
+  });
 });
 
 export default router;

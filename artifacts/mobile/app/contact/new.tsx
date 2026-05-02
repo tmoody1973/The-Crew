@@ -16,7 +16,6 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useColors } from "@/hooks/useColors";
 import { createContact } from "@workspace/api-client-react";
 import type { CreateContactBody } from "@workspace/api-client-react";
-import { useAppContext } from "@/context/AppContext";
 
 type TierValue = "inner_5" | "sympathy_15" | "affinity_50" | "unranked";
 
@@ -37,7 +36,6 @@ export default function NewContactScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
-  const { userId } = useAppContext();
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -70,7 +68,6 @@ export default function NewContactScreen() {
       .map((o) => o.trim())
       .filter(Boolean);
     mutation.mutate({
-      userId,
       name: name.trim(),
       phone: phone.trim() || undefined,
       email: email.trim() || undefined,

@@ -15,6 +15,69 @@ export const HealthCheckResponse = zod.object({
 });
 
 /**
+ * @summary Exchange email + password for a session token
+ */
+export const LoginBody = zod.object({
+  email: zod.string(),
+  password: zod.string(),
+});
+
+export const LoginResponse = zod.object({
+  token: zod.string(),
+  user: zod.object({
+    id: zod.number(),
+    email: zod.string(),
+    name: zod.string(),
+    phone: zod.string().nullish(),
+    proSubscriptionActive: zod.boolean(),
+    proSubscriptionExpiresAt: zod.coerce.date().nullish(),
+  }),
+});
+
+/**
+ * @summary Get the current authenticated user
+ */
+export const GetMeResponse = zod.object({
+  id: zod.number(),
+  email: zod.string(),
+  name: zod.string(),
+  phone: zod.string().nullish(),
+  proSubscriptionActive: zod.boolean(),
+  proSubscriptionExpiresAt: zod.coerce.date().nullish(),
+});
+
+/**
+ * @summary Update the current user's profile
+ */
+export const UpdateMeBody = zod.object({
+  name: zod.string().optional(),
+  phone: zod.string().optional(),
+  address: zod.string().optional(),
+  password: zod.string().optional(),
+});
+
+export const UpdateMeResponse = zod.object({
+  id: zod.number(),
+  email: zod.string(),
+  name: zod.string(),
+  phone: zod.string().nullish(),
+  proSubscriptionActive: zod.boolean(),
+  proSubscriptionExpiresAt: zod.coerce.date().nullish(),
+});
+
+/**
+ * @summary Activate Pro subscription (called after RevenueCat purchase)
+ */
+export const ActivateProBody = zod.object({
+  expiresAt: zod.coerce.date().optional(),
+});
+
+export const ActivateProResponse = zod.object({
+  proSubscriptionActive: zod.boolean(),
+  proSubscriptionExpiresAt: zod.coerce.date().nullish(),
+});
+
+/**
  * @summary List all contacts
  */
 export const ListContactsResponseItem = zod.object({
@@ -45,7 +108,7 @@ export const ListContactsResponse = zod.array(ListContactsResponseItem);
  * @summary Create a contact
  */
 export const CreateContactBody = zod.object({
-  userId: zod.number(),
+  userId: zod.number().optional(),
   name: zod.string(),
   photoUrl: zod.string().optional(),
   phone: zod.string().optional(),
@@ -149,6 +212,25 @@ export const DeleteContactParams = zod.object({
 });
 
 /**
+ * @summary Bulk import contacts from device address book
+ */
+export const ImportContactsBody = zod.object({
+  contacts: zod.array(
+    zod.object({
+      name: zod.string(),
+      phone: zod.string().optional(),
+      email: zod.string().optional(),
+      photoUrl: zod.string().optional(),
+    }),
+  ),
+});
+
+export const ImportContactsResponse = zod.object({
+  imported: zod.number(),
+  skipped: zod.number(),
+});
+
+/**
  * @summary Get hang logs for a contact
  */
 export const ListContactLogsParams = zod.object({
@@ -237,7 +319,6 @@ export const ListHangsResponse = zod.array(ListHangsResponseItem);
  * @summary Create a hang
  */
 export const CreateHangBody = zod.object({
-  hostUserId: zod.number(),
   contactIds: zod.array(zod.number()),
   placeName: zod.string().optional(),
   placeAddress: zod.string().optional(),
@@ -246,6 +327,13 @@ export const CreateHangBody = zod.object({
   scheduledAt: zod.coerce.date().optional(),
   durationMinutes: zod.number().optional(),
   vibe: zod.enum(["chill", "activity", "catch_up", "celebration"]).optional(),
+});
+
+/**
+ * @summary Delete a hang and its invitations
+ */
+export const DeleteHangParams = zod.object({
+  id: zod.coerce.number(),
 });
 
 /**
@@ -355,6 +443,31 @@ export const UpdateHangResponse = zod.object({
 });
 
 /**
+ * @summary Generate Claude-personalized invite messages for every invitee on a hang
+ */
+export const GenerateHangInvitesParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GenerateHangInvitesResponseItem = zod.object({
+  invitationId: zod.number(),
+  contactId: zod.number(),
+  contactName: zod.string(),
+  messageText: zod.string(),
+  rsvpToken: zod.string(),
+});
+export const GenerateHangInvitesResponse = zod.array(
+  GenerateHangInvitesResponseItem,
+);
+
+/**
+ * @summary Download iCalendar (.ics) file for a hang
+ */
+export const GetHangIcsParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
  * @summary Submit hang recap and log Hall hours
  */
 export const SubmitHangRecapParams = zod.object({
@@ -452,6 +565,88 @@ export const SubmitRsvpResponse = zod.object({
 });
 
 /**
+ * @summary Public invitation lookup (short URL alias)
+ */
+export const GetInvitationByTokenAliasParams = zod.object({
+  token: zod.coerce.string(),
+});
+
+export const GetInvitationByTokenAliasResponse = zod.object({
+  id: zod.number(),
+  rsvpToken: zod.string(),
+  messageText: zod.string().nullish(),
+  status: zod.enum(["drafted", "sent", "yes", "no", "maybe", "proposed_other"]),
+  proposedAlternate: zod.string().nullish(),
+  hostName: zod.string().nullish(),
+  placeName: zod.string().nullish(),
+  placeAddress: zod.string().nullish(),
+  scheduledAt: zod.coerce.date().nullish(),
+  durationMinutes: zod.number().nullish(),
+  vibe: zod.string().nullish(),
+});
+
+/**
+ * @summary Public RSVP submission (short URL alias)
+ */
+export const SubmitRsvpAliasParams = zod.object({
+  token: zod.coerce.string(),
+});
+
+export const SubmitRsvpAliasBody = zod.object({
+  status: zod.enum(["yes", "no", "maybe", "proposed_other"]),
+  proposedAlternate: zod.string().optional(),
+});
+
+export const SubmitRsvpAliasResponse = zod.object({
+  id: zod.number(),
+  hangId: zod.number(),
+  contactId: zod.number(),
+  messageText: zod.string().nullish(),
+  channel: zod.enum(["sms", "email", "phone", "copy"]).optional(),
+  rsvpToken: zod.string(),
+  status: zod.enum(["drafted", "sent", "yes", "no", "maybe", "proposed_other"]),
+  proposedAlternate: zod.string().nullish(),
+  respondedAt: zod.coerce.date().nullish(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Update an invitation's message, channel, or status
+ */
+export const UpdateInvitationParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateInvitationBody = zod.object({
+  messageText: zod.string().optional(),
+  channel: zod.enum(["sms", "email", "phone", "copy"]).optional(),
+  status: zod
+    .enum(["drafted", "sent", "yes", "no", "maybe", "proposed_other"])
+    .optional(),
+  proposedAlternate: zod.string().optional(),
+});
+
+export const UpdateInvitationResponse = zod.object({
+  id: zod.number(),
+  hangId: zod.number(),
+  contactId: zod.number(),
+  messageText: zod.string().nullish(),
+  channel: zod.enum(["sms", "email", "phone", "copy"]).optional(),
+  rsvpToken: zod.string(),
+  status: zod.enum(["drafted", "sent", "yes", "no", "maybe", "proposed_other"]),
+  proposedAlternate: zod.string().nullish(),
+  respondedAt: zod.coerce.date().nullish(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Delete an invitation
+ */
+export const DeleteInvitationParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
  * @summary Update invitation message text
  */
 export const UpdateInvitationMessageParams = zod.object({
@@ -485,6 +680,13 @@ export const CreateHangLogBody = zod.object({
   placeName: zod.string().optional(),
   activityDescription: zod.string().optional(),
   wasInPerson: zod.boolean().optional(),
+});
+
+/**
+ * @summary Delete a hang log (and reduce Hall hours)
+ */
+export const DeleteHangLogParams = zod.object({
+  id: zod.coerce.number(),
 });
 
 /**

@@ -7,8 +7,8 @@ import {
   TouchableOpacity,
   Alert,
   Platform,
-  Linking,
 } from "react-native";
+import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import type { ComponentProps } from "react";
@@ -18,6 +18,7 @@ import * as Haptics from "expo-haptics";
 
 import { useColors } from "@/hooks/useColors";
 import { useAppContext } from "@/context/AppContext";
+import { activatePro } from "@workspace/api-client-react";
 
 interface Integration {
   id: string;
@@ -52,9 +53,11 @@ const STATUS_CONFIG = {
 
 export default function SettingsScreen() {
   const colors = useColors();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { user } = useAppContext();
+  const { user, isProActive, signOut, refreshUser } = useAppContext();
   const [seeding, setSeeding] = useState(false);
+  const [activatingPro, setActivatingPro] = useState(false);
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
 
@@ -66,12 +69,60 @@ export default function SettingsScreen() {
         headers: { "Content-Type": "application/json" },
       });
       const data = await res.json();
-      Alert.alert("Demo seeded!", `${data.contacts?.join(", ") ?? "Already done"}`);
+      Alert.alert("Demo seeded!", `${data.message ?? "Done"}\nDefault login: ${data.loginEmail ?? "—"}`);
     } catch {
       Alert.alert("Error", "Could not seed demo data");
     } finally {
       setSeeding(false);
     }
+  };
+
+  const confirmDialog = (title: string, message: string): Promise<boolean> =>
+    new Promise((resolve) => {
+      if (Platform.OS === "web") {
+        resolve(typeof window !== "undefined" ? window.confirm(`${title}\n\n${message}`) : true);
+        return;
+      }
+      Alert.alert(title, message, [
+        { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
+        { text: "OK", onPress: () => resolve(true) },
+      ]);
+    });
+
+  const showInfo = (title: string, message: string) => {
+    if (Platform.OS === "web") {
+      if (typeof window !== "undefined") window.alert(`${title}\n\n${message}`);
+      return;
+    }
+    Alert.alert(title, message);
+  };
+
+  const handleActivatePro = async () => {
+    const ok = await confirmDialog(
+      "Activate Pro (RevenueCat stub)",
+      "In production this opens RevenueCat's purchase flow. For the demo, tapping OK grants 30 days of Pro features.",
+    );
+    if (!ok) return;
+    setActivatingPro(true);
+    try {
+      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+      const expires = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+      await activatePro({ expiresAt: expires.toISOString() });
+      await refreshUser();
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showInfo("Pro active", "You're on Pro for 30 days.");
+    } catch {
+      showInfo("Error", "Could not activate Pro.");
+    } finally {
+      setActivatingPro(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    const ok = await confirmDialog("Sign out", "End your session on this device?");
+    if (!ok) return;
+    await signOut();
+    router.replace("/login");
   };
 
   const grouped: Record<string, Integration[]> = {
@@ -91,20 +142,81 @@ export default function SettingsScreen() {
       </View>
 
       {/* User card */}
-      <View style={[styles.userCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <View style={[styles.userAvatar, { backgroundColor: colors.primary + "22" }]}>
-          <Text style={[styles.userInitials, { color: colors.primary }]}>
-            {user.name.split(" ").map((n) => n[0]).join("").slice(0, 2)}
-          </Text>
+      {user && (
+        <View style={[styles.userCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={[styles.userAvatar, { backgroundColor: colors.primary + "22" }]}>
+            <Text style={[styles.userInitials, { color: colors.primary }]}>
+              {user.name.split(" ").map((n) => n[0]).join("").slice(0, 2)}
+            </Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.userName, { color: colors.foreground }]}>{user.name}</Text>
+            <Text style={[styles.userEmail, { color: colors.mutedForeground }]}>{user.email}</Text>
+          </View>
+          {isProActive && (
+            <View style={[styles.proBadge, { backgroundColor: "#C45E3C22" }]}>
+              <Text style={{ color: "#C45E3C", fontSize: 11, fontFamily: "Inter_700Bold" }}>PRO</Text>
+            </View>
+          )}
         </View>
-        <View>
-          <Text style={[styles.userName, { color: colors.foreground }]}>{user.name}</Text>
-          <Text style={[styles.userEmail, { color: colors.mutedForeground }]}>{user.email}</Text>
+      )}
+
+      {/* Pro paywall */}
+      <View style={[styles.section]}>
+        <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>SUBSCRIPTION</Text>
+        <View
+          style={[
+            styles.proCard,
+            {
+              backgroundColor: isProActive ? "#7B9E8722" : colors.card,
+              borderColor: isProActive ? "#7B9E87" : colors.border,
+            },
+          ]}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <Feather name="star" size={18} color={isProActive ? "#7B9E87" : colors.primary} />
+            <Text style={[styles.proTitle, { color: colors.foreground }]}>
+              {isProActive ? "The Crew Pro" : "Upgrade to Pro"}
+            </Text>
+          </View>
+          <Text style={[styles.proDesc, { color: colors.mutedForeground }]}>
+            {isProActive
+              ? user?.proSubscriptionExpiresAt
+                ? `Active through ${new Date(user.proSubscriptionExpiresAt).toLocaleDateString()}`
+                : "Active"
+              : "Bio enrichment · time-zone helper · calendar free/busy. $4.99/mo via RevenueCat."}
+          </Text>
+          {!isProActive && (
+            <TouchableOpacity
+              style={[styles.proBtn, { backgroundColor: colors.primary }]}
+              onPress={handleActivatePro}
+              disabled={activatingPro}
+              testID="activate-pro-btn"
+            >
+              <Text style={styles.proBtnText}>{activatingPro ? "Activating…" : "Activate Pro (demo)"}</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </View>
 
+      {/* Account actions */}
+      <View style={styles.section}>
+        <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>ACCOUNT</Text>
+        <TouchableOpacity
+          style={[styles.actionRow, { backgroundColor: colors.card, borderColor: colors.border }]}
+          onPress={handleSignOut}
+          testID="sign-out-btn"
+        >
+          <View style={[styles.iconBox, { backgroundColor: colors.secondary }]}>
+            <Feather name="log-out" size={16} color="#D94F3D" />
+          </View>
+          <Text style={[styles.actionText, { color: colors.foreground }]}>Sign out</Text>
+          <Feather name="chevron-right" size={16} color={colors.mutedForeground} />
+        </TouchableOpacity>
+      </View>
+
       {/* Demo seed */}
-      <View style={[styles.section, { borderColor: colors.border }]}>
+      <View style={[styles.section]}>
         <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>DEMO</Text>
         <TouchableOpacity
           style={[styles.actionRow, { backgroundColor: colors.card, borderColor: colors.border }]}
@@ -172,15 +284,8 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: {
-    paddingHorizontal: 20,
-    paddingBottom: 16,
-  },
-  title: {
-    fontSize: 28,
-    fontFamily: "Inter_700Bold",
-    letterSpacing: -0.5,
-  },
+  header: { paddingHorizontal: 20, paddingBottom: 16 },
+  title: { fontSize: 28, fontFamily: "Inter_700Bold", letterSpacing: -0.5 },
   userCard: {
     flexDirection: "row",
     alignItems: "center",
@@ -191,29 +296,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginBottom: 24,
   },
-  userAvatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  userAvatar: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
   userInitials: { fontSize: 18, fontFamily: "Inter_700Bold" },
   userName: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
   userEmail: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 2 },
+  proBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
   section: { paddingHorizontal: 20, marginBottom: 24 },
-  sectionTitle: {
-    fontSize: 11,
-    fontFamily: "Inter_600SemiBold",
-    letterSpacing: 1,
-    marginBottom: 10,
-  },
-  groupLabel: {
-    fontSize: 12,
-    fontFamily: "Inter_600SemiBold",
-    marginBottom: 8,
-    marginTop: 4,
-  },
+  sectionTitle: { fontSize: 11, fontFamily: "Inter_600SemiBold", letterSpacing: 1, marginBottom: 10 },
+  proCard: { padding: 16, borderRadius: 14, borderWidth: 1, gap: 10 },
+  proTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  proDesc: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 19 },
+  proBtn: { paddingVertical: 12, borderRadius: 10, alignItems: "center", marginTop: 4 },
+  proBtnText: { color: "#fff", fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  groupLabel: { fontSize: 12, fontFamily: "Inter_600SemiBold", marginBottom: 8, marginTop: 4 },
   actionRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -231,26 +326,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginBottom: 6,
   },
-  iconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 8,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  iconBox: { width: 36, height: 36, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   actionText: { flex: 1, fontSize: 14, fontFamily: "Inter_500Medium" },
   integrationInfo: { flex: 1 },
   integrationName: { fontSize: 14, fontFamily: "Inter_500Medium" },
   integrationDesc: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 2 },
   statusBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
   statusText: { fontSize: 10, fontFamily: "Inter_600SemiBold" },
-  aboutCard: {
-    marginHorizontal: 20,
-    padding: 16,
-    borderRadius: 14,
-    borderWidth: 1,
-    gap: 8,
-  },
+  aboutCard: { marginHorizontal: 20, padding: 16, borderRadius: 14, borderWidth: 1, gap: 8 },
   aboutTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
   aboutText: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 19 },
   aboutCredit: { fontSize: 11, fontFamily: "Inter_400Regular" },

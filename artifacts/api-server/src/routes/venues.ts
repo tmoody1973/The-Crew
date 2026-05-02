@@ -1,18 +1,19 @@
 import { Router, type IRouter } from "express";
 import { MILWAUKEE_VENUES } from "../data/milwaukee-venues";
 import { anthropic } from "@workspace/integrations-anthropic-ai";
+import { requireAuth } from "../lib/auth";
 
 const router: IRouter = Router();
 const MODEL = "claude-sonnet-4-6";
 
-router.get("/venues", (_req, res) => {
+router.get("/venues", requireAuth, (_req, res) => {
   const sorted = [...MILWAUKEE_VENUES].sort(
     (a, b) => b.talkFriendlinessScore - a.talkFriendlinessScore,
   );
   res.json(sorted);
 });
 
-router.get("/venues/suggest", (req, res) => {
+router.get("/venues/suggest", requireAuth, (req, res) => {
   const limit = parseInt((req.query.limit as string) || "5");
   const category = req.query.category as string | undefined;
 
@@ -26,7 +27,7 @@ router.get("/venues/suggest", (req, res) => {
   res.json(sorted);
 });
 
-router.post("/venues/score", async (req, res) => {
+router.post("/venues/score", requireAuth, async (req, res) => {
   const { name, reviews, hours } = req.body as {
     name: string;
     reviews?: string;

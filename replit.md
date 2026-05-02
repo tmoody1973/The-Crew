@@ -125,3 +125,24 @@ Categories: cafe, bar, brewery, bookstore, record-shop, outdoor, restaurant, com
 ## Distribution
 
 TestFlight / App Store distribution is in scope (listed in Settings integrations as "live"). Mobile artifact builds via Expo/EAS for iOS submission.
+
+## Auth & Security Notes
+
+- HMAC session tokens signed with `SESSION_SECRET`. The server fails to start in `NODE_ENV=production` if `SESSION_SECRET` is missing or shorter than 16 chars (dev falls back to a placeholder).
+- `POST /api/seed/demo` returns demo credentials, so it is only enabled in non-production. To use it in production, set `ENABLE_DEMO_SEED=true`.
+- Mobile auth token is stored in `expo-secure-store` (localStorage on web) and wired via `setAuthTokenGetter` in `_layout.tsx` + `AppContext`.
+
+## Web-platform Quirks
+
+`Alert.alert` on react-native-web only renders the title/message — action buttons are dropped. The mobile app uses `Platform.OS === "web"` checks with `window.confirm` / `window.alert` / `window.prompt` fallbacks for:
+- Settings: Activate Pro confirm + Sign-out confirm
+- Login: missing-fields / login-failed / demo-seed alerts
+- Hang detail: channel picker (SMS / WhatsApp / Email / Copy)
+
+## Channel Routing
+
+Mobile invite send paths route through `sms:`, `mailto:`, `whatsapp://send`, or clipboard copy. The DB enum stores `[sms, email, phone, copy]` only — WhatsApp is mapped to `sms` when persisting a sent invitation.
+
+## ICS Export
+
+`GET /api/hangs/:id/ics` returns iCalendar text. If `scheduledAt` is null (hang created with free-form text like "Saturday 2pm"), the export defaults to tomorrow at 7pm so the calendar entry is still draggable. On web the mobile app downloads the .ics blob directly; on native it writes to cache and uses `expo-sharing`.

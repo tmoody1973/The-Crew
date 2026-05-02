@@ -9,17 +9,18 @@ import {
   RefreshControl,
   Platform,
   TextInput,
+  Alert,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
+import * as Contacts from "expo-contacts";
 
 import { useColors } from "@/hooks/useColors";
 import { ContactCard, type ContactSummary } from "@/components/ContactCard";
-import { listContacts } from "@workspace/api-client-react";
-import { useAppContext } from "@/context/AppContext";
+import { listContacts, importContacts } from "@workspace/api-client-react";
 
 const SORT_OPTIONS = ["drift", "tier", "hours", "name"] as const;
 type SortOption = (typeof SORT_OPTIONS)[number];
@@ -44,13 +45,26 @@ export default function CrewScreen() {
   const colors = useColors();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { userId } = useAppContext();
+  const queryClient = useQueryClient();
   const [sort, setSort] = useState<SortOption>("drift");
   const [search, setSearch] = useState("");
 
   const { data, isLoading, refetch, isRefetching } = useQuery({
     queryKey: ["contacts"],
     queryFn: () => listContacts(),
+  });
+
+  const importMutation = useMutation({
+    mutationFn: (body: Parameters<typeof importContacts>[0]) => importContacts(body),
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ["contacts"] });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      Alert.alert(
+        "Import complete",
+        `${result.imported} new contact(s) added.${result.skipped > 0 ? ` ${result.skipped} already existed.` : ""}`
+      );
+    },
+    onError: () => Alert.alert("Import failed", "Could not save contacts."),
   });
 
   const contacts = (data ?? []) as ContactSummary[];
@@ -64,6 +78,58 @@ export default function CrewScreen() {
     router.push("/contact/new");
   }, [router]);
 
+  const handleImportContacts = useCallback(async () => {
+    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (Platform.OS === "web") {
+      Alert.alert("Not available on web", "Contact import requires the iOS or Android app.");
+      return;
+    }
+    try {
+      const { status } = await Contacts.requestPermissionsAsync();
+      if (status !== "granted") {
+        Alert.alert("Permission needed", "Please allow contact access in Settings to import.");
+        return;
+      }
+      const { data: phoneContacts } = await Contacts.getContactsAsync({
+        fields: [
+          Contacts.Fields.Name,
+          Contacts.Fields.PhoneNumbers,
+          Contacts.Fields.Emails,
+          Contacts.Fields.Image,
+        ],
+        pageSize: 500,
+      });
+
+      // Filter to people with names + phone or email
+      const candidates = phoneContacts
+        .filter((c) => c.name && (c.phoneNumbers?.length || c.emails?.length))
+        .slice(0, 200) // cap to avoid huge payloads
+        .map((c) => ({
+          name: c.name!,
+          phone: c.phoneNumbers?.[0]?.number ?? undefined,
+          email: c.emails?.[0]?.email ?? undefined,
+          photoUrl: c.image?.uri ?? undefined,
+        }));
+
+      if (candidates.length === 0) {
+        Alert.alert("No importable contacts", "We couldn't find any contacts with name + phone/email.");
+        return;
+      }
+
+      Alert.alert(
+        "Import contacts",
+        `Found ${candidates.length} contact(s). Add to your Crew? (Duplicates by phone/email are skipped.)`,
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Import", onPress: () => importMutation.mutate({ contacts: candidates }) },
+        ]
+      );
+    } catch (e) {
+      console.warn("contacts import error", e);
+      Alert.alert("Error", "Could not read contacts.");
+    }
+  }, [importMutation]);
+
   const topPad = Platform.OS === "web" ? 67 : insets.top;
 
   return (
@@ -71,13 +137,27 @@ export default function CrewScreen() {
       {/* Header */}
       <View style={[styles.header, { paddingTop: topPad + 8 }]}>
         <Text style={[styles.title, { color: colors.foreground }]}>The Crew</Text>
-        <TouchableOpacity
-          style={[styles.addBtn, { backgroundColor: colors.primary }]}
-          onPress={handleAddContact}
-          testID="add-contact-btn"
-        >
-          <Feather name="plus" size={20} color="#fff" />
-        </TouchableOpacity>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <TouchableOpacity
+            style={[styles.iconBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
+            onPress={handleImportContacts}
+            disabled={importMutation.isPending}
+            testID="import-contacts-btn"
+          >
+            {importMutation.isPending ? (
+              <ActivityIndicator size="small" color={colors.primary} />
+            ) : (
+              <Feather name="download" size={16} color={colors.foreground} />
+            )}
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.addBtn, { backgroundColor: colors.primary }]}
+            onPress={handleAddContact}
+            testID="add-contact-btn"
+          >
+            <Feather name="plus" size={20} color="#fff" />
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Search */}
@@ -119,14 +199,22 @@ export default function CrewScreen() {
           <Feather name="users" size={40} color={colors.mutedForeground} />
           <Text style={[styles.emptyTitle, { color: colors.foreground }]}>No contacts yet</Text>
           <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
-            Add your first friend to start tracking Hall hours.
+            Import from your phone or add a friend manually to start tracking Hall hours.
           </Text>
-          <TouchableOpacity
-            style={[styles.emptyBtn, { backgroundColor: colors.primary }]}
-            onPress={handleAddContact}
-          >
-            <Text style={styles.emptyBtnText}>Add a contact</Text>
-          </TouchableOpacity>
+          <View style={{ flexDirection: "row", gap: 10, marginTop: 4 }}>
+            <TouchableOpacity
+              style={[styles.emptyBtn, { backgroundColor: colors.secondary, borderColor: colors.border, borderWidth: 1 }]}
+              onPress={handleImportContacts}
+            >
+              <Text style={[styles.emptyBtnText, { color: colors.foreground }]}>Import</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.emptyBtn, { backgroundColor: colors.primary }]}
+              onPress={handleAddContact}
+            >
+              <Text style={styles.emptyBtnText}>Add manually</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       ) : (
         <FlatList
@@ -160,10 +248,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 12,
   },
-  title: {
-    fontSize: 28,
-    fontFamily: "Inter_700Bold",
-    letterSpacing: -0.5,
+  title: { fontSize: 28, fontFamily: "Inter_700Bold", letterSpacing: -0.5 },
+  iconBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
   },
   addBtn: {
     width: 38,
@@ -183,56 +275,19 @@ const styles = StyleSheet.create({
     height: 40,
     gap: 8,
   },
-  searchInput: {
-    flex: 1,
-    fontSize: 14,
-    fontFamily: "Inter_400Regular",
-  },
+  searchInput: { flex: 1, fontSize: 14, fontFamily: "Inter_400Regular" },
   sortRow: {
     flexDirection: "row",
     paddingHorizontal: 20,
     gap: 8,
     marginBottom: 14,
   },
-  sortPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 20,
-  },
-  sortText: {
-    fontSize: 12,
-    fontFamily: "Inter_500Medium",
-  },
-  list: {
-    paddingHorizontal: 20,
-    paddingTop: 2,
-  },
-  center: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 12,
-    paddingHorizontal: 40,
-  },
-  emptyTitle: {
-    fontSize: 18,
-    fontFamily: "Inter_600SemiBold",
-  },
-  emptyText: {
-    fontSize: 14,
-    fontFamily: "Inter_400Regular",
-    textAlign: "center",
-    lineHeight: 20,
-  },
-  emptyBtn: {
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 10,
-    marginTop: 4,
-  },
-  emptyBtnText: {
-    color: "#fff",
-    fontSize: 14,
-    fontFamily: "Inter_600SemiBold",
-  },
+  sortPill: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 20 },
+  sortText: { fontSize: 12, fontFamily: "Inter_500Medium" },
+  list: { paddingHorizontal: 20, paddingTop: 2 },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, paddingHorizontal: 40 },
+  emptyTitle: { fontSize: 18, fontFamily: "Inter_600SemiBold" },
+  emptyText: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center", lineHeight: 20 },
+  emptyBtn: { paddingHorizontal: 20, paddingVertical: 12, borderRadius: 10 },
+  emptyBtnText: { color: "#fff", fontSize: 14, fontFamily: "Inter_600SemiBold" },
 });

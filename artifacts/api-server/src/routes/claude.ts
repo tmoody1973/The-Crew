@@ -1,14 +1,16 @@
 import { Router, type IRouter } from "express";
 import { anthropic } from "@workspace/integrations-anthropic-ai";
 import { db } from "@workspace/db";
-import { invitations } from "@workspace/db/schema";
-import { eq } from "drizzle-orm";
+import { invitations, hangs } from "@workspace/db/schema";
+import { eq, and } from "drizzle-orm";
+import { requireAuth, getUserId } from "../lib/auth";
 
 const router: IRouter = Router();
 
 const MODEL = "claude-sonnet-4-6";
 
-router.post("/claude/generate-invites", async (req, res) => {
+router.post("/claude/generate-invites", requireAuth, async (req, res) => {
+  const userId = getUserId(req);
   const { hangId, hostName, invitations: inviteContexts, placeName, scheduledAt, durationMinutes, vibe } = req.body;
 
   if (!inviteContexts?.length) {
@@ -54,10 +56,20 @@ Output the message text only. No preamble, no quotes.`;
     const text = message.content[0]?.type === "text" ? message.content[0].text : "";
 
     if (invitationId) {
-      await db
-        .update(invitations)
-        .set({ messageText: text })
-        .where(eq(invitations.id, invitationId));
+      // Verify ownership through hang before updating
+      const [inv] = await db.select().from(invitations).where(eq(invitations.id, invitationId));
+      if (inv) {
+        const [hang] = await db
+          .select()
+          .from(hangs)
+          .where(and(eq(hangs.id, inv.hangId), eq(hangs.hostUserId, userId)));
+        if (hang) {
+          await db
+            .update(invitations)
+            .set({ messageText: text })
+            .where(eq(invitations.id, invitationId));
+        }
+      }
     }
 
     results.push({ invitationId, contactId, messageText: text });
@@ -66,7 +78,7 @@ Output the message text only. No preamble, no quotes.`;
   res.json(results);
 });
 
-router.post("/claude/score-venue", async (req, res) => {
+router.post("/claude/score-venue", requireAuth, async (req, res) => {
   const { name, reviews, hours } = req.body;
 
   const prompt = `You are scoring a venue for a 90-minute platonic hangout between two adult friends.
@@ -105,7 +117,7 @@ Return JSON only:
   }
 });
 
-router.post("/claude/resolve-conflict", async (req, res) => {
+router.post("/claude/resolve-conflict", requireAuth, async (req, res) => {
   const { originalTime, alternateProposals, placeName } = req.body;
 
   const prompt = `You are helping a host resolve RSVP time conflicts for a hangout.

@@ -1,8 +1,9 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { hangs, invitations, contacts, hangLogs, users } from "@workspace/db/schema";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, and, desc } from "drizzle-orm";
 import { anthropic } from "@workspace/integrations-anthropic-ai";
+import { requireAuth, getUserId } from "../lib/auth";
 
 const router: IRouter = Router();
 const MODEL = "claude-sonnet-4-6";
@@ -16,13 +17,28 @@ function generateToken(): string {
   return Date.now().toString(36) + Math.random().toString(36).substr(2, 9);
 }
 
-router.get("/hangs", async (req, res) => {
-  const userId = parseInt((req.query.userId as string) || "1");
+// Accept ISO strings, RFC dates, or human strings. Falls back to null on
+// anything Drizzle's pg timestamp mapper would reject.
+function safeParseDate(input: unknown): Date | null {
+  if (!input) return null;
+  if (input instanceof Date) return isNaN(input.getTime()) ? null : input;
+  if (typeof input !== "string") return null;
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+  const direct = new Date(trimmed);
+  if (!isNaN(direct.getTime())) return direct;
+  // Loose parse: phrases like "Saturday 2pm" can't be cast to a timestamp;
+  // store null and keep the human string elsewhere if needed in the future.
+  return null;
+}
+
+router.get("/hangs", requireAuth, async (req, res) => {
+  const userId = getUserId(req);
   const hangRows = await db
     .select()
     .from(hangs)
     .where(eq(hangs.hostUserId, userId))
-    .orderBy(hangs.createdAt);
+    .orderBy(desc(hangs.createdAt));
 
   const hangIds = hangRows.map((h) => h.id);
   if (hangIds.length === 0) {
@@ -56,9 +72,9 @@ router.get("/hangs", async (req, res) => {
   res.json(result);
 });
 
-router.post("/hangs", async (req, res) => {
-  const { hostUserId, contactIds, placeName, placeAddress, placeId, placeKind, scheduledAt, durationMinutes, vibe } = req.body as {
-    hostUserId: number;
+router.post("/hangs", requireAuth, async (req, res) => {
+  const userId = getUserId(req);
+  const { contactIds, placeName, placeAddress, placeId, placeKind, scheduledAt, durationMinutes, vibe } = req.body as {
     contactIds: number[];
     placeName?: string;
     placeAddress?: string;
@@ -68,19 +84,28 @@ router.post("/hangs", async (req, res) => {
     durationMinutes?: number;
     vibe?: "chill" | "catch_up" | "activity" | "celebration";
   };
-  if (!hostUserId || !contactIds?.length) {
-    res.status(400).json({ error: "hostUserId and contactIds are required" });
+  if (!contactIds?.length) {
+    res.status(400).json({ error: "contactIds is required" });
+    return;
+  }
+  // Verify ownership of all referenced contacts
+  const referenced = await db
+    .select()
+    .from(contacts)
+    .where(and(inArray(contacts.id, contactIds), eq(contacts.userId, userId)));
+  if (referenced.length !== contactIds.length) {
+    res.status(403).json({ error: "Some contacts do not belong to you" });
     return;
   }
   const [hang] = await db
     .insert(hangs)
     .values({
-      hostUserId,
+      hostUserId: userId,
       placeName,
       placeAddress,
       placeId,
       placeKind,
-      scheduledAt: scheduledAt ? new Date(scheduledAt) : undefined,
+      scheduledAt: safeParseDate(scheduledAt),
       durationMinutes,
       vibe,
       status: "draft",
@@ -88,20 +113,30 @@ router.post("/hangs", async (req, res) => {
     .returning();
 
   for (const contactId of contactIds) {
+    const contact = referenced.find((c) => c.id === contactId);
     await db.insert(invitations).values({
       hangId: hang.id,
       contactId,
       rsvpToken: generateToken(),
       status: "drafted",
-      channel: "sms",
+      channel: contact?.preferredChannel ?? "sms",
     });
   }
   res.status(201).json(hang);
 });
 
-router.get("/hangs/:id", async (req, res) => {
-  const id = parseInt(req.params.id);
-  const [hang] = await db.select().from(hangs).where(eq(hangs.id, id));
+async function ownedHang(userId: number, id: number) {
+  const [hang] = await db
+    .select()
+    .from(hangs)
+    .where(and(eq(hangs.id, id), eq(hangs.hostUserId, userId)));
+  return hang ?? null;
+}
+
+router.get("/hangs/:id", requireAuth, async (req, res) => {
+  const userId = getUserId(req);
+  const id = parseInt(String(req.params.id));
+  const hang = await ownedHang(userId, id);
   if (!hang) {
     res.status(404).json({ error: "Hang not found" });
     return;
@@ -124,23 +159,24 @@ router.get("/hangs/:id", async (req, res) => {
   res.json({ ...hang, invitations: hangInvitations });
 });
 
-router.patch("/hangs/:id", async (req, res) => {
-  const id = parseInt(req.params.id);
-  const [existing] = await db.select().from(hangs).where(eq(hangs.id, id));
+router.patch("/hangs/:id", requireAuth, async (req, res) => {
+  const userId = getUserId(req);
+  const id = parseInt(String(req.params.id));
+  const existing = await ownedHang(userId, id);
   if (!existing) {
     res.status(404).json({ error: "Hang not found" });
     return;
   }
-  const { placeName, placeAddress, placeId, placeKind, scheduledAt, durationMinutes, vibe, status } = req.body as {
-    placeName?: string;
-    placeAddress?: string;
-    placeId?: string;
-    placeKind?: "suggested" | "searched" | "home" | "custom";
-    scheduledAt?: string;
-    durationMinutes?: number;
-    vibe?: "chill" | "catch_up" | "activity" | "celebration";
-    status?: "draft" | "sent" | "confirmed" | "completed" | "cancelled";
-  };
+  const { placeName, placeAddress, placeId, placeKind, scheduledAt, durationMinutes, vibe, status } = req.body as Partial<{
+    placeName: string;
+    placeAddress: string;
+    placeId: string;
+    placeKind: "suggested" | "searched" | "home" | "custom";
+    scheduledAt: string;
+    durationMinutes: number;
+    vibe: "chill" | "catch_up" | "activity" | "celebration";
+    status: "draft" | "sent" | "confirmed" | "completed" | "cancelled";
+  }>;
   const [updated] = await db
     .update(hangs)
     .set({
@@ -148,7 +184,7 @@ router.patch("/hangs/:id", async (req, res) => {
       placeAddress,
       placeId,
       placeKind,
-      scheduledAt: scheduledAt ? new Date(scheduledAt) : undefined,
+      scheduledAt: safeParseDate(scheduledAt),
       durationMinutes,
       vibe,
       status,
@@ -158,10 +194,24 @@ router.patch("/hangs/:id", async (req, res) => {
   res.json(updated);
 });
 
+router.delete("/hangs/:id", requireAuth, async (req, res) => {
+  const userId = getUserId(req);
+  const id = parseInt(String(req.params.id));
+  const existing = await ownedHang(userId, id);
+  if (!existing) {
+    res.status(404).json({ error: "Hang not found" });
+    return;
+  }
+  await db.delete(invitations).where(eq(invitations.hangId, id));
+  await db.delete(hangs).where(eq(hangs.id, id));
+  res.status(204).send();
+});
+
 // Generate per-contact Claude invites for a hang and persist them
-router.post("/hangs/:id/generate-invites", async (req, res) => {
-  const id = parseInt(req.params.id);
-  const [hang] = await db.select().from(hangs).where(eq(hangs.id, id));
+router.post("/hangs/:id/generate-invites", requireAuth, async (req, res) => {
+  const userId = getUserId(req);
+  const id = parseInt(String(req.params.id));
+  const hang = await ownedHang(userId, id);
   if (!hang) {
     res.status(404).json({ error: "Hang not found" });
     return;
@@ -239,9 +289,10 @@ Output the message text only.`;
   res.json(results);
 });
 
-router.post("/hangs/:id/recap", async (req, res) => {
-  const id = parseInt(req.params.id);
-  const [hang] = await db.select().from(hangs).where(eq(hangs.id, id));
+router.post("/hangs/:id/recap", requireAuth, async (req, res) => {
+  const userId = getUserId(req);
+  const id = parseInt(String(req.params.id));
+  const hang = await ownedHang(userId, id);
   if (!hang) {
     res.status(404).json({ error: "Hang not found" });
     return;
@@ -264,7 +315,6 @@ router.post("/hangs/:id/recap", async (req, res) => {
     .where(eq(invitations.hangId, id));
 
   const hangDuration = durationMinutes ?? hang.durationMinutes ?? 60;
-  // Add whole hours (rounded) — totalHallHours is stored as integer raw hours
   const hoursToAdd = Math.round(hangDuration / 60);
 
   const updatedContacts = [];
@@ -300,6 +350,52 @@ router.post("/hangs/:id/recap", async (req, res) => {
   }
 
   res.json({ hang: updatedHang, updatedContacts });
+});
+
+// GET /hangs/:id/ics — download iCalendar file for confirmed hang
+router.get("/hangs/:id/ics", requireAuth, async (req, res) => {
+  const userId = getUserId(req);
+  const id = parseInt(String(req.params.id));
+  const hang = await ownedHang(userId, id);
+  if (!hang) {
+    res.status(404).json({ error: "Hang not found" });
+    return;
+  }
+  // If no concrete time was set, default the calendar entry to tomorrow at
+  // 7pm so the user gets a useful placeholder they can drag in their calendar.
+  let start: Date;
+  if (hang.scheduledAt) {
+    start = new Date(hang.scheduledAt);
+  } else {
+    start = new Date();
+    start.setDate(start.getDate() + 1);
+    start.setHours(19, 0, 0, 0);
+  }
+  const end = new Date(start.getTime() + (hang.durationMinutes ?? 90) * 60 * 1000);
+  const fmt = (d: Date) =>
+    d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const summary = `Hang at ${hang.placeName ?? "TBD"}`;
+  const description = (hang.recapNote ?? `${hang.vibe ?? "chill"} hang via The Crew`).replace(/\n/g, "\\n");
+  const location = (hang.placeAddress ?? hang.placeName ?? "").replace(/,/g, "\\,");
+  const ics = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//The Crew//EN",
+    "CALSCALE:GREGORIAN",
+    "BEGIN:VEVENT",
+    `UID:hang-${hang.id}@thecrew.app`,
+    `DTSTAMP:${fmt(new Date())}`,
+    `DTSTART:${fmt(start)}`,
+    `DTEND:${fmt(end)}`,
+    `SUMMARY:${summary}`,
+    `DESCRIPTION:${description}`,
+    `LOCATION:${location}`,
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+  res.setHeader("Content-Type", "text/calendar; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="hang-${hang.id}.ics"`);
+  res.send(ics);
 });
 
 export default router;

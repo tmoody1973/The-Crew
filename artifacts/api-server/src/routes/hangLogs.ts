@@ -1,11 +1,13 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { hangLogs, contacts } from "@workspace/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, and, desc } from "drizzle-orm";
+import { requireAuth, getUserId } from "../lib/auth";
 
 const router: IRouter = Router();
 
-router.post("/hang-logs", async (req, res) => {
+router.post("/hang-logs", requireAuth, async (req, res) => {
+  const userId = getUserId(req);
   const { contactId, occurredAt, durationMinutes, placeName, activityDescription, wasInPerson } = req.body as {
     contactId: number;
     occurredAt?: string;
@@ -16,6 +18,15 @@ router.post("/hang-logs", async (req, res) => {
   };
   if (!contactId || !durationMinutes) {
     res.status(400).json({ error: "contactId and durationMinutes are required" });
+    return;
+  }
+  // Verify ownership of contact
+  const [contact] = await db
+    .select()
+    .from(contacts)
+    .where(and(eq(contacts.id, contactId), eq(contacts.userId, userId)));
+  if (!contact) {
+    res.status(404).json({ error: "Contact not found" });
     return;
   }
   const [log] = await db
@@ -30,20 +41,42 @@ router.post("/hang-logs", async (req, res) => {
     })
     .returning();
 
-  // Add whole hours (rounded) to totalHallHours
   const hoursToAdd = Math.round(durationMinutes / 60);
-  const [contact] = await db.select().from(contacts).where(eq(contacts.id, contactId));
-  if (contact) {
-    await db
-      .update(contacts)
-      .set({
-        totalHallHours: (contact.totalHallHours ?? 0) + hoursToAdd,
-        lastHangAt: new Date(),
-      })
-      .where(eq(contacts.id, contactId));
-  }
+  await db
+    .update(contacts)
+    .set({
+      totalHallHours: (contact.totalHallHours ?? 0) + hoursToAdd,
+      lastHangAt: new Date(),
+    })
+    .where(eq(contacts.id, contactId));
 
   res.status(201).json(log);
+});
+
+router.delete("/hang-logs/:id", requireAuth, async (req, res) => {
+  const userId = getUserId(req);
+  const id = parseInt(String(req.params.id));
+  const [log] = await db.select().from(hangLogs).where(eq(hangLogs.id, id));
+  if (!log) {
+    res.status(404).json({ error: "Hang log not found" });
+    return;
+  }
+  const [contact] = await db
+    .select()
+    .from(contacts)
+    .where(and(eq(contacts.id, log.contactId), eq(contacts.userId, userId)));
+  if (!contact) {
+    res.status(403).json({ error: "Not authorized" });
+    return;
+  }
+  // Subtract the hours we previously added
+  const hoursToSubtract = Math.round(log.durationMinutes / 60);
+  await db
+    .update(contacts)
+    .set({ totalHallHours: Math.max(0, (contact.totalHallHours ?? 0) - hoursToSubtract) })
+    .where(eq(contacts.id, log.contactId));
+  await db.delete(hangLogs).where(eq(hangLogs.id, id));
+  res.status(204).send();
 });
 
 export default router;

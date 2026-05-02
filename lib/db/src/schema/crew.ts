@@ -68,6 +68,10 @@ export const users = pgTable("users", {
   phone: text("phone"),
   address: text("address"),
   voiceMemoConsent: boolean("voice_memo_consent").default(false),
+  passwordSalt: text("password_salt"),
+  passwordHash: text("password_hash"),
+  proSubscriptionActive: boolean("pro_subscription_active").default(false).notNull(),
+  proSubscriptionExpiresAt: timestamp("pro_subscription_expires_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()
     .notNull(),

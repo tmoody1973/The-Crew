@@ -17,7 +17,9 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  ActivateProBody,
   ApiError,
+  AuthUser,
   ConflictResolution,
   Contact,
   CreateContactBody,
@@ -25,6 +27,7 @@ import type {
   CreateHangLogBody,
   CreateInvitationBody,
   GenerateInvitesBody,
+  GeneratedHangInvite,
   GeneratedInvite,
   Hang,
   HangLog,
@@ -32,7 +35,12 @@ import type {
   HangRecapResult,
   HangWithInvitations,
   HealthStatus,
+  ImportContactsBody,
+  ImportContactsResult,
   Invitation,
+  LoginBody,
+  LoginResponse,
+  ProStatus,
   PublicInvitation,
   ResolveConflictBody,
   RsvpBody,
@@ -40,6 +48,8 @@ import type {
   SuggestVenuesParams,
   UpdateContactBody,
   UpdateHangBody,
+  UpdateInvitationBody,
+  UpdateMeBody,
   UpdateMessageBody,
   Venue,
   VenueScore,
@@ -128,6 +138,327 @@ export function useHealthCheck<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Exchange email + password for a session token
+ */
+export const getLoginUrl = () => {
+  return `/api/auth/login`;
+};
+
+export const login = async (
+  loginBody: LoginBody,
+  options?: RequestInit,
+): Promise<LoginResponse> => {
+  return customFetch<LoginResponse>(getLoginUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(loginBody),
+  });
+};
+
+export const getLoginMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof login>>,
+    TError,
+    { data: BodyType<LoginBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof login>>,
+  TError,
+  { data: BodyType<LoginBody> },
+  TContext
+> => {
+  const mutationKey = ["login"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof login>>,
+    { data: BodyType<LoginBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return login(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type LoginMutationResult = NonNullable<
+  Awaited<ReturnType<typeof login>>
+>;
+export type LoginMutationBody = BodyType<LoginBody>;
+export type LoginMutationError = ErrorType<ApiError>;
+
+/**
+ * @summary Exchange email + password for a session token
+ */
+export const useLogin = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof login>>,
+    TError,
+    { data: BodyType<LoginBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof login>>,
+  TError,
+  { data: BodyType<LoginBody> },
+  TContext
+> => {
+  return useMutation(getLoginMutationOptions(options));
+};
+
+/**
+ * @summary Get the current authenticated user
+ */
+export const getGetMeUrl = () => {
+  return `/api/auth/me`;
+};
+
+export const getMe = async (options?: RequestInit): Promise<AuthUser> => {
+  return customFetch<AuthUser>(getGetMeUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetMeQueryKey = () => {
+  return [`/api/auth/me`] as const;
+};
+
+export const getGetMeQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMe>>,
+  TError = ErrorType<ApiError>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMeQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMe>>> = ({
+    signal,
+  }) => getMe({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMe>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetMeQueryResult = NonNullable<Awaited<ReturnType<typeof getMe>>>;
+export type GetMeQueryError = ErrorType<ApiError>;
+
+/**
+ * @summary Get the current authenticated user
+ */
+
+export function useGetMe<
+  TData = Awaited<ReturnType<typeof getMe>>,
+  TError = ErrorType<ApiError>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetMeQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Update the current user's profile
+ */
+export const getUpdateMeUrl = () => {
+  return `/api/auth/me`;
+};
+
+export const updateMe = async (
+  updateMeBody: UpdateMeBody,
+  options?: RequestInit,
+): Promise<AuthUser> => {
+  return customFetch<AuthUser>(getUpdateMeUrl(), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateMeBody),
+  });
+};
+
+export const getUpdateMeMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateMe>>,
+    TError,
+    { data: BodyType<UpdateMeBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateMe>>,
+  TError,
+  { data: BodyType<UpdateMeBody> },
+  TContext
+> => {
+  const mutationKey = ["updateMe"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateMe>>,
+    { data: BodyType<UpdateMeBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return updateMe(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateMeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateMe>>
+>;
+export type UpdateMeMutationBody = BodyType<UpdateMeBody>;
+export type UpdateMeMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update the current user's profile
+ */
+export const useUpdateMe = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateMe>>,
+    TError,
+    { data: BodyType<UpdateMeBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateMe>>,
+  TError,
+  { data: BodyType<UpdateMeBody> },
+  TContext
+> => {
+  return useMutation(getUpdateMeMutationOptions(options));
+};
+
+/**
+ * @summary Activate Pro subscription (called after RevenueCat purchase)
+ */
+export const getActivateProUrl = () => {
+  return `/api/auth/pro/activate`;
+};
+
+export const activatePro = async (
+  activateProBody: ActivateProBody,
+  options?: RequestInit,
+): Promise<ProStatus> => {
+  return customFetch<ProStatus>(getActivateProUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(activateProBody),
+  });
+};
+
+export const getActivateProMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof activatePro>>,
+    TError,
+    { data: BodyType<ActivateProBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof activatePro>>,
+  TError,
+  { data: BodyType<ActivateProBody> },
+  TContext
+> => {
+  const mutationKey = ["activatePro"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof activatePro>>,
+    { data: BodyType<ActivateProBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return activatePro(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ActivateProMutationResult = NonNullable<
+  Awaited<ReturnType<typeof activatePro>>
+>;
+export type ActivateProMutationBody = BodyType<ActivateProBody>;
+export type ActivateProMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Activate Pro subscription (called after RevenueCat purchase)
+ */
+export const useActivatePro = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof activatePro>>,
+    TError,
+    { data: BodyType<ActivateProBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof activatePro>>,
+  TError,
+  { data: BodyType<ActivateProBody> },
+  TContext
+> => {
+  return useMutation(getActivateProMutationOptions(options));
+};
 
 /**
  * @summary List all contacts
@@ -549,6 +880,92 @@ export const useDeleteContact = <
 };
 
 /**
+ * @summary Bulk import contacts from device address book
+ */
+export const getImportContactsUrl = () => {
+  return `/api/contacts/import`;
+};
+
+export const importContacts = async (
+  importContactsBody: ImportContactsBody,
+  options?: RequestInit,
+): Promise<ImportContactsResult> => {
+  return customFetch<ImportContactsResult>(getImportContactsUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(importContactsBody),
+  });
+};
+
+export const getImportContactsMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof importContacts>>,
+    TError,
+    { data: BodyType<ImportContactsBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof importContacts>>,
+  TError,
+  { data: BodyType<ImportContactsBody> },
+  TContext
+> => {
+  const mutationKey = ["importContacts"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof importContacts>>,
+    { data: BodyType<ImportContactsBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return importContacts(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ImportContactsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof importContacts>>
+>;
+export type ImportContactsMutationBody = BodyType<ImportContactsBody>;
+export type ImportContactsMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Bulk import contacts from device address book
+ */
+export const useImportContacts = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof importContacts>>,
+    TError,
+    { data: BodyType<ImportContactsBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof importContacts>>,
+  TError,
+  { data: BodyType<ImportContactsBody> },
+  TContext
+> => {
+  return useMutation(getImportContactsMutationOptions(options));
+};
+
+/**
  * @summary Get hang logs for a contact
  */
 export const getListContactLogsUrl = (id: number) => {
@@ -789,6 +1206,90 @@ export const useCreateHang = <
 };
 
 /**
+ * @summary Delete a hang and its invitations
+ */
+export const getDeleteHangUrl = (id: number) => {
+  return `/api/hangs/${id}`;
+};
+
+export const deleteHang = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteHangUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteHangMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteHang>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteHang>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteHang"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteHang>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteHang(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteHangMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteHang>>
+>;
+
+export type DeleteHangMutationError = ErrorType<ApiError>;
+
+/**
+ * @summary Delete a hang and its invitations
+ */
+export const useDeleteHang = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteHang>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteHang>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteHangMutationOptions(options));
+};
+
+/**
  * @summary Get a hang with invitations
  */
 export const getGetHangUrl = (id: number) => {
@@ -951,6 +1452,177 @@ export const useUpdateHang = <
 > => {
   return useMutation(getUpdateHangMutationOptions(options));
 };
+
+/**
+ * @summary Generate Claude-personalized invite messages for every invitee on a hang
+ */
+export const getGenerateHangInvitesUrl = (id: number) => {
+  return `/api/hangs/${id}/generate-invites`;
+};
+
+export const generateHangInvites = async (
+  id: number,
+  options?: RequestInit,
+): Promise<GeneratedHangInvite[]> => {
+  return customFetch<GeneratedHangInvite[]>(getGenerateHangInvitesUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getGenerateHangInvitesMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof generateHangInvites>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof generateHangInvites>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["generateHangInvites"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof generateHangInvites>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return generateHangInvites(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GenerateHangInvitesMutationResult = NonNullable<
+  Awaited<ReturnType<typeof generateHangInvites>>
+>;
+
+export type GenerateHangInvitesMutationError = ErrorType<ApiError>;
+
+/**
+ * @summary Generate Claude-personalized invite messages for every invitee on a hang
+ */
+export const useGenerateHangInvites = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof generateHangInvites>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof generateHangInvites>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getGenerateHangInvitesMutationOptions(options));
+};
+
+/**
+ * @summary Download iCalendar (.ics) file for a hang
+ */
+export const getGetHangIcsUrl = (id: number) => {
+  return `/api/hangs/${id}/ics`;
+};
+
+export const getHangIcs = async (
+  id: number,
+  options?: RequestInit,
+): Promise<string> => {
+  return customFetch<string>(getGetHangIcsUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetHangIcsQueryKey = (id: number) => {
+  return [`/api/hangs/${id}/ics`] as const;
+};
+
+export const getGetHangIcsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getHangIcs>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getHangIcs>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetHangIcsQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getHangIcs>>> = ({
+    signal,
+  }) => getHangIcs(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getHangIcs>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetHangIcsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getHangIcs>>
+>;
+export type GetHangIcsQueryError = ErrorType<ApiError>;
+
+/**
+ * @summary Download iCalendar (.ics) file for a hang
+ */
+
+export function useGetHangIcs<
+  TData = Awaited<ReturnType<typeof getHangIcs>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getHangIcs>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetHangIcsQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Submit hang recap and log Hall hours
@@ -1302,6 +1974,353 @@ export const useSubmitRsvp = <
 };
 
 /**
+ * @summary Public invitation lookup (short URL alias)
+ */
+export const getGetInvitationByTokenAliasUrl = (token: string) => {
+  return `/api/r/${token}`;
+};
+
+export const getInvitationByTokenAlias = async (
+  token: string,
+  options?: RequestInit,
+): Promise<PublicInvitation> => {
+  return customFetch<PublicInvitation>(getGetInvitationByTokenAliasUrl(token), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetInvitationByTokenAliasQueryKey = (token: string) => {
+  return [`/api/r/${token}`] as const;
+};
+
+export const getGetInvitationByTokenAliasQueryOptions = <
+  TData = Awaited<ReturnType<typeof getInvitationByTokenAlias>>,
+  TError = ErrorType<ApiError>,
+>(
+  token: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getInvitationByTokenAlias>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetInvitationByTokenAliasQueryKey(token);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getInvitationByTokenAlias>>
+  > = ({ signal }) =>
+    getInvitationByTokenAlias(token, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!token,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getInvitationByTokenAlias>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetInvitationByTokenAliasQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getInvitationByTokenAlias>>
+>;
+export type GetInvitationByTokenAliasQueryError = ErrorType<ApiError>;
+
+/**
+ * @summary Public invitation lookup (short URL alias)
+ */
+
+export function useGetInvitationByTokenAlias<
+  TData = Awaited<ReturnType<typeof getInvitationByTokenAlias>>,
+  TError = ErrorType<ApiError>,
+>(
+  token: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getInvitationByTokenAlias>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetInvitationByTokenAliasQueryOptions(token, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Public RSVP submission (short URL alias)
+ */
+export const getSubmitRsvpAliasUrl = (token: string) => {
+  return `/api/r/${token}/respond`;
+};
+
+export const submitRsvpAlias = async (
+  token: string,
+  rsvpBody: RsvpBody,
+  options?: RequestInit,
+): Promise<Invitation> => {
+  return customFetch<Invitation>(getSubmitRsvpAliasUrl(token), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(rsvpBody),
+  });
+};
+
+export const getSubmitRsvpAliasMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof submitRsvpAlias>>,
+    TError,
+    { token: string; data: BodyType<RsvpBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof submitRsvpAlias>>,
+  TError,
+  { token: string; data: BodyType<RsvpBody> },
+  TContext
+> => {
+  const mutationKey = ["submitRsvpAlias"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof submitRsvpAlias>>,
+    { token: string; data: BodyType<RsvpBody> }
+  > = (props) => {
+    const { token, data } = props ?? {};
+
+    return submitRsvpAlias(token, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SubmitRsvpAliasMutationResult = NonNullable<
+  Awaited<ReturnType<typeof submitRsvpAlias>>
+>;
+export type SubmitRsvpAliasMutationBody = BodyType<RsvpBody>;
+export type SubmitRsvpAliasMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Public RSVP submission (short URL alias)
+ */
+export const useSubmitRsvpAlias = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof submitRsvpAlias>>,
+    TError,
+    { token: string; data: BodyType<RsvpBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof submitRsvpAlias>>,
+  TError,
+  { token: string; data: BodyType<RsvpBody> },
+  TContext
+> => {
+  return useMutation(getSubmitRsvpAliasMutationOptions(options));
+};
+
+/**
+ * @summary Update an invitation's message, channel, or status
+ */
+export const getUpdateInvitationUrl = (id: number) => {
+  return `/api/invitations/${id}`;
+};
+
+export const updateInvitation = async (
+  id: number,
+  updateInvitationBody: UpdateInvitationBody,
+  options?: RequestInit,
+): Promise<Invitation> => {
+  return customFetch<Invitation>(getUpdateInvitationUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateInvitationBody),
+  });
+};
+
+export const getUpdateInvitationMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateInvitation>>,
+    TError,
+    { id: number; data: BodyType<UpdateInvitationBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateInvitation>>,
+  TError,
+  { id: number; data: BodyType<UpdateInvitationBody> },
+  TContext
+> => {
+  const mutationKey = ["updateInvitation"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateInvitation>>,
+    { id: number; data: BodyType<UpdateInvitationBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateInvitation(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateInvitationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateInvitation>>
+>;
+export type UpdateInvitationMutationBody = BodyType<UpdateInvitationBody>;
+export type UpdateInvitationMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update an invitation's message, channel, or status
+ */
+export const useUpdateInvitation = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateInvitation>>,
+    TError,
+    { id: number; data: BodyType<UpdateInvitationBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateInvitation>>,
+  TError,
+  { id: number; data: BodyType<UpdateInvitationBody> },
+  TContext
+> => {
+  return useMutation(getUpdateInvitationMutationOptions(options));
+};
+
+/**
+ * @summary Delete an invitation
+ */
+export const getDeleteInvitationUrl = (id: number) => {
+  return `/api/invitations/${id}`;
+};
+
+export const deleteInvitation = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteInvitationUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteInvitationMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteInvitation>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteInvitation>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteInvitation"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteInvitation>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteInvitation(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteInvitationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteInvitation>>
+>;
+
+export type DeleteInvitationMutationError = ErrorType<ApiError>;
+
+/**
+ * @summary Delete an invitation
+ */
+export const useDeleteInvitation = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteInvitation>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteInvitation>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteInvitationMutationOptions(options));
+};
+
+/**
  * @summary Update invitation message text
  */
 export const getUpdateInvitationMessageUrl = (id: number) => {
@@ -1472,6 +2491,90 @@ export const useCreateHangLog = <
   TContext
 > => {
   return useMutation(getCreateHangLogMutationOptions(options));
+};
+
+/**
+ * @summary Delete a hang log (and reduce Hall hours)
+ */
+export const getDeleteHangLogUrl = (id: number) => {
+  return `/api/hang-logs/${id}`;
+};
+
+export const deleteHangLog = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteHangLogUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteHangLogMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteHangLog>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteHangLog>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteHangLog"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteHangLog>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteHangLog(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteHangLogMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteHangLog>>
+>;
+
+export type DeleteHangLogMutationError = ErrorType<ApiError>;
+
+/**
+ * @summary Delete a hang log (and reduce Hall hours)
+ */
+export const useDeleteHangLog = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteHangLog>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteHangLog>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteHangLogMutationOptions(options));
 };
 
 /**
