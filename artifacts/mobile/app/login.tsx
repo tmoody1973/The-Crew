@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import {
   View,
-  Text,
   TextInput,
   StyleSheet,
   TouchableOpacity,
@@ -13,11 +12,14 @@ import {
 } from "react-native";
 import { useRouter, Stack } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 
-import { useColors } from "@/hooks/useColors";
+import { HairlineDivider } from "@/components/HairlineDivider";
+import { PT } from "@/components/PT";
+import { StatusBarRow } from "@/components/StatusBarRow";
+import { SANS_REGULAR } from "@/constants/typography";
 import { useAppContext } from "@/context/AppContext";
+import { useColors } from "@/hooks/useColors";
 
 export default function LoginScreen() {
   const colors = useColors();
@@ -65,7 +67,10 @@ export default function LoginScreen() {
       if (data.loginEmail && data.loginPassword) {
         setEmail(data.loginEmail);
         setPassword(data.loginPassword);
-        showInfo("Demo ready", `Email: ${data.loginEmail}\nPassword: ${data.loginPassword}\n\nTap "Sign in" to continue.`);
+        showInfo(
+          "Demo ready",
+          `Email: ${data.loginEmail}\nPassword: ${data.loginPassword}\n\nTap "Sign in" to continue.`,
+        );
       } else {
         showInfo("Done", "Seed result: " + JSON.stringify(data));
       }
@@ -76,30 +81,37 @@ export default function LoginScreen() {
     }
   };
 
+  const topPad = Platform.OS === "web" ? 8 : insets.top;
+
   return (
     <>
       <Stack.Screen options={{ headerShown: false }} />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
-        style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top + 40 }]}
+        style={[styles.container, { backgroundColor: colors.ink, paddingTop: topPad }]}
       >
+        <StatusBarRow />
         <ScrollView
-          contentContainerStyle={styles.scroll}
+          contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 40 }]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.brand}>
-            <View style={[styles.brandMark, { backgroundColor: colors.primary }]}>
-              <Feather name="users" size={28} color="#fff" />
-            </View>
-            <Text style={[styles.title, { color: colors.foreground }]}>The Crew</Text>
-            <Text style={[styles.tagline, { color: colors.mutedForeground }]}>
-              A friendship operating system for adults.
-            </Text>
+            <PT preset="eyebrow" color={colors.stone}>
+              Welcome
+            </PT>
+            <PT preset="serifDisplay" style={styles.title}>
+              the people who matter.
+            </PT>
+            <PT preset="serifItalic" color={colors.stone} style={styles.tagline}>
+              "a friendship is a function of hours · Hall, 2018."
+            </PT>
           </View>
 
           <View style={styles.form}>
-            <Text style={[styles.label, { color: colors.mutedForeground }]}>EMAIL</Text>
+            <PT preset="meta" color={colors.stone}>
+              Email
+            </PT>
             <TextInput
               value={email}
               onChangeText={setEmail}
@@ -107,15 +119,14 @@ export default function LoginScreen() {
               autoCorrect={false}
               keyboardType="email-address"
               placeholder="you@example.com"
-              placeholderTextColor={colors.mutedForeground}
-              style={[
-                styles.input,
-                { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground },
-              ]}
+              placeholderTextColor={colors.stone}
+              style={[styles.input, { color: colors.paper, borderBottomColor: colors.ink2 }]}
               testID="login-email"
             />
 
-            <Text style={[styles.label, { color: colors.mutedForeground }]}>PASSWORD</Text>
+            <PT preset="meta" color={colors.stone} style={{ marginTop: 16 }}>
+              Password
+            </PT>
             <TextInput
               value={password}
               onChangeText={setPassword}
@@ -123,39 +134,39 @@ export default function LoginScreen() {
               autoCorrect={false}
               secureTextEntry
               placeholder="••••••••"
-              placeholderTextColor={colors.mutedForeground}
-              style={[
-                styles.input,
-                { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground },
-              ]}
+              placeholderTextColor={colors.stone}
+              style={[styles.input, { color: colors.paper, borderBottomColor: colors.ink2 }]}
               onSubmitEditing={handleLogin}
               testID="login-password"
             />
 
             <TouchableOpacity
-              style={[styles.signInBtn, { backgroundColor: colors.primary }]}
+              style={styles.signInBtn}
               onPress={handleLogin}
               disabled={submitting}
               testID="login-submit"
             >
               {submitting ? (
-                <ActivityIndicator color="#fff" />
+                <ActivityIndicator color={colors.terracotta} />
               ) : (
-                <Text style={styles.signInText}>Sign in</Text>
+                <PT preset="cta" color={colors.terracotta}>
+                  Sign in  →
+                </PT>
               )}
             </TouchableOpacity>
 
+            <HairlineDivider style={{ marginTop: 24 }} />
+
             <TouchableOpacity onPress={handleSeed} disabled={submitting} style={styles.demoBtn}>
-              <Feather name="zap" size={14} color={colors.mutedForeground} />
-              <Text style={[styles.demoText, { color: colors.mutedForeground }]}>
-                Reviewer? Tap here to seed the demo account.
-              </Text>
+              <PT preset="meta" color={colors.stone}>
+                Reviewer? Tap to seed the demo account.
+              </PT>
             </TouchableOpacity>
           </View>
 
-          <Text style={[styles.footer, { color: colors.mutedForeground }]}>
-            Built for Replit 10 Buildathon · Personal CRM for adult friendships
-          </Text>
+          <PT preset="meta" color={colors.stone} align="center" style={styles.footer}>
+            The Crew · for the people who matter
+          </PT>
         </ScrollView>
       </KeyboardAvoidingView>
     </>
@@ -164,49 +175,25 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scroll: { paddingHorizontal: 28, paddingBottom: 40, gap: 32 },
-  brand: { alignItems: "center", gap: 12, paddingTop: 40 },
-  brandMark: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  title: { fontSize: 32, fontFamily: "Inter_700Bold", letterSpacing: -0.5 },
-  tagline: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center" },
+  scroll: { paddingHorizontal: 28, gap: 28 },
+  brand: { gap: 12, paddingTop: 60, alignItems: "center" },
+  title: { fontSize: 30, lineHeight: 34, textAlign: "center", marginTop: 4 },
+  tagline: { fontSize: 14, textAlign: "center", marginTop: 6 },
   form: { gap: 8 },
-  label: {
-    fontSize: 11,
-    fontFamily: "Inter_600SemiBold",
-    letterSpacing: 1,
-    marginTop: 8,
-  },
   input: {
-    padding: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    fontSize: 15,
-    fontFamily: "Inter_400Regular",
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    fontSize: 16,
+    fontFamily: SANS_REGULAR,
+    marginTop: 6,
   },
   signInBtn: {
-    paddingVertical: 16,
-    borderRadius: 14,
+    paddingVertical: 22,
     alignItems: "center",
-    marginTop: 16,
   },
-  signInText: { color: "#fff", fontSize: 16, fontFamily: "Inter_600SemiBold" },
   demoBtn: {
-    flexDirection: "row",
+    paddingVertical: 18,
     alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingVertical: 14,
   },
-  demoText: { fontSize: 12, fontFamily: "Inter_500Medium" },
-  footer: {
-    fontSize: 11,
-    fontFamily: "Inter_400Regular",
-    textAlign: "center",
-  },
+  footer: { marginTop: 12 },
 });

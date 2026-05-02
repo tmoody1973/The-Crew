@@ -1,4 +1,9 @@
 import {
+  EBGaramond_400Regular,
+  EBGaramond_400Regular_Italic,
+  EBGaramond_600SemiBold,
+} from "@expo-google-fonts/eb-garamond";
+import {
   Inter_400Regular,
   Inter_500Medium,
   Inter_600SemiBold,
@@ -8,6 +13,7 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
 import React, { useEffect } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -53,8 +59,17 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 }
 
 function RootLayoutNav() {
+  const colors = useColors();
   return (
-    <Stack screenOptions={{ headerBackTitle: "Back" }}>
+    <Stack
+      screenOptions={{
+        headerBackTitle: "Back",
+        headerStyle: { backgroundColor: colors.ink },
+        headerTintColor: colors.paper,
+        contentStyle: { backgroundColor: colors.ink },
+        headerTitleStyle: { color: colors.paper },
+      }}
+    >
       <Stack.Screen name="login" options={{ headerShown: false, presentation: "card" }} />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="contact/new" options={{ presentation: "modal" }} />
@@ -73,6 +88,9 @@ export default function RootLayout() {
     Inter_500Medium,
     Inter_600SemiBold,
     Inter_700Bold,
+    EBGaramond_400Regular,
+    EBGaramond_400Regular_Italic,
+    EBGaramond_600SemiBold,
   });
 
   useEffect(() => {
@@ -90,6 +108,7 @@ export default function RootLayout() {
           <QueryClientProvider client={queryClient}>
             <GestureHandlerRootView>
               <KeyboardProvider>
+                <StatusBar style="light" />
                 <AuthGate>
                   <RootLayoutNav />
                 </AuthGate>

@@ -1,44 +1,68 @@
 import React, { useState, useCallback } from "react";
 import {
   View,
-  Text,
   StyleSheet,
   FlatList,
   TouchableOpacity,
   ActivityIndicator,
   RefreshControl,
   Platform,
-  TextInput,
   Alert,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Feather } from "@expo/vector-icons";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import * as Contacts from "expo-contacts";
 
-import { useColors } from "@/hooks/useColors";
 import { ContactCard, type ContactSummary } from "@/components/ContactCard";
+import { HairlineDivider } from "@/components/HairlineDivider";
+import { MonogramTile } from "@/components/MonogramTile";
+import { PT } from "@/components/PT";
+import { StatusBarRow } from "@/components/StatusBarRow";
+import { useAppContext } from "@/context/AppContext";
+import { useColors } from "@/hooks/useColors";
 import { listContacts, importContacts } from "@workspace/api-client-react";
 
-const SORT_OPTIONS = ["drift", "tier", "hours", "name"] as const;
-type SortOption = (typeof SORT_OPTIONS)[number];
+const FILTERS = [
+  { value: "drift", label: "Drift" },
+  { value: "inner_5", label: "Inner 5" },
+  { value: "sympathy_15", label: "Sympathy 15" },
+  { value: "affinity_50", label: "Affinity 50" },
+] as const;
+type Filter = (typeof FILTERS)[number]["value"];
 
-function sortContacts(contacts: ContactSummary[], sort: SortOption): ContactSummary[] {
-  return [...contacts].sort((a, b) => {
-    if (sort === "drift") {
-      const da = a.daysSinceLastHang ?? 0;
-      const db = b.daysSinceLastHang ?? 0;
-      return db - da;
+const TIER_THRESHOLDS: Record<string, number> = {
+  inner_5: 14,
+  sympathy_15: 30,
+  affinity_50: 90,
+  unranked: 180,
+};
+
+function applyFilter(contacts: ContactSummary[], filter: Filter): ContactSummary[] {
+  if (filter === "drift") {
+    return [...contacts].sort(
+      (a, b) => (b.daysSinceLastHang ?? 0) - (a.daysSinceLastHang ?? 0),
+    );
+  }
+  return contacts.filter((c) => c.tier === filter);
+}
+
+function findMostDrifted(contacts: ContactSummary[]): ContactSummary | null {
+  const inner = contacts.filter((c) => c.tier === "inner_5");
+  const pool = inner.length > 0 ? inner : contacts;
+  let worst: ContactSummary | null = null;
+  let worstScore = -Infinity;
+  for (const c of pool) {
+    const days = c.daysSinceLastHang ?? 0;
+    const threshold = TIER_THRESHOLDS[c.tier] ?? 30;
+    const overshoot = days - threshold;
+    if (overshoot > worstScore && days > threshold) {
+      worst = c;
+      worstScore = overshoot;
     }
-    if (sort === "tier") {
-      const order = { inner_5: 0, sympathy_15: 1, affinity_50: 2, unranked: 3 };
-      return (order[a.tier] ?? 3) - (order[b.tier] ?? 3);
-    }
-    if (sort === "hours") return b.totalHallHours - a.totalHallHours;
-    return a.name.localeCompare(b.name);
-  });
+  }
+  return worst;
 }
 
 export default function CrewScreen() {
@@ -46,8 +70,8 @@ export default function CrewScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
-  const [sort, setSort] = useState<SortOption>("drift");
-  const [search, setSearch] = useState("");
+  const { user } = useAppContext();
+  const [filter, setFilter] = useState<Filter>("drift");
 
   const { data, isLoading, refetch, isRefetching } = useQuery({
     queryKey: ["contacts"],
@@ -61,17 +85,20 @@ export default function CrewScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       Alert.alert(
         "Import complete",
-        `${result.imported} new contact(s) added.${result.skipped > 0 ? ` ${result.skipped} already existed.` : ""}`
+        `${result.imported} new contact(s) added.${result.skipped > 0 ? ` ${result.skipped} already existed.` : ""}`,
       );
     },
     onError: () => Alert.alert("Import failed", "Could not save contacts."),
   });
 
   const contacts = (data ?? []) as ContactSummary[];
-  const filtered = contacts.filter((c) =>
-    c.name.toLowerCase().includes(search.toLowerCase())
-  );
-  const sorted = sortContacts(filtered, sort);
+  const filtered = applyFilter(contacts, filter);
+  const drifted = findMostDrifted(contacts);
+
+  const handlePlanHang = useCallback(async () => {
+    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.push("/hang/new");
+  }, [router]);
 
   const handleAddContact = useCallback(async () => {
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -79,15 +106,14 @@ export default function CrewScreen() {
   }, [router]);
 
   const handleImportContacts = useCallback(async () => {
-    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (Platform.OS === "web") {
-      Alert.alert("Not available on web", "Contact import requires the iOS or Android app.");
+      handleAddContact();
       return;
     }
     try {
       const { status } = await Contacts.requestPermissionsAsync();
       if (status !== "granted") {
-        Alert.alert("Permission needed", "Please allow contact access in Settings to import.");
+        handleAddContact();
         return;
       }
       const { data: phoneContacts } = await Contacts.getContactsAsync({
@@ -99,141 +125,162 @@ export default function CrewScreen() {
         ],
         pageSize: 500,
       });
-
-      // Filter to people with names + phone or email
       const candidates = phoneContacts
         .filter((c) => c.name && (c.phoneNumbers?.length || c.emails?.length))
-        .slice(0, 200) // cap to avoid huge payloads
+        .slice(0, 200)
         .map((c) => ({
           name: c.name!,
           phone: c.phoneNumbers?.[0]?.number ?? undefined,
           email: c.emails?.[0]?.email ?? undefined,
           photoUrl: c.image?.uri ?? undefined,
         }));
-
       if (candidates.length === 0) {
-        Alert.alert("No importable contacts", "We couldn't find any contacts with name + phone/email.");
+        handleAddContact();
         return;
       }
-
       Alert.alert(
         "Import contacts",
-        `Found ${candidates.length} contact(s). Add to your Crew? (Duplicates by phone/email are skipped.)`,
+        `Found ${candidates.length} contact(s). Add to your Crew?`,
         [
+          { text: "Add manually instead", onPress: handleAddContact },
           { text: "Cancel", style: "cancel" },
           { text: "Import", onPress: () => importMutation.mutate({ contacts: candidates }) },
-        ]
+        ],
       );
-    } catch (e) {
-      console.warn("contacts import error", e);
-      Alert.alert("Error", "Could not read contacts.");
+    } catch {
+      handleAddContact();
     }
-  }, [importMutation]);
+  }, [importMutation, handleAddContact]);
 
-  const topPad = Platform.OS === "web" ? 67 : insets.top;
+  const handleAddPress = () => {
+    if (Platform.OS === "web") {
+      handleAddContact();
+    } else {
+      Alert.alert("Add to Crew", undefined, [
+        { text: "Import from phone", onPress: handleImportContacts },
+        { text: "Add manually", onPress: handleAddContact },
+        { text: "Cancel", style: "cancel" },
+      ]);
+    }
+  };
+
+  const topPad = Platform.OS === "web" ? 8 : insets.top;
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {/* Header */}
-      <View style={[styles.header, { paddingTop: topPad + 8 }]}>
-        <Text style={[styles.title, { color: colors.foreground }]}>The Crew</Text>
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          <TouchableOpacity
-            style={[styles.iconBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
-            onPress={handleImportContacts}
-            disabled={importMutation.isPending}
-            testID="import-contacts-btn"
-          >
-            {importMutation.isPending ? (
-              <ActivityIndicator size="small" color={colors.primary} />
-            ) : (
-              <Feather name="download" size={16} color={colors.foreground} />
-            )}
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.addBtn, { backgroundColor: colors.primary }]}
-            onPress={handleAddContact}
-            testID="add-contact-btn"
-          >
-            <Feather name="plus" size={20} color="#fff" />
-          </TouchableOpacity>
-        </View>
+    <View style={[styles.container, { backgroundColor: colors.ink, paddingTop: topPad }]}>
+      <StatusBarRow />
+
+      {/* Title row */}
+      <View style={styles.titleRow}>
+        <PT preset="serifDisplay">the Crew.</PT>
+        <TouchableOpacity onPress={handleAddPress} accessibilityLabel="Add to Crew">
+          <MonogramTile name={user?.name ?? "TM"} />
+        </TouchableOpacity>
       </View>
 
-      {/* Search */}
-      <View style={[styles.searchContainer, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
-        <Feather name="search" size={15} color={colors.mutedForeground} />
-        <TextInput
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Search contacts..."
-          placeholderTextColor={colors.mutedForeground}
-          style={[styles.searchInput, { color: colors.foreground }]}
-        />
+      <View style={styles.captionRow}>
+        <PT preset="meta" color={colors.stone}>
+          {contacts.length} people. sorted by drift.
+        </PT>
       </View>
 
-      {/* Sort pills */}
-      <View style={styles.sortRow}>
-        {SORT_OPTIONS.map((s) => (
-          <TouchableOpacity
-            key={s}
-            onPress={() => setSort(s)}
-            style={[
-              styles.sortPill,
-              { backgroundColor: sort === s ? colors.primary : colors.secondary },
-            ]}
-          >
-            <Text style={[styles.sortText, { color: sort === s ? "#fff" : colors.mutedForeground }]}>
-              {s === "drift" ? "Drifting" : s.charAt(0).toUpperCase() + s.slice(1)}
-            </Text>
-          </TouchableOpacity>
-        ))}
+      {/* Filter chips: text-only with terracotta underline on active */}
+      <View style={styles.filterRow}>
+        {FILTERS.map((f) => {
+          const active = filter === f.value;
+          return (
+            <TouchableOpacity
+              key={f.value}
+              onPress={() => setFilter(f.value)}
+              style={[
+                styles.filterChip,
+                active && { borderBottomColor: colors.terracotta, borderBottomWidth: 1 },
+              ]}
+            >
+              <PT preset="meta" color={active ? colors.paper : colors.stone}>
+                {f.label}
+              </PT>
+            </TouchableOpacity>
+          );
+        })}
       </View>
+
+      <HairlineDivider />
 
       {isLoading ? (
         <View style={styles.center}>
-          <ActivityIndicator color={colors.primary} />
+          <ActivityIndicator color={colors.terracotta} />
         </View>
-      ) : sorted.length === 0 ? (
+      ) : contacts.length === 0 ? (
         <View style={styles.center}>
-          <Feather name="users" size={40} color={colors.mutedForeground} />
-          <Text style={[styles.emptyTitle, { color: colors.foreground }]}>No contacts yet</Text>
-          <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
-            Import from your phone or add a friend manually to start tracking Hall hours.
-          </Text>
-          <View style={{ flexDirection: "row", gap: 10, marginTop: 4 }}>
-            <TouchableOpacity
-              style={[styles.emptyBtn, { backgroundColor: colors.secondary, borderColor: colors.border, borderWidth: 1 }]}
-              onPress={handleImportContacts}
-            >
-              <Text style={[styles.emptyBtnText, { color: colors.foreground }]}>Import</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.emptyBtn, { backgroundColor: colors.primary }]}
-              onPress={handleAddContact}
-            >
-              <Text style={styles.emptyBtnText}>Add manually</Text>
-            </TouchableOpacity>
-          </View>
+          <PT preset="serifTitle" align="center">
+            no one in the Crew yet.
+          </PT>
+          <PT preset="serifBody" color={colors.stone} align="center" style={styles.emptyBody}>
+            import from your phone or add a friend manually to start tracking Hall hours.
+          </PT>
+          <TouchableOpacity onPress={handleAddPress} style={styles.emptyCta}>
+            <PT preset="cta" color={colors.terracotta}>
+              + add someone  →
+            </PT>
+          </TouchableOpacity>
         </View>
       ) : (
-        <FlatList
-          data={sorted}
-          keyExtractor={(c) => c.id.toString()}
-          renderItem={({ item }) => (
-            <ContactCard
-              contact={item}
-              onPress={() => router.push(`/contact/${item.id}`)}
-            />
+        <>
+          {/* DRIFTING ↑ banner — most-drifted Inner 5 contact */}
+          {drifted && filter === "drift" && (
+            <TouchableOpacity
+              style={styles.driftBanner}
+              onPress={() => router.push(`/contact/${drifted.id}`)}
+              activeOpacity={0.7}
+            >
+              <View style={styles.driftHeader}>
+                <PT preset="cta" color={colors.terracotta}>
+                  Drifting ↑
+                </PT>
+              </View>
+              <PT preset="serifTitle" style={styles.driftName}>
+                {drifted.name.toLowerCase()}.
+              </PT>
+              <PT preset="serifItalic" color={colors.stone} style={styles.driftSub}>
+                {drifted.daysSinceLastHang ?? 0} days · {drifted.tier === "inner_5" ? "Inner 5" : drifted.tier.replace("_", " ")}. Long overdue.
+              </PT>
+            </TouchableOpacity>
           )}
-          contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 100 }]}
-          ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
-          refreshControl={
-            <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={colors.primary} />
-          }
-          scrollEnabled={sorted.length > 0}
-          showsVerticalScrollIndicator={false}
-        />
+
+          <FlatList
+            data={filtered}
+            keyExtractor={(c) => c.id.toString()}
+            renderItem={({ item }) => (
+              <ContactCard
+                contact={item}
+                onPress={() => router.push(`/contact/${item.id}`)}
+              />
+            )}
+            ItemSeparatorComponent={() => <HairlineDivider />}
+            ListHeaderComponent={drifted && filter === "drift" ? <HairlineDivider /> : null}
+            contentContainerStyle={{ paddingBottom: insets.bottom + 100 }}
+            refreshControl={
+              <RefreshControl
+                refreshing={isRefetching}
+                onRefresh={refetch}
+                tintColor={colors.terracotta}
+              />
+            }
+            showsVerticalScrollIndicator={false}
+          />
+        </>
+      )}
+
+      {/* Footer CTA: + PLAN A HANG → */}
+      {contacts.length > 0 && (
+        <View style={[styles.footerCta, { borderTopColor: colors.ink2, paddingBottom: insets.bottom + 70 }]}>
+          <TouchableOpacity onPress={handlePlanHang} style={styles.footerInner}>
+            <PT preset="cta" color={colors.terracotta}>
+              + plan a hang  →
+            </PT>
+          </TouchableOpacity>
+        </View>
       )}
     </View>
   );
@@ -241,53 +288,64 @@ export default function CrewScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: {
+  titleRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     paddingHorizontal: 20,
-    paddingBottom: 12,
+    paddingTop: 18,
   },
-  title: { fontSize: 28, fontFamily: "Inter_700Bold", letterSpacing: -0.5 },
-  iconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-  },
-  addBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  searchContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginHorizontal: 20,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-    marginBottom: 12,
-    height: 40,
-    gap: 8,
-  },
-  searchInput: { flex: 1, fontSize: 14, fontFamily: "Inter_400Regular" },
-  sortRow: {
-    flexDirection: "row",
+  captionRow: {
     paddingHorizontal: 20,
-    gap: 8,
-    marginBottom: 14,
+    paddingTop: 6,
+    paddingBottom: 18,
   },
-  sortPill: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 20 },
-  sortText: { fontSize: 12, fontFamily: "Inter_500Medium" },
-  list: { paddingHorizontal: 20, paddingTop: 2 },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, paddingHorizontal: 40 },
-  emptyTitle: { fontSize: 18, fontFamily: "Inter_600SemiBold" },
-  emptyText: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center", lineHeight: 20 },
-  emptyBtn: { paddingHorizontal: 20, paddingVertical: 12, borderRadius: 10 },
-  emptyBtnText: { color: "#fff", fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  filterRow: {
+    flexDirection: "row",
+    paddingHorizontal: 16,
+    gap: 4,
+    paddingBottom: 14,
+  },
+  filterChip: {
+    paddingHorizontal: 6,
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: "transparent",
+  },
+  driftBanner: {
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    gap: 4,
+  },
+  driftHeader: {
+    flexDirection: "row",
+  },
+  driftName: {
+    fontSize: 24,
+    lineHeight: 28,
+  },
+  driftSub: {
+    fontSize: 14,
+    lineHeight: 18,
+  },
+  center: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 32,
+    gap: 12,
+  },
+  emptyBody: { fontSize: 15 },
+  emptyCta: { paddingTop: 8 },
+  footerCta: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  footerInner: {
+    paddingVertical: 16,
+    alignItems: "center",
+  },
 });

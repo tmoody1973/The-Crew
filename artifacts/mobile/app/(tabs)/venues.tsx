@@ -1,23 +1,41 @@
 import React, { useState } from "react";
 import {
   View,
-  Text,
   StyleSheet,
   FlatList,
   TouchableOpacity,
   ActivityIndicator,
   RefreshControl,
   Platform,
+  ScrollView,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 
-import { useColors } from "@/hooks/useColors";
+import { HairlineDivider } from "@/components/HairlineDivider";
+import { PT } from "@/components/PT";
+import { StatusBarRow } from "@/components/StatusBarRow";
 import { VenueCard, type VenueSummary } from "@/components/VenueCard";
+import { useColors } from "@/hooks/useColors";
 import { listVenues } from "@workspace/api-client-react";
 
-const CATEGORIES = ["all", "cafe", "bar", "brewery", "bookstore", "record-shop", "outdoor", "restaurant"] as const;
+const CATEGORIES = [
+  "all",
+  "cafe",
+  "bar",
+  "brewery",
+  "bookstore",
+  "record-shop",
+  "outdoor",
+  "restaurant",
+] as const;
 type Category = (typeof CATEGORIES)[number];
+
+function formatCategory(c: Category): string {
+  if (c === "all") return "All";
+  if (c === "record-shop") return "Records";
+  return c.charAt(0).toUpperCase() + c.slice(1);
+}
 
 export default function VenuesScreen() {
   const colors = useColors();
@@ -32,62 +50,68 @@ export default function VenuesScreen() {
   const venues = (data ?? []) as VenueSummary[];
   const filtered = category === "all" ? venues : venues.filter((v) => v.category === category);
 
-  const topPad = Platform.OS === "web" ? 67 : insets.top;
+  const topPad = Platform.OS === "web" ? 8 : insets.top;
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { paddingTop: topPad + 8 }]}>
-        <View>
-          <Text style={[styles.title, { color: colors.foreground }]}>Milwaukee Places</Text>
-          <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-            Scored for talk-friendliness
-          </Text>
-        </View>
+    <View style={[styles.container, { backgroundColor: colors.ink, paddingTop: topPad }]}>
+      <StatusBarRow />
+
+      <View style={styles.titleRow}>
+        <PT preset="serifDisplay">recap.</PT>
+      </View>
+      <View style={styles.captionRow}>
+        <PT preset="meta" color={colors.stone}>
+          {venues.length} places · scored for talk-friendliness
+        </PT>
       </View>
 
-      {/* Category filters */}
-      <FlatList
-        data={CATEGORIES as unknown as Category[]}
+      {/* Filter chips: text-only with terracotta underline */}
+      <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        keyExtractor={(c) => c}
         contentContainerStyle={styles.filterRow}
-        renderItem={({ item: cat }) => (
-          <TouchableOpacity
-            onPress={() => setCategory(cat)}
-            style={[
-              styles.filterPill,
-              { backgroundColor: category === cat ? colors.primary : colors.secondary },
-            ]}
-          >
-            <Text style={[styles.filterText, { color: category === cat ? "#fff" : colors.mutedForeground }]}>
-              {cat === "all" ? "All" : cat === "record-shop" ? "Records" : cat.charAt(0).toUpperCase() + cat.slice(1)}
-            </Text>
-          </TouchableOpacity>
-        )}
-        style={styles.filterList}
-      />
+      >
+        {CATEGORIES.map((c) => {
+          const active = category === c;
+          return (
+            <TouchableOpacity
+              key={c}
+              onPress={() => setCategory(c)}
+              style={[
+                styles.filterChip,
+                active && { borderBottomColor: colors.terracotta, borderBottomWidth: 1 },
+              ]}
+            >
+              <PT preset="meta" color={active ? colors.paper : colors.stone}>
+                {formatCategory(c)}
+              </PT>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      <HairlineDivider />
 
       {isLoading ? (
         <View style={styles.center}>
-          <ActivityIndicator color={colors.primary} />
+          <ActivityIndicator color={colors.terracotta} />
         </View>
       ) : (
         <FlatList
           data={filtered}
           keyExtractor={(v) => v.id}
           renderItem={({ item }) => <VenueCard venue={item} />}
-          contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 100 }]}
-          ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
+          ItemSeparatorComponent={() => <HairlineDivider />}
+          contentContainerStyle={{ paddingBottom: insets.bottom + 100 }}
           refreshControl={
-            <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={colors.primary} />
+            <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={colors.terracotta} />
           }
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
             <View style={styles.center}>
-              <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
-                No venues in this category
-              </Text>
+              <PT preset="serifBody" color={colors.stone} align="center">
+                no venues in this category.
+              </PT>
             </View>
           }
         />
@@ -98,46 +122,24 @@ export default function VenuesScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: {
-    paddingHorizontal: 20,
-    paddingBottom: 12,
-  },
-  title: {
-    fontSize: 24,
-    fontFamily: "Inter_700Bold",
-    letterSpacing: -0.5,
-  },
-  subtitle: {
-    fontSize: 13,
-    fontFamily: "Inter_400Regular",
-    marginTop: 2,
-  },
-  filterList: {
-    marginBottom: 14,
-  },
+  titleRow: { paddingHorizontal: 20, paddingTop: 18 },
+  captionRow: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 14 },
   filterRow: {
-    paddingHorizontal: 20,
-    gap: 8,
-    paddingBottom: 4,
+    paddingHorizontal: 16,
+    gap: 4,
+    paddingBottom: 14,
   },
-  filterPill: {
-    paddingHorizontal: 14,
+  filterChip: {
+    paddingHorizontal: 6,
     paddingVertical: 6,
-    borderRadius: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: "transparent",
   },
-  filterText: {
-    fontSize: 12,
-    fontFamily: "Inter_500Medium",
-  },
-  list: { paddingHorizontal: 20 },
   center: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
     paddingTop: 60,
-  },
-  emptyText: {
-    fontSize: 14,
-    fontFamily: "Inter_400Regular",
+    paddingHorizontal: 32,
   },
 });

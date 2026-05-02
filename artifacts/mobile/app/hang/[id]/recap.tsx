@@ -1,7 +1,6 @@
 import React, { useState, useCallback } from "react";
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
@@ -13,13 +12,18 @@ import {
 } from "react-native";
 import { useLocalSearchParams, useRouter, Stack } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Feather } from "@expo/vector-icons";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
 
-import { useColors } from "@/hooks/useColors";
+import { ClaudeSuggestsCard } from "@/components/ClaudeSuggestsCard";
+import { HairlineDivider } from "@/components/HairlineDivider";
 import { HallHoursRuler } from "@/components/HallHoursRuler";
+import { MonogramTile } from "@/components/MonogramTile";
+import { PT } from "@/components/PT";
+import { StatusBarRow } from "@/components/StatusBarRow";
+import { SERIF_REGULAR } from "@/constants/typography";
+import { useColors } from "@/hooks/useColors";
 import {
   getHang,
   submitHangRecap,
@@ -65,7 +69,6 @@ export default function HangRecapScreen() {
       Alert.alert("Not available on web", "Use the iOS or Android app to capture a photo.");
       return;
     }
-
     Alert.alert("Add a memory photo", "Capture a moment from this hang", [
       {
         text: "Camera",
@@ -81,9 +84,7 @@ export default function HangRecapScreen() {
             allowsEditing: true,
             aspect: [4, 3],
           });
-          if (!result.canceled && result.assets[0]?.uri) {
-            setPhotoUri(result.assets[0].uri);
-          }
+          if (!result.canceled && result.assets[0]?.uri) setPhotoUri(result.assets[0].uri);
         },
       },
       {
@@ -100,9 +101,7 @@ export default function HangRecapScreen() {
             allowsEditing: true,
             aspect: [4, 3],
           });
-          if (!result.canceled && result.assets[0]?.uri) {
-            setPhotoUri(result.assets[0].uri);
-          }
+          if (!result.canceled && result.assets[0]?.uri) setPhotoUri(result.assets[0].uri);
         },
       },
       { text: "Cancel", style: "cancel" },
@@ -118,10 +117,12 @@ export default function HangRecapScreen() {
     });
   };
 
+  const topPad = Platform.OS === "web" ? 8 : insets.top;
+
   if (isLoading || !hang) {
     return (
-      <View style={[styles.container, styles.center, { backgroundColor: colors.background }]}>
-        <ActivityIndicator color={colors.primary} />
+      <View style={[styles.container, styles.center, { backgroundColor: colors.ink, paddingTop: topPad }]}>
+        <ActivityIndicator color={colors.terracotta} />
       </View>
     );
   }
@@ -142,200 +143,245 @@ export default function HangRecapScreen() {
 
     return (
       <>
-        <Stack.Screen
-          options={{
-            title: "Hang Recap",
-            headerStyle: { backgroundColor: colors.background },
-            headerTintColor: colors.foreground,
-          }}
-        />
-        <ScrollView
-          style={[styles.container, { backgroundColor: colors.background }]}
-          contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.recapHeader}>
-            <Text style={[styles.recapTitle, { color: colors.foreground }]}>
-              {hang.placeName || "Hang"} ✓
-            </Text>
-            {photoUri ? (
-              <Image source={{ uri: photoUri }} style={styles.recapPhoto} resizeMode="cover" />
-            ) : null}
-            {recapNote ? (
-              <Text
-                style={[
-                  styles.recapNote,
-                  { color: colors.mutedForeground, borderLeftColor: colors.primary },
-                ]}
-              >
-                "{recapNote}"
-              </Text>
-            ) : null}
+        <Stack.Screen options={{ headerShown: false }} />
+        <View style={[styles.container, { backgroundColor: colors.ink, paddingTop: topPad }]}>
+          <StatusBarRow />
+          <View style={styles.headerRow}>
+            <TouchableOpacity onPress={() => router.back()}>
+              <PT preset="meta" color={colors.stone}>
+                ← Done
+              </PT>
+            </TouchableOpacity>
           </View>
 
-          <View style={styles.updatesSection}>
-            {updates.map((update: HallHoursUpdate) => (
-              <View
-                key={update.contactId}
-                style={[styles.updateCard, { backgroundColor: colors.card, borderColor: colors.border }]}
-              >
+          <ScrollView
+            contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
+            showsVerticalScrollIndicator={false}
+          >
+            {/* Hero */}
+            <View style={styles.hero}>
+              <PT preset="eyebrow" color={colors.stone}>
+                Recap · saved
+              </PT>
+              <PT preset="serifDisplay" style={styles.heroTitle}>
+                {(hang.placeName || "the hang").toLowerCase()}.
+              </PT>
+              <PT preset="meta" color={colors.stone}>
+                +{hoursAdded.toFixed(1)}H ADDED · {attendees.length}{" "}
+                {attendees.length === 1 ? "PERSON" : "PEOPLE"}
+              </PT>
+            </View>
+
+            {photoUri && (
+              <View style={styles.polaroid}>
+                <Image source={{ uri: photoUri }} style={styles.polaroidImg} resizeMode="cover" />
+                {recapNote ? (
+                  <PT preset="serifItalic" color={colors.ink} style={styles.polaroidCaption}>
+                    "{recapNote}"
+                  </PT>
+                ) : null}
+              </View>
+            )}
+
+            {!photoUri && recapNote ? (
+              <View style={styles.noteOnly}>
+                <PT preset="serifItalic" color={colors.stone} style={{ fontSize: 17, lineHeight: 24 }}>
+                  "{recapNote}"
+                </PT>
+              </View>
+            ) : null}
+
+            <HairlineDivider />
+
+            <View style={styles.section}>
+              <PT preset="eyebrow" color={colors.stone}>
+                Hall hours
+              </PT>
+            </View>
+
+            {updates.map((u) => (
+              <View key={u.contactId} style={styles.updateBlock}>
                 <View style={styles.updateHeader}>
-                  <Text style={[styles.updateName, { color: colors.foreground }]}>{update.contactName}</Text>
-                  <View style={[styles.gainBadge, { backgroundColor: colors.primary + "22" }]}>
-                    <Text style={[styles.gainText, { color: colors.primary }]}>+{hoursAdded.toFixed(1)}h</Text>
+                  <MonogramTile name={u.contactName} active />
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <PT preset="serifBody" style={{ fontSize: 18 }}>
+                      {u.contactName.toLowerCase()}
+                    </PT>
+                    <PT preset="meta" color={colors.terracotta}>
+                      +{hoursAdded.toFixed(1)}H · NOW {u.newHours}H
+                    </PT>
                   </View>
                 </View>
-                <HallHoursRuler hours={update.newHours} previousHours={update.previousHours} showLabel />
+                <View style={styles.rulerWrap}>
+                  <HallHoursRuler hours={u.newHours} previousHours={u.previousHours} showLabel />
+                </View>
+                <HairlineDivider soft />
               </View>
             ))}
-          </View>
 
-          {mostDrifting && (
-            <View
-              style={[
-                styles.nextMoveCard,
-                { backgroundColor: colors.secondary, borderColor: colors.border },
-              ]}
-            >
-              <View style={styles.nextMoveHeader}>
-                <View style={[styles.driftDot, { backgroundColor: colors.driftWarning }]} />
-                <Text style={[styles.nextMoveLabel, { color: colors.mutedForeground }]}>
-                  {mostDrifting.contact.name} still drifting · {mostDrifting.contact.daysSinceLastHang}d
-                </Text>
+            {mostDrifting && (
+              <View style={styles.nextMove}>
+                <ClaudeSuggestsCard label="↑ Next move">
+                  <PT preset="serifTitle" style={{ fontSize: 20 }}>
+                    plan one with {mostDrifting.contact.name.split(" ")[0].toLowerCase()}.
+                  </PT>
+                  <PT preset="serifItalic" color={colors.stone} style={{ marginTop: 6 }}>
+                    {mostDrifting.contact.daysSinceLastHang}d since last hang — drift creeping in.
+                  </PT>
+                  <TouchableOpacity
+                    style={styles.nextMoveBtn}
+                    onPress={() => {
+                      router.back();
+                      router.push({
+                        pathname: "/hang/new",
+                        params: { contactId: mostDrifting.contactId },
+                      });
+                    }}
+                  >
+                    <PT preset="cta" color={colors.terracotta}>
+                      + plan a hang  →
+                    </PT>
+                  </TouchableOpacity>
+                </ClaudeSuggestsCard>
               </View>
-              <TouchableOpacity
-                style={[styles.nextMoveBtn, { backgroundColor: colors.primary }]}
-                onPress={() => {
-                  router.back();
-                  router.push({
-                    pathname: "/hang/new",
-                    params: { contactId: mostDrifting.contactId },
-                  });
-                }}
-              >
-                <Text style={styles.nextMoveBtnText}>
-                  Plan a hang with {mostDrifting.contact.name.split(" ")[0]} →
-                </Text>
-              </TouchableOpacity>
-            </View>
-          )}
+            )}
 
-          <TouchableOpacity
-            style={[styles.doneBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
-            onPress={() => router.back()}
-          >
-            <Text style={[styles.doneBtnText, { color: colors.foreground }]}>Done</Text>
-          </TouchableOpacity>
-        </ScrollView>
+            <TouchableOpacity onPress={() => router.back()} style={styles.doneBtn}>
+              <PT preset="cta" color={colors.stone}>
+                done
+              </PT>
+            </TouchableOpacity>
+          </ScrollView>
+        </View>
       </>
     );
   }
 
   return (
     <>
-      <Stack.Screen
-        options={{
-          title: "Log Hang",
-          headerStyle: { backgroundColor: colors.background },
-          headerTintColor: colors.foreground,
-        }}
-      />
-      <ScrollView
-        style={[styles.container, { backgroundColor: colors.background }]}
-        contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
-            {hang.placeName || "Saturday"} recap
-          </Text>
-          <Text style={[styles.sectionSubtitle, { color: colors.mutedForeground }]}>
-            {duration} minutes · {attendees.length} {attendees.length === 1 ? "person" : "people"}
-          </Text>
+      <Stack.Screen options={{ headerShown: false }} />
+      <View style={[styles.container, { backgroundColor: colors.ink, paddingTop: topPad }]}>
+        <StatusBarRow />
+        <View style={styles.headerRow}>
+          <TouchableOpacity onPress={() => router.back()}>
+            <PT preset="meta" color={colors.stone}>
+              ← Cancel
+            </PT>
+          </TouchableOpacity>
+          <PT preset="meta" color={colors.stone}>
+            Recap
+          </PT>
+          <View style={{ width: 50 }} />
         </View>
 
-        {/* Hall hours preview */}
-        <View style={styles.previewSection}>
-          <Text style={[styles.previewLabel, { color: colors.mutedForeground }]}>
-            HALL HOURS PREVIEW
-          </Text>
+        <ScrollView
+          contentContainerStyle={{ paddingBottom: insets.bottom + 110 }}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* Hero */}
+          <View style={styles.hero}>
+            <PT preset="eyebrow" color={colors.stone}>
+              Log it
+            </PT>
+            <PT preset="serifDisplay" style={styles.heroTitle}>
+              {(hang.placeName || "the hang").toLowerCase()}.
+            </PT>
+            <PT preset="meta" color={colors.stone}>
+              {duration} MINUTES · {attendees.length} {attendees.length === 1 ? "PERSON" : "PEOPLE"}
+            </PT>
+          </View>
+
+          <HairlineDivider />
+
+          {/* Preview */}
+          <View style={styles.section}>
+            <PT preset="eyebrow" color={colors.stone}>
+              Hall hours preview
+            </PT>
+          </View>
           {attendees.map((inv) => (
-            <View
-              key={inv.id}
-              style={[styles.previewCard, { backgroundColor: colors.card, borderColor: colors.border }]}
-            >
-              <View style={styles.previewHeader}>
-                <Text style={[styles.previewName, { color: colors.foreground }]}>{inv.contact.name}</Text>
-                <View style={[styles.previewGain, { backgroundColor: colors.primary + "22" }]}>
-                  <Text style={[styles.previewGainText, { color: colors.primary }]}>
-                    +{hoursAdded.toFixed(1)}h
-                  </Text>
+            <View key={inv.id} style={styles.updateBlock}>
+              <View style={styles.updateHeader}>
+                <MonogramTile name={inv.contact.name} />
+                <View style={{ flex: 1, gap: 4 }}>
+                  <PT preset="serifBody" style={{ fontSize: 18 }}>
+                    {inv.contact.name.toLowerCase()}
+                  </PT>
+                  <PT preset="meta" color={colors.stone}>
+                    {inv.contact.totalHallHours}H → {(inv.contact.totalHallHours + Math.round(hoursAdded * 10) / 10).toFixed(1)}H
+                  </PT>
                 </View>
+                <PT preset="tag" color={colors.terracotta}>
+                  +{hoursAdded.toFixed(1)}H
+                </PT>
               </View>
-              <HallHoursRuler hours={inv.contact.totalHallHours} compact showLabel={false} />
-              <Text style={[styles.previewHours, { color: colors.mutedForeground }]}>
-                {inv.contact.totalHallHours}h →{" "}
-                {(inv.contact.totalHallHours + Math.round(hoursAdded * 10) / 10).toFixed(1)}h
-              </Text>
+              <View style={styles.rulerWrap}>
+                <HallHoursRuler hours={inv.contact.totalHallHours} compact showLabel={false} />
+              </View>
+              <HairlineDivider soft />
             </View>
           ))}
-        </View>
 
-        {/* Photo capture */}
-        <View style={styles.noteSection}>
-          <Text style={[styles.noteLabel, { color: colors.mutedForeground }]}>MEMORY PHOTO (optional)</Text>
+          {/* Photo */}
+          <View style={styles.section}>
+            <PT preset="eyebrow" color={colors.stone}>
+              Memory photo · optional
+            </PT>
+          </View>
           {photoUri ? (
-            <View style={[styles.photoPreview, { borderColor: colors.border }]}>
+            <View style={styles.photoPreview}>
               <Image source={{ uri: photoUri }} style={styles.photoImg} resizeMode="cover" />
-              <TouchableOpacity
-                style={[styles.photoRemove, { backgroundColor: "#000000aa" }]}
-                onPress={() => setPhotoUri(null)}
-              >
-                <Feather name="x" size={14} color="#fff" />
+              <TouchableOpacity onPress={() => setPhotoUri(null)} style={styles.photoRemove}>
+                <PT preset="meta" color={colors.paper}>
+                  ✕  REMOVE
+                </PT>
               </TouchableOpacity>
             </View>
           ) : (
-            <TouchableOpacity
-              style={[styles.photoBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
-              onPress={handlePickPhoto}
-              testID="add-photo-btn"
-            >
-              <Feather name="camera" size={18} color={colors.primary} />
-              <Text style={[styles.photoBtnText, { color: colors.foreground }]}>Add a memory photo</Text>
+            <TouchableOpacity onPress={handlePickPhoto} style={styles.photoBtn} testID="add-photo-btn">
+              <PT preset="cta" color={colors.terracotta}>
+                + add a polaroid  →
+              </PT>
             </TouchableOpacity>
           )}
-        </View>
 
-        {/* Memory note */}
-        <View style={styles.noteSection}>
-          <Text style={[styles.noteLabel, { color: colors.mutedForeground }]}>MEMORY NOTE (optional)</Text>
-          <TextInput
-            value={recapNote}
-            onChangeText={setRecapNote}
-            style={[
-              styles.noteInput,
-              { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground },
-            ]}
-            placeholder={`"the conversation about Marcus's dad" · one line`}
-            placeholderTextColor={colors.mutedForeground}
-            multiline
-          />
-        </View>
+          {/* Note */}
+          <View style={styles.section}>
+            <PT preset="eyebrow" color={colors.stone}>
+              Memory note · optional
+            </PT>
+          </View>
+          <View style={styles.noteWrap}>
+            <TextInput
+              value={recapNote}
+              onChangeText={setRecapNote}
+              style={[styles.noteInput, { color: colors.paper, borderBottomColor: colors.ink2 }]}
+              placeholder={`"the conversation about marcus's dad" · one line`}
+              placeholderTextColor={colors.stone}
+              multiline
+            />
+          </View>
+        </ScrollView>
 
-        <TouchableOpacity
-          style={[styles.submitBtn, { backgroundColor: colors.primary }]}
-          onPress={handleSubmit}
-          disabled={recapMutation.isPending}
-          testID="submit-recap-btn"
-        >
-          {recapMutation.isPending ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text style={styles.submitBtnText}>Log Hall hours</Text>
-          )}
-        </TouchableOpacity>
-      </ScrollView>
+        {/* Bottom CTA */}
+        <View style={[styles.bottomBar, { borderTopColor: colors.ink2, paddingBottom: insets.bottom + 12 }]}>
+          <TouchableOpacity
+            onPress={handleSubmit}
+            disabled={recapMutation.isPending}
+            style={styles.bottomCta}
+            testID="submit-recap-btn"
+          >
+            {recapMutation.isPending ? (
+              <ActivityIndicator color={colors.terracotta} />
+            ) : (
+              <PT preset="cta" color={colors.terracotta}>
+                log Hall hours  →
+              </PT>
+            )}
+          </TouchableOpacity>
+        </View>
+      </View>
     </>
   );
 }
@@ -343,110 +389,73 @@ export default function HangRecapScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   center: { alignItems: "center", justifyContent: "center" },
-  section: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 10 },
-  sectionTitle: { fontSize: 22, fontFamily: "Inter_700Bold", letterSpacing: -0.3 },
-  sectionSubtitle: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 4 },
-  previewSection: { paddingHorizontal: 20, gap: 10 },
-  previewLabel: { fontSize: 11, fontFamily: "Inter_600SemiBold", letterSpacing: 1 },
-  previewCard: {
-    padding: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    gap: 8,
-  },
-  previewHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  previewName: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
-  previewGain: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  previewGainText: { fontSize: 13, fontFamily: "Inter_700Bold" },
-  previewHours: { fontSize: 11, fontFamily: "Inter_400Regular" },
-  noteSection: { paddingHorizontal: 20, marginTop: 20, gap: 8 },
-  noteLabel: { fontSize: 11, fontFamily: "Inter_600SemiBold", letterSpacing: 1 },
-  photoBtn: {
+  headerRow: {
     flexDirection: "row",
+    justifyContent: "space-between",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-    padding: 18,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderStyle: "dashed",
+    paddingHorizontal: 20,
+    paddingTop: 14,
   },
-  photoBtnText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  hero: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 18, gap: 6 },
+  heroTitle: { fontSize: 32, lineHeight: 36, marginVertical: 4 },
+  section: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 8 },
+  polaroid: {
+    marginHorizontal: 28,
+    marginVertical: 12,
+    backgroundColor: "#f4f1e8",
+    padding: 12,
+    paddingBottom: 18,
+  },
+  polaroidImg: { width: "100%", height: 200 },
+  polaroidCaption: { marginTop: 12, textAlign: "center", fontSize: 15 },
+  noteOnly: { paddingHorizontal: 24, paddingVertical: 12 },
+  updateBlock: {
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    gap: 12,
+  },
+  updateHeader: { flexDirection: "row", alignItems: "center", gap: 14 },
+  rulerWrap: { paddingTop: 4 },
   photoPreview: {
-    borderRadius: 12,
-    borderWidth: 1,
-    overflow: "hidden",
+    marginHorizontal: 20,
+    marginTop: 4,
     position: "relative",
   },
-  photoImg: { width: "100%", height: 180 },
+  photoImg: { width: "100%", height: 200 },
   photoRemove: {
     position: "absolute",
     top: 8,
     right: 8,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
+    backgroundColor: "rgba(26,29,41,0.75)",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
   },
+  photoBtn: {
+    paddingHorizontal: 20,
+    paddingVertical: 18,
+    alignItems: "center",
+  },
+  noteWrap: { paddingHorizontal: 20 },
   noteInput: {
-    padding: 13,
-    borderRadius: 10,
-    borderWidth: 1,
-    fontSize: 14,
-    fontFamily: "Inter_400Regular",
+    fontSize: 17,
+    fontFamily: SERIF_REGULAR,
     minHeight: 80,
     textAlignVertical: "top",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 8,
   },
-  submitBtn: {
-    marginHorizontal: 20,
-    marginTop: 24,
-    paddingVertical: 16,
-    borderRadius: 14,
+  nextMove: { paddingHorizontal: 20, paddingTop: 24 },
+  nextMoveBtn: { marginTop: 12, alignItems: "flex-start" },
+  doneBtn: { paddingVertical: 28, alignItems: "center" },
+  bottomBar: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  bottomCta: {
+    paddingVertical: 18,
     alignItems: "center",
   },
-  submitBtnText: { color: "#fff", fontSize: 16, fontFamily: "Inter_600SemiBold" },
-  recapHeader: { paddingHorizontal: 20, paddingTop: 24, paddingBottom: 16, gap: 12 },
-  recapTitle: { fontSize: 24, fontFamily: "Inter_700Bold" },
-  recapPhoto: { width: "100%", height: 180, borderRadius: 12 },
-  recapNote: {
-    fontSize: 15,
-    fontFamily: "Inter_400Regular",
-    fontStyle: "italic",
-    borderLeftWidth: 3,
-    paddingLeft: 12,
-    lineHeight: 22,
-  },
-  updatesSection: { paddingHorizontal: 20, gap: 12 },
-  updateCard: {
-    padding: 16,
-    borderRadius: 14,
-    borderWidth: 1,
-    gap: 12,
-  },
-  updateHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  updateName: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
-  gainBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
-  gainText: { fontSize: 14, fontFamily: "Inter_700Bold" },
-  nextMoveCard: {
-    margin: 20,
-    padding: 16,
-    borderRadius: 14,
-    borderWidth: 1,
-    gap: 12,
-  },
-  nextMoveHeader: { flexDirection: "row", alignItems: "center", gap: 8 },
-  driftDot: { width: 8, height: 8, borderRadius: 4 },
-  nextMoveLabel: { fontSize: 13, fontFamily: "Inter_500Medium", flex: 1 },
-  nextMoveBtn: { paddingVertical: 12, borderRadius: 10, alignItems: "center" },
-  nextMoveBtnText: { color: "#fff", fontSize: 14, fontFamily: "Inter_600SemiBold" },
-  doneBtn: {
-    marginHorizontal: 20,
-    marginTop: 8,
-    paddingVertical: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: "center",
-  },
-  doneBtnText: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
 });

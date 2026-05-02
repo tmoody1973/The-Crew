@@ -1,13 +1,11 @@
-import { useColorScheme } from "react-native";
-
 import colors from "@/constants/colors";
 
 /**
- * Returns the design tokens for the current color scheme.
- * Falls back to light palette when color scheme is not dark.
+ * Returns the print/letterpress design tokens.
+ *
+ * The Crew is dark-only — `useColorScheme` is intentionally NOT consulted;
+ * the same palette is returned regardless of system appearance.
  */
 export function useColors() {
-  const scheme = useColorScheme();
-  const palette = scheme === "dark" ? colors.dark : colors.light;
-  return { ...palette, radius: colors.radius };
+  return { ...colors.dark, radius: colors.radius };
 }

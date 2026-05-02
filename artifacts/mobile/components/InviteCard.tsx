@@ -1,6 +1,10 @@
 import React from "react";
-import { View, Text, TextInput, StyleSheet, TouchableOpacity } from "react-native";
-import { Feather } from "@expo/vector-icons";
+import { View, TextInput, StyleSheet, TouchableOpacity } from "react-native";
+
+import { HairlineDivider } from "@/components/HairlineDivider";
+import { MonogramTile } from "@/components/MonogramTile";
+import { PT } from "@/components/PT";
+import { SERIF_REGULAR } from "@/constants/typography";
 import { useColors } from "@/hooks/useColors";
 
 export interface InviteCardData {
@@ -18,6 +22,7 @@ interface InviteCardProps {
   invite: InviteCardData;
   onMessageChange?: (invitationId: number, text: string) => void;
   onSend?: (invite: InviteCardData) => void;
+  onEditToggle?: (invitationId: number) => void;
   isSent?: boolean;
   isEditing?: boolean;
 }
@@ -29,123 +34,118 @@ const TIER_LABELS: Record<string, string> = {
   unranked: "Unranked",
 };
 
-export function InviteCard({ invite, onMessageChange, onSend, isSent, isEditing = false }: InviteCardProps) {
+/**
+ * Print-style personalized invite card — monogram + name header, the
+ * Claude-drafted message in Georgia paper inside a hairline box, with an
+ * inline EDIT link in terracotta. SEND tag becomes a small SENT meta line
+ * once dispatched.
+ */
+export function InviteCard({
+  invite,
+  onMessageChange,
+  onSend,
+  onEditToggle,
+  isSent,
+  isEditing = false,
+}: InviteCardProps) {
   const colors = useColors();
 
   return (
-    <View style={[styles.card, { backgroundColor: colors.card, borderColor: isSent ? colors.driftOk : colors.border }]}>
+    <View style={styles.wrap}>
       <View style={styles.header}>
-        <View>
-          <Text style={[styles.name, { color: colors.foreground }]}>{invite.contactName}</Text>
+        <MonogramTile name={invite.contactName} />
+        <View style={styles.nameCol}>
+          <PT preset="serifBody" style={styles.name}>
+            {invite.contactName.toLowerCase()}
+          </PT>
           {invite.tier && (
-            <Text style={[styles.tier, { color: colors.mutedForeground }]}>
+            <PT preset="meta" color={colors.stone}>
               {TIER_LABELS[invite.tier] ?? invite.tier}
-            </Text>
+            </PT>
           )}
         </View>
-        {isSent ? (
-          <View style={[styles.sentBadge, { backgroundColor: colors.driftOk + "22" }]}>
-            <Feather name="check" size={12} color={colors.driftOk} />
-            <Text style={[styles.sentText, { color: colors.driftOk }]}>Sent</Text>
-          </View>
-        ) : null}
+        {isSent && (
+          <PT preset="tag" color={colors.terracotta}>
+            Sent
+          </PT>
+        )}
       </View>
 
-      {isEditing && onMessageChange ? (
-        <TextInput
-          value={invite.messageText}
-          onChangeText={(t) => onMessageChange(invite.invitationId, t)}
-          multiline
-          style={[
-            styles.messageInput,
-            {
-              color: colors.foreground,
-              backgroundColor: colors.secondary,
-              borderColor: colors.border,
-            },
-          ]}
-          placeholderTextColor={colors.mutedForeground}
-          placeholder="Invite message..."
-        />
-      ) : (
-        <Text style={[styles.message, { color: colors.foreground }]}>{invite.messageText}</Text>
-      )}
+      <View style={[styles.messageBox, { borderColor: colors.ink2 }]}>
+        {isEditing && onMessageChange ? (
+          <TextInput
+            value={invite.messageText}
+            onChangeText={(t) => onMessageChange(invite.invitationId, t)}
+            multiline
+            style={[styles.messageInput, { color: colors.paper }]}
+            placeholderTextColor={colors.stone}
+            placeholder="Invite message..."
+          />
+        ) : (
+          <PT preset="serifBody" style={styles.message}>
+            {invite.messageText}
+          </PT>
+        )}
 
-      {onSend && !isSent && (
-        <TouchableOpacity
-          style={[styles.sendBtn, { backgroundColor: colors.primary }]}
-          onPress={() => onSend(invite)}
-          activeOpacity={0.8}
-        >
-          <Feather name="send" size={14} color="#fff" />
-          <Text style={styles.sendText}>Send</Text>
-        </TouchableOpacity>
-      )}
+        {(onSend || onEditToggle) && (
+          <View style={styles.actionRow}>
+            {onEditToggle && (
+              <TouchableOpacity onPress={() => onEditToggle(invite.invitationId)}>
+                <PT preset="cta" color={colors.terracotta}>
+                  {isEditing ? "Save" : "Edit"}
+                </PT>
+              </TouchableOpacity>
+            )}
+            {onSend && !isSent && (
+              <TouchableOpacity onPress={() => onSend(invite)}>
+                <PT preset="cta" color={colors.terracotta}>
+                  Send  →
+                </PT>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
+      </View>
+
+      <HairlineDivider style={{ marginTop: 12 }} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    padding: 16,
-    borderRadius: 14,
-    borderWidth: 1,
-    gap: 12,
+  wrap: {
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 10,
   },
   header: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-  },
-  name: {
-    fontSize: 15,
-    fontFamily: "Inter_600SemiBold",
-  },
-  tier: {
-    fontSize: 11,
-    fontFamily: "Inter_500Medium",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-    marginTop: 2,
-  },
-  sentBadge: {
-    flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
+    gap: 12,
   },
-  sentText: {
-    fontSize: 11,
-    fontFamily: "Inter_600SemiBold",
+  nameCol: { flex: 1, gap: 2 },
+  name: { fontSize: 18 },
+  messageBox: {
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 14,
+    gap: 12,
   },
   message: {
-    fontSize: 14,
-    fontFamily: "Inter_400Regular",
-    lineHeight: 21,
+    fontSize: 15,
+    lineHeight: 22,
   },
   messageInput: {
-    fontSize: 14,
-    fontFamily: "Inter_400Regular",
-    lineHeight: 21,
-    padding: 10,
-    borderRadius: 8,
-    borderWidth: 1,
+    fontSize: 15,
+    lineHeight: 22,
+    fontFamily: SERIF_REGULAR,
     minHeight: 80,
     textAlignVertical: "top",
+    padding: 0,
   },
-  sendBtn: {
+  actionRow: {
     flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingVertical: 10,
-    borderRadius: 10,
-  },
-  sendText: {
-    color: "#fff",
-    fontSize: 14,
-    fontFamily: "Inter_600SemiBold",
+    justifyContent: "flex-end",
+    gap: 18,
+    paddingTop: 4,
   },
 });

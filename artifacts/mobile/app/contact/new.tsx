@@ -1,11 +1,11 @@
 import React, { useState } from "react";
 import {
   View,
-  Text,
   StyleSheet,
   TextInput,
   TouchableOpacity,
   Alert,
+  Platform,
 } from "react-native";
 import { useRouter, Stack } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -13,6 +13,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { HairlineDivider } from "@/components/HairlineDivider";
+import { PT } from "@/components/PT";
+import { StatusBarRow } from "@/components/StatusBarRow";
+import { SERIF_REGULAR } from "@/constants/typography";
 import { useColors } from "@/hooks/useColors";
 import { createContact } from "@workspace/api-client-react";
 import type { CreateContactBody } from "@workspace/api-client-react";
@@ -20,15 +24,15 @@ import type { CreateContactBody } from "@workspace/api-client-react";
 type TierValue = "inner_5" | "sympathy_15" | "affinity_50" | "unranked";
 
 const TIER_OPTIONS: Array<{ value: TierValue; label: string }> = [
-  { value: "inner_5", label: "Inner 5" },
-  { value: "sympathy_15", label: "Sympathy 15" },
-  { value: "affinity_50", label: "Affinity 50" },
-  { value: "unranked", label: "Unranked" },
+  { value: "inner_5", label: "inner 5" },
+  { value: "sympathy_15", label: "sympathy 15" },
+  { value: "affinity_50", label: "affinity 50" },
+  { value: "unranked", label: "unranked" },
 ];
 
 const LOCALITY_OPTIONS: Array<{ value: CreateContactBody["locality"]; label: string }> = [
-  { value: "local", label: "Local" },
-  { value: "diaspora", label: "Diaspora" },
+  { value: "local", label: "local" },
+  { value: "diaspora", label: "diaspora" },
 ];
 
 export default function NewContactScreen() {
@@ -63,10 +67,7 @@ export default function NewContactScreen() {
       return;
     }
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    const obsessions = obsessionsText
-      .split(",")
-      .map((o) => o.trim())
-      .filter(Boolean);
+    const obsessions = obsessionsText.split(",").map((o) => o.trim()).filter(Boolean);
     mutation.mutate({
       name: name.trim(),
       phone: phone.trim() || undefined,
@@ -81,215 +82,212 @@ export default function NewContactScreen() {
     });
   };
 
-  const tierColors: Record<TierValue, string> = {
-    inner_5: colors.inner5,
-    sympathy_15: colors.sympathy15,
-    affinity_50: colors.affinity50,
-    unranked: colors.unranked,
-  };
+  const topPad = Platform.OS === "web" ? 8 : insets.top;
 
   return (
     <>
-      <Stack.Screen
-        options={{
-          title: "New Contact",
-          headerStyle: { backgroundColor: colors.background },
-          headerTintColor: colors.foreground,
-          headerRight: () => (
-            <TouchableOpacity onPress={handleSave} disabled={mutation.isPending}>
-              <Text style={[styles.saveBtn, { color: colors.primary, opacity: mutation.isPending ? 0.5 : 1 }]}>
-                {mutation.isPending ? "Saving…" : "Save"}
-              </Text>
-            </TouchableOpacity>
-          ),
-        }}
-      />
-      <KeyboardAwareScrollView
-        style={[styles.container, { backgroundColor: colors.background }]}
-        contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
-        bottomOffset={20}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.section}>
-          <Text style={[styles.label, { color: colors.mutedForeground }]}>NAME *</Text>
-          <TextInput
-            value={name}
-            onChangeText={setName}
-            style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
-            placeholder="Full name"
-            placeholderTextColor={colors.mutedForeground}
-            autoFocus
-          />
+      <Stack.Screen options={{ headerShown: false }} />
+      <View style={[styles.container, { backgroundColor: colors.ink, paddingTop: topPad }]}>
+        <StatusBarRow />
+
+        <View style={styles.headerRow}>
+          <TouchableOpacity onPress={() => router.back()}>
+            <PT preset="meta" color={colors.stone}>
+              ← Cancel
+            </PT>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={handleSave} disabled={mutation.isPending}>
+            <PT preset="meta" color={colors.terracotta}>
+              {mutation.isPending ? "Saving…" : "Save  →"}
+            </PT>
+          </TouchableOpacity>
         </View>
 
-        <View style={styles.section}>
-          <Text style={[styles.label, { color: colors.mutedForeground }]}>CONTACT</Text>
-          <TextInput
-            value={phone}
-            onChangeText={setPhone}
-            style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
-            placeholder="Phone number"
-            placeholderTextColor={colors.mutedForeground}
-            keyboardType="phone-pad"
-          />
-          <TextInput
-            value={email}
-            onChangeText={setEmail}
-            style={[styles.input, styles.inputGap, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
-            placeholder="Email address"
-            placeholderTextColor={colors.mutedForeground}
-            keyboardType="email-address"
-            autoCapitalize="none"
-          />
+        <View style={styles.titleRow}>
+          <PT preset="serifDisplay">add to crew.</PT>
         </View>
 
-        <View style={styles.section}>
-          <Text style={[styles.label, { color: colors.mutedForeground }]}>DUNBAR TIER</Text>
-          <View style={styles.optionsRow}>
-            {TIER_OPTIONS.map((t) => (
-              <TouchableOpacity
-                key={t.value}
-                onPress={() => setTier(t.value)}
-                style={[
-                  styles.optionPill,
-                  {
-                    backgroundColor: tier === t.value ? tierColors[t.value] : colors.secondary,
-                    borderColor: tier === t.value ? tierColors[t.value] : colors.border,
-                  },
-                ]}
-              >
-                <Text style={[styles.optionText, { color: tier === t.value ? "#fff" : colors.mutedForeground }]}>
-                  {t.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
+        <HairlineDivider />
 
-        <View style={styles.section}>
-          <Text style={[styles.label, { color: colors.mutedForeground }]}>LOCALITY</Text>
-          <View style={styles.optionsRow}>
-            {LOCALITY_OPTIONS.map((l) => (
-              <TouchableOpacity
-                key={l.value}
-                onPress={() => setLocality(l.value)}
-                style={[
-                  styles.optionPill,
-                  {
-                    backgroundColor: locality === l.value ? colors.primary : colors.secondary,
-                    borderColor: locality === l.value ? colors.primary : colors.border,
-                  },
-                ]}
-              >
-                <Text style={[styles.optionText, { color: locality === l.value ? "#fff" : colors.mutedForeground }]}>
-                  {l.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-          <TextInput
-            value={city}
-            onChangeText={setCity}
-            style={[styles.input, styles.inputGap, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
-            placeholder="City (e.g., Milwaukee, Chicago)"
-            placeholderTextColor={colors.mutedForeground}
-          />
-        </View>
-
-        <View style={styles.section}>
-          <Text style={[styles.label, { color: colors.mutedForeground }]}>HOW WE MET</Text>
-          <TextInput
-            value={howWeMet}
-            onChangeText={setHowWeMet}
-            style={[styles.input, styles.multiline, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
-            placeholder="The story of how you met"
-            placeholderTextColor={colors.mutedForeground}
-            multiline
-          />
-        </View>
-
-        <View style={styles.section}>
-          <Text style={[styles.label, { color: colors.mutedForeground }]}>FAMILY / PARTNER</Text>
-          <TextInput
-            value={familyNotes}
-            onChangeText={setFamilyNotes}
-            style={[styles.input, styles.multiline, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
-            placeholder="Kids' names, partner, family info..."
-            placeholderTextColor={colors.mutedForeground}
-            multiline
-          />
-        </View>
-
-        <View style={styles.section}>
-          <Text style={[styles.label, { color: colors.mutedForeground }]}>OBSESSIONS</Text>
-          <TextInput
-            value={obsessionsText}
-            onChangeText={setObsessionsText}
-            style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
-            placeholder="jazz, vinyl, civic tech (comma-separated)"
-            placeholderTextColor={colors.mutedForeground}
-          />
-        </View>
-
-        <View style={styles.section}>
-          <Text style={[styles.label, { color: colors.mutedForeground }]}>NOTES</Text>
-          <TextInput
-            value={notes}
-            onChangeText={setNotes}
-            style={[styles.input, styles.multiline, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
-            placeholder="Anything else you want to remember"
-            placeholderTextColor={colors.mutedForeground}
-            multiline
-          />
-        </View>
-
-        <TouchableOpacity
-          style={[styles.saveButton, { backgroundColor: colors.primary }]}
-          onPress={handleSave}
-          disabled={mutation.isPending}
+        <KeyboardAwareScrollView
+          contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
+          bottomOffset={20}
+          keyboardShouldPersistTaps="handled"
         >
-          <Text style={styles.saveButtonText}>
-            {mutation.isPending ? "Saving…" : "Add to Crew"}
-          </Text>
-        </TouchableOpacity>
-      </KeyboardAwareScrollView>
+          <FormField label="Name *">
+            <TextInput
+              value={name}
+              onChangeText={setName}
+              style={[styles.input, { color: colors.paper, borderBottomColor: colors.ink2 }]}
+              placeholder="full name"
+              placeholderTextColor={colors.stone}
+              autoFocus
+            />
+          </FormField>
+
+          <FormField label="Phone">
+            <TextInput
+              value={phone}
+              onChangeText={setPhone}
+              style={[styles.input, { color: colors.paper, borderBottomColor: colors.ink2 }]}
+              placeholder="phone number"
+              placeholderTextColor={colors.stone}
+              keyboardType="phone-pad"
+            />
+          </FormField>
+
+          <FormField label="Email">
+            <TextInput
+              value={email}
+              onChangeText={setEmail}
+              style={[styles.input, { color: colors.paper, borderBottomColor: colors.ink2 }]}
+              placeholder="email address"
+              placeholderTextColor={colors.stone}
+              keyboardType="email-address"
+              autoCapitalize="none"
+            />
+          </FormField>
+
+          <FormField label="Dunbar tier">
+            <View style={styles.optionRow}>
+              {TIER_OPTIONS.map((t) => {
+                const active = tier === t.value;
+                return (
+                  <TouchableOpacity
+                    key={t.value}
+                    onPress={() => setTier(t.value)}
+                    style={[styles.optionChip, active && { borderBottomColor: colors.terracotta, borderBottomWidth: 1 }]}
+                  >
+                    <PT preset="serifBody" color={active ? colors.paper : colors.stone}>
+                      {t.label}
+                    </PT>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </FormField>
+
+          <FormField label="Locality">
+            <View style={styles.optionRow}>
+              {LOCALITY_OPTIONS.map((l) => {
+                const active = locality === l.value;
+                return (
+                  <TouchableOpacity
+                    key={l.value}
+                    onPress={() => setLocality(l.value)}
+                    style={[styles.optionChip, active && { borderBottomColor: colors.terracotta, borderBottomWidth: 1 }]}
+                  >
+                    <PT preset="serifBody" color={active ? colors.paper : colors.stone}>
+                      {l.label}
+                    </PT>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            <TextInput
+              value={city}
+              onChangeText={setCity}
+              style={[styles.input, { color: colors.paper, borderBottomColor: colors.ink2, marginTop: 12 }]}
+              placeholder="city (e.g., milwaukee, chicago)"
+              placeholderTextColor={colors.stone}
+            />
+          </FormField>
+
+          <FormField label="How we met">
+            <TextInput
+              value={howWeMet}
+              onChangeText={setHowWeMet}
+              style={[styles.input, styles.multiline, { color: colors.paper, borderBottomColor: colors.ink2 }]}
+              placeholder="the story of how you met"
+              placeholderTextColor={colors.stone}
+              multiline
+            />
+          </FormField>
+
+          <FormField label="Family / partner">
+            <TextInput
+              value={familyNotes}
+              onChangeText={setFamilyNotes}
+              style={[styles.input, styles.multiline, { color: colors.paper, borderBottomColor: colors.ink2 }]}
+              placeholder="kids, partner, family info…"
+              placeholderTextColor={colors.stone}
+              multiline
+            />
+          </FormField>
+
+          <FormField label="Obsessions">
+            <TextInput
+              value={obsessionsText}
+              onChangeText={setObsessionsText}
+              style={[styles.input, { color: colors.paper, borderBottomColor: colors.ink2 }]}
+              placeholder="jazz, vinyl, civic tech (comma-separated)"
+              placeholderTextColor={colors.stone}
+            />
+          </FormField>
+
+          <FormField label="Notes">
+            <TextInput
+              value={notes}
+              onChangeText={setNotes}
+              style={[styles.input, styles.multiline, { color: colors.paper, borderBottomColor: colors.ink2 }]}
+              placeholder="anything else worth remembering"
+              placeholderTextColor={colors.stone}
+              multiline
+            />
+          </FormField>
+
+          <TouchableOpacity onPress={handleSave} disabled={mutation.isPending} style={styles.saveBtn}>
+            <PT preset="cta" color={colors.terracotta}>
+              {mutation.isPending ? "saving…" : "add to crew  →"}
+            </PT>
+          </TouchableOpacity>
+        </KeyboardAwareScrollView>
+      </View>
     </>
+  );
+}
+
+interface FormFieldProps {
+  label: string;
+  children: React.ReactNode;
+}
+
+function FormField({ label, children }: FormFieldProps) {
+  const colors = useColors();
+  return (
+    <View style={styles.fieldGroup}>
+      <PT preset="eyebrow" color={colors.stone}>
+        {label}
+      </PT>
+      <View style={{ marginTop: 6 }}>{children}</View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  section: { paddingHorizontal: 20, marginBottom: 20 },
-  label: {
-    fontSize: 11,
-    fontFamily: "Inter_600SemiBold",
-    letterSpacing: 1,
-    marginBottom: 8,
-  },
-  input: {
-    padding: 13,
-    borderRadius: 10,
-    borderWidth: 1,
-    fontSize: 14,
-    fontFamily: "Inter_400Regular",
-  },
-  inputGap: { marginTop: 8 },
-  multiline: { minHeight: 80, textAlignVertical: "top" },
-  optionsRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  optionPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
-  optionText: { fontSize: 13, fontFamily: "Inter_500Medium" },
-  saveBtn: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
-  saveButton: {
-    marginHorizontal: 20,
-    paddingVertical: 16,
-    borderRadius: 14,
+  headerRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
     alignItems: "center",
-    marginTop: 8,
+    paddingHorizontal: 20,
+    paddingTop: 14,
   },
-  saveButtonText: { color: "#fff", fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  titleRow: { paddingHorizontal: 20, paddingVertical: 16 },
+  fieldGroup: { paddingHorizontal: 20, marginTop: 22, gap: 4 },
+  input: {
+    fontSize: 17,
+    fontFamily: SERIF_REGULAR,
+    paddingVertical: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  multiline: { minHeight: 60, textAlignVertical: "top" },
+  optionRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 6 },
+  optionChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: "transparent",
+  },
+  saveBtn: { paddingVertical: 24, alignItems: "center", marginTop: 8 },
 });

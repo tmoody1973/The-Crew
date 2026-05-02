@@ -1,125 +1,97 @@
-import { BlurView } from "expo-blur";
-import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { Tabs } from "expo-router";
-import { Icon, Label, NativeTabs } from "expo-router/unstable-native-tabs";
-import { SymbolView } from "expo-symbols";
-import { Feather } from "@expo/vector-icons";
 import React from "react";
-import { Platform, StyleSheet, View, useColorScheme } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 
+import { PT } from "@/components/PT";
 import { useColors } from "@/hooks/useColors";
 
-function NativeTabLayout() {
+/**
+ * Print-style flat tab bar: ink background, single ink-2 hairline on top,
+ * monoglyph text icons (C / + / ◆ / ≡), uppercase Inter labels.
+ * Active label = terracotta, inactive = stone. No blur, no fancy chrome.
+ */
+
+interface TabIconProps {
+  glyph: string;
+  label: string;
+  focused: boolean;
+}
+
+function TabIcon({ glyph, label, focused }: TabIconProps) {
+  const colors = useColors();
+  const tint = focused ? colors.terracotta : colors.stone;
   return (
-    <NativeTabs>
-      <NativeTabs.Trigger name="index">
-        <Icon sf={{ default: "person.2", selected: "person.2.fill" }} />
-        <Label>Crew</Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="hangs">
-        <Icon sf={{ default: "calendar", selected: "calendar.badge.checkmark" }} />
-        <Label>Hangs</Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="venues">
-        <Icon sf={{ default: "mappin.circle", selected: "mappin.circle.fill" }} />
-        <Label>Places</Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="settings">
-        <Icon sf={{ default: "gearshape", selected: "gearshape.fill" }} />
-        <Label>Settings</Label>
-      </NativeTabs.Trigger>
-    </NativeTabs>
+    <View style={styles.tabItem}>
+      <PT preset="serifTitle" color={tint} style={styles.glyph}>
+        {glyph}
+      </PT>
+      <PT preset="meta" color={tint} style={styles.label}>
+        {label}
+      </PT>
+    </View>
   );
 }
 
-function ClassicTabLayout() {
+export default function TabLayout() {
   const colors = useColors();
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === "dark";
-  const isIOS = Platform.OS === "ios";
-  const isWeb = Platform.OS === "web";
 
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.mutedForeground,
         headerShown: false,
+        tabBarShowLabel: false,
         tabBarStyle: {
-          position: "absolute",
-          backgroundColor: isIOS ? "transparent" : colors.background,
-          borderTopWidth: isWeb ? 1 : 0,
-          borderTopColor: colors.border,
+          backgroundColor: colors.ink,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          borderTopColor: colors.ink2,
           elevation: 0,
-          ...(isWeb ? { height: 84 } : {}),
+          shadowOpacity: 0,
+          height: Platform.OS === "ios" ? 84 : 64,
+          paddingTop: 8,
+          paddingBottom: Platform.OS === "ios" ? 28 : 8,
         },
-        tabBarBackground: () =>
-          isIOS ? (
-            <BlurView
-              intensity={100}
-              tint={isDark ? "dark" : "light"}
-              style={StyleSheet.absoluteFill}
-            />
-          ) : isWeb ? (
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]} />
-          ) : null,
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
-          title: "Crew",
-          tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="person.2" tintColor={color} size={22} />
-            ) : (
-              <Feather name="users" size={22} color={color} />
-            ),
+          tabBarIcon: ({ focused }) => <TabIcon glyph="C" label="Crew" focused={focused} />,
         }}
       />
       <Tabs.Screen
         name="hangs"
         options={{
-          title: "Hangs",
-          tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="calendar" tintColor={color} size={22} />
-            ) : (
-              <Feather name="calendar" size={22} color={color} />
-            ),
+          tabBarIcon: ({ focused }) => <TabIcon glyph="+" label="Plan" focused={focused} />,
         }}
       />
       <Tabs.Screen
         name="venues"
         options={{
-          title: "Places",
-          tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="mappin.circle" tintColor={color} size={22} />
-            ) : (
-              <Feather name="map-pin" size={22} color={color} />
-            ),
+          tabBarIcon: ({ focused }) => <TabIcon glyph="◆" label="Recap" focused={focused} />,
         }}
       />
       <Tabs.Screen
         name="settings"
         options={{
-          title: "Settings",
-          tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="gearshape" tintColor={color} size={22} />
-            ) : (
-              <Feather name="settings" size={22} color={color} />
-            ),
+          tabBarIcon: ({ focused }) => <TabIcon glyph="≡" label="Set" focused={focused} />,
         }}
       />
     </Tabs>
   );
 }
 
-export default function TabLayout() {
-  if (isLiquidGlassAvailable()) {
-    return <NativeTabLayout />;
-  }
-  return <ClassicTabLayout />;
-}
+const styles = StyleSheet.create({
+  tabItem: {
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 2,
+    width: 60,
+  },
+  glyph: {
+    fontSize: 18,
+    lineHeight: 22,
+  },
+  label: {
+    fontSize: 10,
+  },
+});

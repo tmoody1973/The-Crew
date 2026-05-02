@@ -1,7 +1,6 @@
-import React, { useState } from "react";
+import React from "react";
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
@@ -12,13 +11,16 @@ import {
 } from "react-native";
 import { useLocalSearchParams, useRouter, Stack } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Feather } from "@expo/vector-icons";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import * as SMS from "expo-sms";
 
-import { useColors } from "@/hooks/useColors";
+import { HairlineDivider } from "@/components/HairlineDivider";
 import { HallHoursRuler } from "@/components/HallHoursRuler";
+import { MonogramTile } from "@/components/MonogramTile";
+import { PT } from "@/components/PT";
+import { StatusBarRow } from "@/components/StatusBarRow";
+import { useColors } from "@/hooks/useColors";
 import {
   getContact,
   deleteContact,
@@ -26,17 +28,19 @@ import {
   type HangLog,
 } from "@workspace/api-client-react";
 
-function formatLogDate(iso: string): string {
-  const d = new Date(iso);
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-}
-
 const TIER_LABELS: Record<string, string> = {
   inner_5: "Inner 5",
   sympathy_15: "Sympathy 15",
   affinity_50: "Affinity 50",
   unranked: "Unranked",
 };
+
+function formatLogDate(iso: string): string {
+  const d = new Date(iso);
+  return d
+    .toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
+    .toUpperCase();
+}
 
 export default function ContactDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -68,11 +72,7 @@ export default function ContactDetailScreen() {
   const handleDelete = () => {
     Alert.alert("Remove contact", `Remove ${contact?.name} from your crew?`, [
       { text: "Cancel", style: "cancel" },
-      {
-        text: "Remove",
-        style: "destructive",
-        onPress: () => deleteMutation.mutate(),
-      },
+      { text: "Remove", style: "destructive", onPress: () => deleteMutation.mutate() },
     ]);
   };
 
@@ -90,7 +90,7 @@ export default function ContactDetailScreen() {
           return;
         }
       } catch {
-        // fall through to URL scheme
+        // fall through
       }
     }
     try {
@@ -105,235 +105,225 @@ export default function ContactDetailScreen() {
     router.push({ pathname: "/hang/new", params: { contactId: contact?.id } });
   };
 
-  const tierColor = contact
-    ? ({ inner_5: colors.inner5, sympathy_15: colors.sympathy15, affinity_50: colors.affinity50, unranked: colors.unranked })[contact.tier] || colors.unranked
-    : colors.unranked;
+  const topPad = Platform.OS === "web" ? 8 : insets.top;
 
   if (isLoading || !contact) {
     return (
-      <View style={[styles.container, styles.center, { backgroundColor: colors.background }]}>
-        <ActivityIndicator color={colors.primary} />
+      <View style={[styles.container, styles.center, { backgroundColor: colors.ink, paddingTop: topPad }]}>
+        <ActivityIndicator color={colors.terracotta} />
       </View>
     );
   }
 
   const daysSince = contact.daysSinceLastHang;
+  const tierLabel = TIER_LABELS[contact.tier] ?? contact.tier;
 
   return (
     <>
-      <Stack.Screen
-        options={{
-          title: contact.name,
-          headerStyle: { backgroundColor: colors.background },
-          headerTintColor: colors.foreground,
-          headerRight: () => (
-            <View style={{ flexDirection: "row", gap: 12, marginRight: 4 }}>
-              <TouchableOpacity onPress={() => router.push(`/contact/${id}/edit`)}>
-                <Feather name="edit-2" size={18} color={colors.foreground} />
-              </TouchableOpacity>
-              <TouchableOpacity onPress={handleDelete}>
-                <Feather name="trash-2" size={18} color={colors.destructive} />
-              </TouchableOpacity>
-            </View>
-          ),
-        }}
-      />
-      <ScrollView
-        style={[styles.container, { backgroundColor: colors.background }]}
-        contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Hero */}
-        <View style={[styles.hero, { backgroundColor: tierColor + "15" }]}>
-          <View style={[styles.avatar, { backgroundColor: tierColor + "30" }]}>
-            <Text style={[styles.initials, { color: tierColor }]}>
-              {contact.name.split(" ").map((n: string) => n[0]).join("").slice(0, 2)}
-            </Text>
-          </View>
-          <View style={[styles.tierBadge, { backgroundColor: tierColor + "22" }]}>
-            <Text style={[styles.tierText, { color: tierColor }]}>{TIER_LABELS[contact.tier]}</Text>
-          </View>
-          {contact.locality === "diaspora" && (
-            <View style={[styles.localityBadge, { backgroundColor: colors.affinity50 + "22" }]}>
-              <Text style={[styles.localityText, { color: colors.affinity50 }]}>diaspora</Text>
-            </View>
-          )}
-        </View>
+      <Stack.Screen options={{ headerShown: false }} />
+      <View style={[styles.container, { backgroundColor: colors.ink, paddingTop: topPad }]}>
+        <StatusBarRow />
 
-        {/* Hall Hours */}
-        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.cardLabel, { color: colors.mutedForeground }]}>HALL HOURS</Text>
-          <HallHoursRuler hours={contact.totalHallHours} showLabel />
-          {daysSince != null && (
-            <Text style={[styles.lastHang, { color: colors.mutedForeground }]}>
-              Last hang: {daysSince} days ago
-            </Text>
-          )}
-        </View>
-
-        {/* Quick actions */}
-        <View style={styles.actions}>
-          {contact.phone && (
-            <>
-              <TouchableOpacity
-                style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
-                onPress={handleSMS}
-              >
-                <Feather name="message-circle" size={20} color={colors.primary} />
-                <Text style={[styles.actionLabel, { color: colors.foreground }]}>Message</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
-                onPress={handleCall}
-              >
-                <Feather name="phone" size={20} color={colors.primary} />
-                <Text style={[styles.actionLabel, { color: colors.foreground }]}>Call</Text>
-              </TouchableOpacity>
-            </>
-          )}
-          <TouchableOpacity
-            style={[styles.actionBtn, { backgroundColor: colors.primary }]}
-            onPress={handlePlanHang}
-          >
-            <Feather name="calendar" size={20} color="#fff" />
-            <Text style={[styles.actionLabel, { color: "#fff" }]}>Plan hang</Text>
+        {/* Header */}
+        <View style={styles.headerRow}>
+          <TouchableOpacity onPress={() => router.back()}>
+            <PT preset="meta" color={colors.stone}>
+              ← Crew
+            </PT>
           </TouchableOpacity>
+          <View style={styles.headerActions}>
+            <TouchableOpacity onPress={() => router.push(`/contact/${id}/edit`)}>
+              <PT preset="meta" color={colors.stone}>
+                Edit
+              </PT>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={handleDelete}>
+              <PT preset="meta" color={colors.terracotta}>
+                Remove
+              </PT>
+            </TouchableOpacity>
+          </View>
         </View>
 
-        {/* Details */}
-        {contact.familyNotes && (
-          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.cardLabel, { color: colors.mutedForeground }]}>FAMILY</Text>
-            <Text style={[styles.cardText, { color: colors.foreground }]}>{contact.familyNotes}</Text>
+        <ScrollView
+          contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Hero */}
+          <View style={styles.hero}>
+            <MonogramTile name={contact.name} size={56} active={contact.tier === "inner_5"} />
+            <PT preset="serifDisplay" style={styles.heroName}>
+              {contact.name.toLowerCase()}.
+            </PT>
+            <PT preset="meta" color={colors.stone}>
+              {tierLabel.toUpperCase()}
+              {contact.locality === "diaspora" ? "  ·  DIASPORA" : ""}
+              {daysSince != null ? `  ·  ${daysSince}D AGO` : ""}
+            </PT>
           </View>
-        )}
 
-        {contact.obsessions && contact.obsessions.length > 0 && (
-          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.cardLabel, { color: colors.mutedForeground }]}>OBSESSIONS</Text>
-            <View style={styles.tags}>
-              {contact.obsessions.map((o: string) => (
-                <View key={o} style={[styles.tag, { backgroundColor: colors.secondary }]}>
-                  <Text style={[styles.tagText, { color: colors.secondaryForeground }]}>{o}</Text>
+          <HairlineDivider />
+
+          {/* Hall hours */}
+          <View style={styles.section}>
+            <PT preset="eyebrow" color={colors.stone}>
+              Hall hours
+            </PT>
+            <View style={styles.rulerWrap}>
+              <HallHoursRuler hours={contact.totalHallHours} showLabel />
+            </View>
+          </View>
+
+          <HairlineDivider />
+
+          {/* Quick actions */}
+          <View style={styles.actionsRow}>
+            {contact.phone && (
+              <>
+                <TouchableOpacity onPress={handleSMS} style={styles.actionBtn}>
+                  <PT preset="cta" color={colors.terracotta}>
+                    Message
+                  </PT>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={handleCall} style={styles.actionBtn}>
+                  <PT preset="cta" color={colors.terracotta}>
+                    Call
+                  </PT>
+                </TouchableOpacity>
+              </>
+            )}
+            <TouchableOpacity onPress={handlePlanHang} style={styles.actionBtn}>
+              <PT preset="cta" color={colors.terracotta}>
+                + plan a hang  →
+              </PT>
+            </TouchableOpacity>
+          </View>
+
+          <HairlineDivider />
+
+          {/* Details */}
+          {contact.familyNotes && (
+            <DetailBlock label="Family">{contact.familyNotes}</DetailBlock>
+          )}
+
+          {contact.obsessions && contact.obsessions.length > 0 && (
+            <View style={styles.section}>
+              <PT preset="eyebrow" color={colors.stone}>
+                Obsessions
+              </PT>
+              <View style={styles.tagsRow}>
+                {contact.obsessions.map((o: string) => (
+                  <PT key={o} preset="serifBody" color={colors.paper} style={styles.tagChip}>
+                    {o.toLowerCase()}
+                  </PT>
+                ))}
+              </View>
+              <HairlineDivider style={{ marginTop: 14 }} />
+            </View>
+          )}
+
+          {contact.notes && <DetailBlock label="Notes">{contact.notes}</DetailBlock>}
+          {contact.howWeMet && <DetailBlock label="How we met">{contact.howWeMet}</DetailBlock>}
+
+          {/* Hang history */}
+          {logs && logs.length > 0 && (
+            <>
+              <View style={styles.section}>
+                <PT preset="eyebrow" color={colors.stone}>
+                  Hang history
+                </PT>
+              </View>
+              {logs.map((log: HangLog) => (
+                <View key={log.id}>
+                  <View style={styles.logRow}>
+                    <View style={{ flex: 1, gap: 4 }}>
+                      <PT preset="serifBody" style={{ fontSize: 17 }}>
+                        {(log.placeName || "hang").toLowerCase()}
+                      </PT>
+                      <PT preset="meta" color={colors.stone}>
+                        {formatLogDate(log.occurredAt)}  ·  {(log.durationMinutes / 60).toFixed(1)}H
+                      </PT>
+                      {log.activityDescription && (
+                        <PT preset="serifItalic" color={colors.stone} style={{ marginTop: 4 }}>
+                          "{log.activityDescription}"
+                        </PT>
+                      )}
+                    </View>
+                  </View>
+                  <HairlineDivider soft />
                 </View>
               ))}
-            </View>
-          </View>
-        )}
-
-        {contact.notes && (
-          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.cardLabel, { color: colors.mutedForeground }]}>NOTES</Text>
-            <Text style={[styles.cardText, { color: colors.foreground }]}>{contact.notes}</Text>
-          </View>
-        )}
-
-        {contact.howWeMet && (
-          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.cardLabel, { color: colors.mutedForeground }]}>HOW WE MET</Text>
-            <Text style={[styles.cardText, { color: colors.foreground }]}>{contact.howWeMet}</Text>
-          </View>
-        )}
-
-        {logs && logs.length > 0 && (
-          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.cardLabel, { color: colors.mutedForeground }]}>HANG HISTORY</Text>
-            {logs.map((log: HangLog) => (
-              <View key={log.id} style={[styles.logRow, { borderBottomColor: colors.border }]}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.logTitle, { color: colors.foreground }]}>
-                    {log.placeName || "Hang"}
-                  </Text>
-                  <Text style={[styles.logMeta, { color: colors.mutedForeground }]}>
-                    {formatLogDate(log.occurredAt)} · {(log.durationMinutes / 60).toFixed(1)}h
-                  </Text>
-                  {log.activityDescription ? (
-                    <Text
-                      style={[styles.logNote, { color: colors.mutedForeground }]}
-                      numberOfLines={2}
-                    >
-                      "{log.activityDescription}"
-                    </Text>
-                  ) : null}
-                </View>
-              </View>
-            ))}
-          </View>
-        )}
-      </ScrollView>
+            </>
+          )}
+        </ScrollView>
+      </View>
     </>
+  );
+}
+
+interface DetailBlockProps {
+  label: string;
+  children: React.ReactNode;
+}
+
+function DetailBlock({ label, children }: DetailBlockProps) {
+  const colors = useColors();
+  return (
+    <View style={styles.section}>
+      <PT preset="eyebrow" color={colors.stone}>
+        {label}
+      </PT>
+      <PT preset="serifBody" style={{ fontSize: 16, lineHeight: 23, marginTop: 6 }}>
+        {String(children)}
+      </PT>
+      <HairlineDivider style={{ marginTop: 14 }} />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
   center: { alignItems: "center", justifyContent: "center" },
+  headerRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 20,
+    paddingTop: 14,
+  },
+  headerActions: { flexDirection: "row", gap: 16 },
   hero: {
     alignItems: "center",
-    paddingVertical: 28,
-    gap: 10,
-    flexDirection: "column",
+    paddingTop: 24,
+    paddingBottom: 20,
+    paddingHorizontal: 20,
+    gap: 12,
   },
-  avatar: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  initials: { fontSize: 28, fontFamily: "Inter_700Bold" },
-  tierBadge: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 20 },
-  tierText: { fontSize: 12, fontFamily: "Inter_600SemiBold", textTransform: "uppercase", letterSpacing: 0.5 },
-  localityBadge: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 20 },
-  localityText: { fontSize: 11, fontFamily: "Inter_500Medium", textTransform: "uppercase", letterSpacing: 0.5 },
-  card: {
-    marginHorizontal: 20,
-    marginBottom: 12,
-    padding: 16,
-    borderRadius: 14,
-    borderWidth: 1,
-    gap: 10,
-  },
-  cardLabel: {
-    fontSize: 11,
-    fontFamily: "Inter_600SemiBold",
-    letterSpacing: 1,
-  },
-  cardText: {
-    fontSize: 14,
-    fontFamily: "Inter_400Regular",
-    lineHeight: 20,
-  },
-  lastHang: { fontSize: 12, fontFamily: "Inter_400Regular" },
-  actions: {
+  heroName: { fontSize: 32, lineHeight: 36, marginTop: 4 },
+  section: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 4 },
+  rulerWrap: { paddingTop: 12, paddingBottom: 12 },
+  actionsRow: {
     flexDirection: "row",
     paddingHorizontal: 20,
-    gap: 10,
-    marginBottom: 16,
+    paddingVertical: 16,
+    gap: 18,
+    flexWrap: "wrap",
   },
-  actionBtn: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingVertical: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  actionLabel: {
-    fontSize: 12,
-    fontFamily: "Inter_600SemiBold",
-  },
-  tags: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  tag: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
-  tagText: { fontSize: 12, fontFamily: "Inter_500Medium" },
-  logRow: {
+  actionBtn: { paddingVertical: 4 },
+  tagsRow: {
     flexDirection: "row",
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    gap: 4,
+    flexWrap: "wrap",
+    gap: 12,
+    marginTop: 8,
   },
-  logTitle: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
-  logMeta: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
-  logNote: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 4, fontStyle: "italic" },
+  tagChip: {
+    fontSize: 15,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "#f4f1e8",
+    paddingBottom: 1,
+  },
+  logRow: {
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+  },
 });
