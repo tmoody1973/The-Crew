@@ -330,6 +330,7 @@ export async function googleConnectionInfo(
 export async function getValidAccessToken(
   userId: number,
   scope: GoogleScope,
+  options: { forceRefresh?: boolean } = {},
 ): Promise<string | null> {
   const row = await readRow(userId, scope);
   if (!row || !row.metadata) return null;
@@ -341,7 +342,8 @@ export async function getValidAccessToken(
     return null;
   }
   // 5-minute skew so callers never get a token that expires mid-flight.
-  if (plain.expiresAt - Date.now() > 5 * 60 * 1000) {
+  // forceRefresh bypasses the cache when an upstream call returned 401.
+  if (!options.forceRefresh && plain.expiresAt - Date.now() > 5 * 60 * 1000) {
     return plain.accessToken;
   }
   const body = new URLSearchParams({
@@ -377,6 +379,28 @@ export async function getValidAccessToken(
     .set({ metadata: newMeta })
     .where(eq(userIntegrations.id, row.id));
   return next.accessToken;
+}
+
+// Wraps a Google API call so that a 401 response triggers exactly one
+// forced token refresh + retry before the error is surfaced. This handles
+// the case where Google revokes/invalidates a token between our pre-flight
+// expiry check and the actual API call (manual revoke, password reset,
+// scope change). Returns the final Response (which may still be non-OK)
+// or null if the user has no credentials for this scope.
+export async function googleApiCall(
+  userId: number,
+  scope: GoogleScope,
+  fn: (accessToken: string) => Promise<Response>,
+): Promise<Response | null> {
+  const token = await getValidAccessToken(userId, scope);
+  if (!token) return null;
+  const first = await fn(token);
+  if (first.status !== 401) return first;
+  // Drain the body so the underlying socket is freed before we retry.
+  try { await first.arrayBuffer(); } catch { /* ignore */ }
+  const refreshed = await getValidAccessToken(userId, scope, { forceRefresh: true });
+  if (!refreshed) return first;
+  return await fn(refreshed);
 }
 
 // Best-effort: revoke at Google so the grant disappears from the user's

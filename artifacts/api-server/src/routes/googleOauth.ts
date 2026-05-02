@@ -8,7 +8,7 @@ import {
   GOOGLE_SCOPES,
   buildAuthorizeUrl,
   exchangeCode,
-  getValidAccessToken,
+  googleApiCall,
   signState,
   storeTokensFromExchange,
   verifyState,
@@ -162,11 +162,6 @@ router.post(
       res.status(400).json({ error: "Hang has no scheduled time yet" });
       return;
     }
-    const accessToken = await getValidAccessToken(userId, "calendar");
-    if (!accessToken) {
-      res.status(400).json({ error: "Google Calendar is not connected" });
-      return;
-    }
     const start = new Date(hang.scheduledAt);
     const end = new Date(
       start.getTime() + (hang.durationMinutes ?? 90) * 60 * 1000,
@@ -183,17 +178,23 @@ router.post(
       start: { dateTime: start.toISOString() },
       end: { dateTime: end.toISOString() },
     };
-    const r = await fetch(
-      "https://www.googleapis.com/calendar/v3/calendars/primary/events",
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          "content-type": "application/json",
+    const r = await googleApiCall(userId, "calendar", (accessToken) =>
+      fetch(
+        "https://www.googleapis.com/calendar/v3/calendars/primary/events",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            "content-type": "application/json",
+          },
+          body: JSON.stringify(event),
         },
-        body: JSON.stringify(event),
-      },
+      ),
     );
+    if (!r) {
+      res.status(400).json({ error: "Google Calendar is not connected" });
+      return;
+    }
     if (!r.ok) {
       const txt = await r.text();
       logger.warn({ status: r.status, body: txt }, "Google Calendar API error");
@@ -243,11 +244,6 @@ router.post(
       res.status(400).json({ error: "Contact has no email address on file" });
       return;
     }
-    const accessToken = await getValidAccessToken(userId, "gmail");
-    if (!accessToken) {
-      res.status(400).json({ error: "Gmail is not connected" });
-      return;
-    }
     const subject = "Want to hang?";
     const body =
       inv.messageText ??
@@ -264,17 +260,23 @@ router.post(
       .replace(/\+/g, "-")
       .replace(/\//g, "_")
       .replace(/=+$/, "");
-    const r = await fetch(
-      "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          "content-type": "application/json",
+    const r = await googleApiCall(userId, "gmail", (accessToken) =>
+      fetch(
+        "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({ raw: encoded }),
         },
-        body: JSON.stringify({ raw: encoded }),
-      },
+      ),
     );
+    if (!r) {
+      res.status(400).json({ error: "Gmail is not connected" });
+      return;
+    }
     if (!r.ok) {
       const txt = await r.text();
       logger.warn({ status: r.status, body: txt }, "Gmail API error");
@@ -300,20 +302,21 @@ router.get(
   requireAuth,
   async (req, res) => {
     const userId = getUserId(req);
-    const accessToken = await getValidAccessToken(userId, "contacts");
-    if (!accessToken) {
-      res.status(400).json({ error: "Google Contacts is not connected" });
-      return;
-    }
     const params = new URLSearchParams({
       pageSize: "200",
       personFields: "names,emailAddresses,phoneNumbers",
       sortOrder: "FIRST_NAME_ASCENDING",
     });
-    const r = await fetch(
-      `https://people.googleapis.com/v1/people/me/connections?${params.toString()}`,
-      { headers: { Authorization: `Bearer ${accessToken}` } },
+    const r = await googleApiCall(userId, "contacts", (accessToken) =>
+      fetch(
+        `https://people.googleapis.com/v1/people/me/connections?${params.toString()}`,
+        { headers: { Authorization: `Bearer ${accessToken}` } },
+      ),
     );
+    if (!r) {
+      res.status(400).json({ error: "Google Contacts is not connected" });
+      return;
+    }
     if (!r.ok) {
       const txt = await r.text();
       logger.warn({ status: r.status, body: txt }, "Google People API error");
