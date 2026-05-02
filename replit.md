@@ -1,27 +1,119 @@
-# Workspace
+# The Crew — Personal CRM for Adult Friendships
 
-## Overview
+A friendship operating system for adults, built for the Replit 10 Buildathon. Primary user: Tarik Moody, 53, Milwaukee.
 
-pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
+## Architecture
 
-## Stack
+**Monorepo** managed by pnpm with the following packages:
 
-- **Monorepo tool**: pnpm workspaces
-- **Node.js version**: 24
-- **Package manager**: pnpm
-- **TypeScript version**: 5.9
-- **API framework**: Express 5
-- **Database**: PostgreSQL + Drizzle ORM
-- **Validation**: Zod (`zod/v4`), `drizzle-zod`
-- **API codegen**: Orval (from OpenAPI spec)
-- **Build**: esbuild (CJS bundle)
+### Artifacts
+- `artifacts/api-server` — Express 5 + Drizzle ORM + Postgres REST API (port 8080)
+- `artifacts/mobile` — Expo + React Native app (port 18115)
+- `artifacts/mockup-sandbox` — Vite component preview server
 
-## Key Commands
+### Shared Libraries
+- `lib/db` — Drizzle schema + Postgres client
+- `lib/api-spec` — OpenAPI spec + Orval codegen config
+- `lib/api-client-react` — Generated TanStack Query hooks
+- `lib/api-zod` — Generated Zod schemas
+- `lib/integrations-anthropic-ai` — Anthropic Claude client (via Replit AI Integrations proxy)
 
-- `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- `pnpm --filter @workspace/api-server run dev` — run API server locally
+## Database Schema (lib/db/src/schema/crew.ts)
 
-See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.
+5 tables:
+- `users` — app user (Tarik Moody, id=1, hardcoded)
+- `contacts` — friends with tier, locality, Hall hours, last hang date
+- `hangs` — planned hangouts with venue, time, vibe
+- `invitations` — per-contact invite with RSVP token + status
+- `hang_logs` — individual hang history per contact
+
+## Key Features
+
+### Hall Hours (Hall-hour friendship math)
+- Thresholds: 50h (casual), 90h (friend), 200h (close)
+- `totalHallHours` stored as integer (raw hours × 10 for decimal precision)
+- `HallHoursRuler` component shows fill bar + gain animation after recap
+
+### Dunbar Tiers
+- `inner_5` — closest friends (drift threshold: 21 days)
+- `sympathy_15` — good friends (45 days)
+- `affinity_50` — acquaintances worth keeping (90 days)
+- `unranked` — recently added
+
+### Locality
+- `local` — Milwaukee area
+- `diaspora` — out-of-town (shown with blue dot + "diaspora" tag)
+
+### Hang Flow
+1. New Hang wizard (4 steps: crew, place, time, review)
+2. Create hang → POST /api/hangs (auto-creates invitations)
+3. Generate invites → POST /api/claude/generate-invites (Claude-powered, personalized per contact)
+4. Edit + send via SMS
+5. Recap → POST /api/hangs/:id/recap (logs Hall hours for all attendees)
+
+### Milwaukee Venue Corpus
+25 Milwaukee venues scored for talk-friendliness (0-100).
+Top venues: Boswell Books (94), Lake Park (92), Pilcrow Coffee (91), Niwa (90), Coffee Makes You Black (89).
+Categories: cafe, bar, brewery, bookstore, record-shop, outdoor, restaurant, community.
+
+## API Routes
+
+- `GET /api/contacts` — list all contacts
+- `POST /api/contacts` — create contact
+- `GET /api/contacts/:id` — get contact detail
+- `PATCH /api/contacts/:id` — update contact
+- `DELETE /api/contacts/:id` — delete contact
+- `GET /api/contacts/:id/logs` — hang history
+- `GET /api/hangs` — list all hangs (with invitations)
+- `POST /api/hangs` — create hang
+- `GET /api/hangs/:id` — get hang detail
+- `PATCH /api/hangs/:id` — update hang
+- `POST /api/hangs/:id/recap` — log Hall hours after hang
+- `GET /api/invitations/:token` — public RSVP page data
+- `POST /api/invitations/:token/rsvp` — submit RSVP
+- `PATCH /api/invitations/:id/message` — update invite text
+- `GET /api/venues` — list all 25 Milwaukee venues
+- `GET /api/venues/suggest` — top-scored venues (with optional category filter)
+- `POST /api/claude/generate-invites` — Claude-generated personalized invites
+- `POST /api/claude/score-venue` — Claude venue scoring
+- `POST /api/claude/resolve-conflict` — Claude RSVP conflict resolution
+- `POST /api/seed/demo` — seed Tarik + 4 demo contacts
+
+## Mobile Screens
+
+- `(tabs)/index.tsx` — Crew tab: contacts sorted by drift/tier/hours/name
+- `(tabs)/hangs.tsx` — Hangs tab: upcoming + past hangs
+- `(tabs)/venues.tsx` — Places tab: Milwaukee venues with category filter
+- `(tabs)/settings.tsx` — Settings: user card, integrations matrix, demo seed
+- `contact/[id].tsx` — Contact detail with Hall Hours Ruler, quick actions
+- `contact/[id]/edit.tsx` — Edit contact
+- `contact/new.tsx` — New contact form
+- `hang/[id].tsx` — Hang detail with Claude invite generation
+- `hang/[id]/recap.tsx` — Hang recap: log Hall hours + memory note
+- `hang/new.tsx` — New hang wizard (4 steps)
+
+## Key Components
+
+- `HallHoursRuler` — animated progress bar with threshold ticks
+- `ContactCard` — compact card with tier color, drift dot, obsessions
+- `VenueCard` — venue card with score badge, tags, rationale
+- `InviteCard` — editable invite text with send button
+
+## Environment Variables Required
+
+- `DATABASE_URL` — Postgres connection string
+- `AI_INTEGRATIONS_ANTHROPIC_BASE_URL` — Replit AI Integrations proxy URL
+- `AI_INTEGRATIONS_ANTHROPIC_API_KEY` — Replit AI Integrations key
+- `EXPO_PUBLIC_DOMAIN` — set automatically in dev script
+
+## Design System
+
+- Primary / accent: terracotta `#C45E3C`
+- Background: warm off-white `#F5F2EE`
+- Typography: Inter (400/500/600/700)
+- Radius: 12px cards
+- Tier colors: inner5=terracotta, sympathy15=sage, affinity50=slate, unranked=warm gray
+
+## Anthropic Model
+
+`claude-sonnet-4-6` (do NOT use claude-opus-4-7 — does not support temperature params)

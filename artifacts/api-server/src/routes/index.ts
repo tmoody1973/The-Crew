@@ -1,8 +1,22 @@
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
+import contactsRouter from "./contacts";
+import hangsRouter from "./hangs";
+import invitationsRouter from "./invitations";
+import venuesRouter from "./venues";
+import hangLogsRouter from "./hangLogs";
+import claudeRouter from "./claude";
+import seedRouter from "./seed";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(contactsRouter);
+router.use(hangsRouter);
+router.use(invitationsRouter);
+router.use(venuesRouter);
+router.use(hangLogsRouter);
+router.use(claudeRouter);
+router.use(seedRouter);
 
 export default router;

@@ -3,20 +3,31 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: The Crew — personal CRM API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: contacts
+    description: Contact management
+  - name: hangs
+    description: Hang planning and tracking
+  - name: invitations
+    description: Invitation management
+  - name: hangLogs
+    description: Hall-hours logging
+  - name: venues
+    description: Milwaukee venue scoring
+  - name: claude
+    description: Claude AI operations
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +35,474 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ── Contacts ──────────────────────────────────────────────────────────────
+  /contacts:
+    get:
+      operationId: listContacts
+      tags: [contacts]
+      summary: List all contacts
+      responses:
+        "200":
+          description: List of contacts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Contact"
+    post:
+      operationId: createContact
+      tags: [contacts]
+      summary: Create a contact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateContactBody"
+      responses:
+        "201":
+          description: Created contact
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contact"
+
+  /contacts/{id}:
+    get:
+      operationId: getContact
+      tags: [contacts]
+      summary: Get a contact
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Contact
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contact"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    patch:
+      operationId: updateContact
+      tags: [contacts]
+      summary: Update a contact
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateContactBody"
+      responses:
+        "200":
+          description: Updated contact
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contact"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    delete:
+      operationId: deleteContact
+      tags: [contacts]
+      summary: Delete a contact
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /contacts/{id}/logs:
+    get:
+      operationId: listContactLogs
+      tags: [contacts]
+      summary: Get hang logs for a contact
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Hang logs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HangLog"
+
+  # ── Hangs ─────────────────────────────────────────────────────────────────
+  /hangs:
+    get:
+      operationId: listHangs
+      tags: [hangs]
+      summary: List all hangs
+      responses:
+        "200":
+          description: List of hangs with invitations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HangWithInvitations"
+    post:
+      operationId: createHang
+      tags: [hangs]
+      summary: Create a hang
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateHangBody"
+      responses:
+        "201":
+          description: Created hang
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Hang"
+
+  /hangs/{id}:
+    get:
+      operationId: getHang
+      tags: [hangs]
+      summary: Get a hang with invitations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Hang with invitations
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HangWithInvitations"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    patch:
+      operationId: updateHang
+      tags: [hangs]
+      summary: Update a hang
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateHangBody"
+      responses:
+        "200":
+          description: Updated hang
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Hang"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /hangs/{id}/recap:
+    post:
+      operationId: submitHangRecap
+      tags: [hangs]
+      summary: Submit hang recap and log Hall hours
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HangRecapBody"
+      responses:
+        "200":
+          description: Hang recap result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HangRecapResult"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  # ── Invitations ───────────────────────────────────────────────────────────
+  /invitations:
+    post:
+      operationId: createInvitation
+      tags: [invitations]
+      summary: Create an invitation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInvitationBody"
+      responses:
+        "201":
+          description: Created invitation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invitation"
+
+  /invitations/{token}:
+    get:
+      operationId: getInvitationByToken
+      tags: [invitations]
+      summary: Get invitation by RSVP token (public)
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Invitation with hang and contact info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicInvitation"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /invitations/{token}/rsvp:
+    post:
+      operationId: submitRsvp
+      tags: [invitations]
+      summary: Submit RSVP response
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RsvpBody"
+      responses:
+        "200":
+          description: Updated invitation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invitation"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /invitations/{id}/message:
+    patch:
+      operationId: updateInvitationMessage
+      tags: [invitations]
+      summary: Update invitation message text
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMessageBody"
+      responses:
+        "200":
+          description: Updated invitation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invitation"
+
+  # ── HangLogs ──────────────────────────────────────────────────────────────
+  /hang-logs:
+    post:
+      operationId: createHangLog
+      tags: [hangLogs]
+      summary: Log a hang (add Hall hours)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateHangLogBody"
+      responses:
+        "201":
+          description: Created hang log
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HangLog"
+
+  # ── Venues ────────────────────────────────────────────────────────────────
+  /venues:
+    get:
+      operationId: listVenues
+      tags: [venues]
+      summary: List Milwaukee venues with talk-friendliness scores
+      responses:
+        "200":
+          description: Venue list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Venue"
+
+  /venues/suggest:
+    get:
+      operationId: suggestVenues
+      tags: [venues]
+      summary: Get top talk-friendly venue suggestions
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 5
+        - name: category
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Suggested venues
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Venue"
+
+  # ── Claude ────────────────────────────────────────────────────────────────
+  /claude/generate-invites:
+    post:
+      operationId: generateInvites
+      tags: [claude]
+      summary: Generate personalized invite messages for a hang
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateInvitesBody"
+      responses:
+        "200":
+          description: Generated invite messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GeneratedInvite"
+
+  /claude/score-venue:
+    post:
+      operationId: scoreVenue
+      tags: [claude]
+      summary: Score a venue for talk-friendliness
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScoreVenueBody"
+      responses:
+        "200":
+          description: Venue score
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VenueScore"
+
+  /claude/resolve-conflict:
+    post:
+      operationId: resolveConflict
+      tags: [claude]
+      summary: Suggest conflict resolution for RSVP alternates
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResolveConflictBody"
+      responses:
+        "200":
+          description: Conflict resolution suggestion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConflictResolution"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +513,741 @@ components:
       required:
         - status
 
+    ApiError:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    # ── Contact schemas ──────────────────────────────────────────────────────
+    Contact:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        name:
+          type: string
+        photoUrl:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+        preferredChannel:
+          type: string
+          enum: [sms, email, phone, copy]
+        tier:
+          type: string
+          enum: [inner_5, sympathy_15, affinity_50, unranked]
+        locality:
+          type: string
+          enum: [local, diaspora]
+        city:
+          type: string
+          nullable: true
+        address:
+          type: string
+          nullable: true
+        howWeMet:
+          type: string
+          nullable: true
+        familyNotes:
+          type: string
+          nullable: true
+        obsessions:
+          type: array
+          items:
+            type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        birthday:
+          type: string
+          nullable: true
+        totalHallHours:
+          type: integer
+        lastHangAt:
+          type: string
+          format: date-time
+          nullable: true
+        daysSinceLastHang:
+          type: integer
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - userId
+        - name
+        - tier
+        - locality
+        - totalHallHours
+        - createdAt
+
+    CreateContactBody:
+      type: object
+      properties:
+        userId:
+          type: integer
+        name:
+          type: string
+        photoUrl:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        preferredChannel:
+          type: string
+          enum: [sms, email, phone, copy]
+        tier:
+          type: string
+          enum: [inner_5, sympathy_15, affinity_50, unranked]
+        locality:
+          type: string
+          enum: [local, diaspora]
+        city:
+          type: string
+        howWeMet:
+          type: string
+        familyNotes:
+          type: string
+        obsessions:
+          type: array
+          items:
+            type: string
+        notes:
+          type: string
+        birthday:
+          type: string
+      required:
+        - userId
+        - name
+
+    UpdateContactBody:
+      type: object
+      properties:
+        name:
+          type: string
+        photoUrl:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        preferredChannel:
+          type: string
+          enum: [sms, email, phone, copy]
+        tier:
+          type: string
+          enum: [inner_5, sympathy_15, affinity_50, unranked]
+        locality:
+          type: string
+          enum: [local, diaspora]
+        city:
+          type: string
+        howWeMet:
+          type: string
+        familyNotes:
+          type: string
+        obsessions:
+          type: array
+          items:
+            type: string
+        notes:
+          type: string
+        birthday:
+          type: string
+
+    # ── Hang schemas ─────────────────────────────────────────────────────────
+    Hang:
+      type: object
+      properties:
+        id:
+          type: integer
+        hostUserId:
+          type: integer
+        placeName:
+          type: string
+          nullable: true
+        placeAddress:
+          type: string
+          nullable: true
+        placeId:
+          type: string
+          nullable: true
+        placeKind:
+          type: string
+          enum: [suggested, searched, home, custom]
+          nullable: true
+        scheduledAt:
+          type: string
+          format: date-time
+          nullable: true
+        durationMinutes:
+          type: integer
+          nullable: true
+        vibe:
+          type: string
+          enum: [chill, activity, catch_up, celebration]
+          nullable: true
+        status:
+          type: string
+          enum: [draft, sent, confirmed, completed, cancelled]
+        recapPhotoUrl:
+          type: string
+          nullable: true
+        recapNote:
+          type: string
+          nullable: true
+        recappedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - hostUserId
+        - status
+        - createdAt
+
+    HangWithInvitations:
+      type: object
+      properties:
+        id:
+          type: integer
+        hostUserId:
+          type: integer
+        placeName:
+          type: string
+          nullable: true
+        placeAddress:
+          type: string
+          nullable: true
+        placeId:
+          type: string
+          nullable: true
+        placeKind:
+          type: string
+          enum: [suggested, searched, home, custom]
+          nullable: true
+        scheduledAt:
+          type: string
+          format: date-time
+          nullable: true
+        durationMinutes:
+          type: integer
+          nullable: true
+        vibe:
+          type: string
+          enum: [chill, activity, catch_up, celebration]
+          nullable: true
+        status:
+          type: string
+          enum: [draft, sent, confirmed, completed, cancelled]
+        recapPhotoUrl:
+          type: string
+          nullable: true
+        recapNote:
+          type: string
+          nullable: true
+        recappedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        invitations:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvitationWithContact"
+      required:
+        - id
+        - hostUserId
+        - status
+        - createdAt
+        - invitations
+
+    CreateHangBody:
+      type: object
+      properties:
+        hostUserId:
+          type: integer
+        contactIds:
+          type: array
+          items:
+            type: integer
+        placeName:
+          type: string
+        placeAddress:
+          type: string
+        placeId:
+          type: string
+        placeKind:
+          type: string
+          enum: [suggested, searched, home, custom]
+        scheduledAt:
+          type: string
+          format: date-time
+        durationMinutes:
+          type: integer
+        vibe:
+          type: string
+          enum: [chill, activity, catch_up, celebration]
+      required:
+        - hostUserId
+        - contactIds
+
+    UpdateHangBody:
+      type: object
+      properties:
+        placeName:
+          type: string
+        placeAddress:
+          type: string
+        placeId:
+          type: string
+        placeKind:
+          type: string
+          enum: [suggested, searched, home, custom]
+        scheduledAt:
+          type: string
+          format: date-time
+        durationMinutes:
+          type: integer
+        vibe:
+          type: string
+          enum: [chill, activity, catch_up, celebration]
+        status:
+          type: string
+          enum: [draft, sent, confirmed, completed, cancelled]
+
+    HangRecapBody:
+      type: object
+      properties:
+        recapNote:
+          type: string
+        recapPhotoUrl:
+          type: string
+        durationMinutes:
+          type: integer
+      required:
+        - durationMinutes
+
+    HangRecapResult:
+      type: object
+      properties:
+        hang:
+          $ref: "#/components/schemas/Hang"
+        updatedContacts:
+          type: array
+          items:
+            $ref: "#/components/schemas/HallHoursUpdate"
+      required:
+        - hang
+        - updatedContacts
+
+    HallHoursUpdate:
+      type: object
+      properties:
+        contactId:
+          type: integer
+        contactName:
+          type: string
+        previousHours:
+          type: integer
+        newHours:
+          type: integer
+        hoursAdded:
+          type: number
+      required:
+        - contactId
+        - contactName
+        - previousHours
+        - newHours
+        - hoursAdded
+
+    # ── Invitation schemas ───────────────────────────────────────────────────
+    Invitation:
+      type: object
+      properties:
+        id:
+          type: integer
+        hangId:
+          type: integer
+        contactId:
+          type: integer
+        messageText:
+          type: string
+          nullable: true
+        channel:
+          type: string
+          enum: [sms, email, phone, copy]
+        rsvpToken:
+          type: string
+        status:
+          type: string
+          enum: [drafted, sent, yes, no, maybe, proposed_other]
+        proposedAlternate:
+          type: string
+          nullable: true
+        respondedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - hangId
+        - contactId
+        - rsvpToken
+        - status
+        - createdAt
+
+    InvitationWithContact:
+      type: object
+      properties:
+        id:
+          type: integer
+        hangId:
+          type: integer
+        contactId:
+          type: integer
+        messageText:
+          type: string
+          nullable: true
+        channel:
+          type: string
+          enum: [sms, email, phone, copy]
+        rsvpToken:
+          type: string
+        status:
+          type: string
+          enum: [drafted, sent, yes, no, maybe, proposed_other]
+        proposedAlternate:
+          type: string
+          nullable: true
+        respondedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        contact:
+          $ref: "#/components/schemas/Contact"
+      required:
+        - id
+        - hangId
+        - contactId
+        - rsvpToken
+        - status
+        - createdAt
+        - contact
+
+    PublicInvitation:
+      type: object
+      properties:
+        id:
+          type: integer
+        rsvpToken:
+          type: string
+        messageText:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [drafted, sent, yes, no, maybe, proposed_other]
+        proposedAlternate:
+          type: string
+          nullable: true
+        hostName:
+          type: string
+          nullable: true
+        placeName:
+          type: string
+          nullable: true
+        placeAddress:
+          type: string
+          nullable: true
+        scheduledAt:
+          type: string
+          format: date-time
+          nullable: true
+        durationMinutes:
+          type: integer
+          nullable: true
+        vibe:
+          type: string
+          nullable: true
+      required:
+        - id
+        - rsvpToken
+        - status
+
+    CreateInvitationBody:
+      type: object
+      properties:
+        hangId:
+          type: integer
+        contactId:
+          type: integer
+        messageText:
+          type: string
+        channel:
+          type: string
+          enum: [sms, email, phone, copy]
+      required:
+        - hangId
+        - contactId
+
+    RsvpBody:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [yes, no, maybe, proposed_other]
+        proposedAlternate:
+          type: string
+      required:
+        - status
+
+    UpdateMessageBody:
+      type: object
+      properties:
+        messageText:
+          type: string
+      required:
+        - messageText
+
+    # ── HangLog schemas ──────────────────────────────────────────────────────
+    HangLog:
+      type: object
+      properties:
+        id:
+          type: integer
+        contactId:
+          type: integer
+        occurredAt:
+          type: string
+          format: date-time
+        durationMinutes:
+          type: integer
+        placeName:
+          type: string
+          nullable: true
+        activityDescription:
+          type: string
+          nullable: true
+        wasInPerson:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - contactId
+        - occurredAt
+        - durationMinutes
+        - wasInPerson
+        - createdAt
+
+    CreateHangLogBody:
+      type: object
+      properties:
+        contactId:
+          type: integer
+        occurredAt:
+          type: string
+          format: date-time
+        durationMinutes:
+          type: integer
+        placeName:
+          type: string
+        activityDescription:
+          type: string
+        wasInPerson:
+          type: boolean
+      required:
+        - contactId
+        - durationMinutes
+
+    # ── Venue schemas ─────────────────────────────────────────────────────────
+    Venue:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        address:
+          type: string
+        category:
+          type: string
+        talkFriendlinessScore:
+          type: integer
+        rationale:
+          type: string
+        bestTime:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        hours:
+          type: string
+          nullable: true
+        googlePlaceId:
+          type: string
+          nullable: true
+      required:
+        - id
+        - name
+        - address
+        - category
+        - talkFriendlinessScore
+        - rationale
+        - bestTime
+        - tags
+
+    # ── Claude schemas ────────────────────────────────────────────────────────
+    GenerateInvitesBody:
+      type: object
+      properties:
+        hangId:
+          type: integer
+        hostName:
+          type: string
+        invitations:
+          type: array
+          items:
+            $ref: "#/components/schemas/InviteContext"
+        placeName:
+          type: string
+        scheduledAt:
+          type: string
+          format: date-time
+        durationMinutes:
+          type: integer
+        vibe:
+          type: string
+      required:
+        - hangId
+        - hostName
+        - invitations
+
+    InviteContext:
+      type: object
+      properties:
+        invitationId:
+          type: integer
+        contactId:
+          type: integer
+        contactName:
+          type: string
+        daysSinceLastHang:
+          type: integer
+          nullable: true
+        familyNotes:
+          type: string
+          nullable: true
+        obsessions:
+          type: array
+          items:
+            type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        hallHours:
+          type: integer
+      required:
+        - invitationId
+        - contactId
+        - contactName
+        - hallHours
+
+    GeneratedInvite:
+      type: object
+      properties:
+        invitationId:
+          type: integer
+        contactId:
+          type: integer
+        messageText:
+          type: string
+      required:
+        - invitationId
+        - contactId
+        - messageText
+
+    ScoreVenueBody:
+      type: object
+      properties:
+        name:
+          type: string
+        reviews:
+          type: string
+        hours:
+          type: string
+      required:
+        - name
+
+    VenueScore:
+      type: object
+      properties:
+        score:
+          type: integer
+        rationale:
+          type: string
+        bestTime:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+      required:
+        - score
+        - rationale
+        - bestTime
+        - tags
+
+    ResolveConflictBody:
+      type: object
+      properties:
+        originalTime:
+          type: string
+        alternateProposals:
+          type: array
+          items:
+            type: string
+        placeName:
+          type: string
+      required:
+        - originalTime
+        - alternateProposals
+
+    ConflictResolution:
+      type: object
+      properties:
+        suggestion:
+          type: string
+        reasoning:
+          type: string
+      required:
+        - suggestion
+        - reasoning
