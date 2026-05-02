@@ -45,6 +45,7 @@ import type {
   ResolveConflictBody,
   RsvpBody,
   ScoreVenueBody,
+  SearchVenuesParams,
   SuggestVenuesParams,
   UpdateContactBody,
   UpdateHangBody,
@@ -53,6 +54,7 @@ import type {
   UpdateMessageBody,
   Venue,
   VenueScore,
+  VenueSearchResult,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -2736,6 +2738,100 @@ export function useSuggestVenues<
   },
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getSuggestVenuesQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Search venues by name (Google Places when configured, falls back to local Milwaukee corpus)
+ */
+export const getSearchVenuesUrl = (params: SearchVenuesParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/venues/search?${stringifiedParams}`
+    : `/api/venues/search`;
+};
+
+export const searchVenues = async (
+  params: SearchVenuesParams,
+  options?: RequestInit,
+): Promise<VenueSearchResult[]> => {
+  return customFetch<VenueSearchResult[]>(getSearchVenuesUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getSearchVenuesQueryKey = (params?: SearchVenuesParams) => {
+  return [`/api/venues/search`, ...(params ? [params] : [])] as const;
+};
+
+export const getSearchVenuesQueryOptions = <
+  TData = Awaited<ReturnType<typeof searchVenues>>,
+  TError = ErrorType<unknown>,
+>(
+  params: SearchVenuesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof searchVenues>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getSearchVenuesQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof searchVenues>>> = ({
+    signal,
+  }) => searchVenues(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof searchVenues>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type SearchVenuesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof searchVenues>>
+>;
+export type SearchVenuesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Search venues by name (Google Places when configured, falls back to local Milwaukee corpus)
+ */
+
+export function useSearchVenues<
+  TData = Awaited<ReturnType<typeof searchVenues>>,
+  TError = ErrorType<unknown>,
+>(
+  params: SearchVenuesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof searchVenues>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getSearchVenuesQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

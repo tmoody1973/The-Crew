@@ -731,6 +731,35 @@ paths:
                 items:
                   $ref: "#/components/schemas/Venue"
 
+  /venues/search:
+    get:
+      operationId: searchVenues
+      tags: [venues]
+      summary: Search venues by name (Google Places when configured, falls back to local Milwaukee corpus)
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: lat
+          in: query
+          schema:
+            type: number
+        - name: lng
+          in: query
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Matching venues
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VenueSearchResult"
+
   # ── Claude ────────────────────────────────────────────────────────────────
   /claude/generate-invites:
     post:
@@ -1538,6 +1567,33 @@ components:
         - rationale
         - bestTime
         - tags
+
+    VenueSearchResult:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        address:
+          type: string
+        category:
+          type: string
+        source:
+          type: string
+          enum: [google_places, milwaukee_corpus]
+        rating:
+          type: number
+          nullable: true
+        ratingsCount:
+          type: integer
+          nullable: true
+      required:
+        - id
+        - name
+        - address
+        - category
+        - source
 
     # ── Claude schemas ────────────────────────────────────────────────────────
     GenerateInvitesBody:

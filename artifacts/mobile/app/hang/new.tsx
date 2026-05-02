@@ -18,7 +18,14 @@ import * as Haptics from "expo-haptics";
 
 import { useColors } from "@/hooks/useColors";
 import { useAppContext } from "@/context/AppContext";
-import { listContacts, createHang, listVenues, generateHangInvites, getHang } from "@workspace/api-client-react";
+import {
+  listContacts,
+  createHang,
+  listVenues,
+  searchVenues,
+  generateHangInvites,
+  getHang,
+} from "@workspace/api-client-react";
 import type { Contact } from "@workspace/api-client-react";
 import { VenueCard, type VenueSummary } from "@/components/VenueCard";
 
@@ -81,6 +88,22 @@ export default function NewHangScreen() {
     enabled: step === "place",
   });
 
+  // Debounced query to /venues/search — hits Google Places when the API key
+  // is set, otherwise falls back to the local Milwaukee corpus on the server.
+  // Only fires when the user has typed something so we don't spam the API on
+  // every keystroke.
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  React.useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(venueQuery.trim()), 300);
+    return () => clearTimeout(t);
+  }, [venueQuery]);
+
+  const { data: searchResults, isFetching: searching } = useQuery({
+    queryKey: ["venues-search", debouncedQuery],
+    queryFn: () => searchVenues({ q: debouncedQuery }),
+    enabled: step === "place" && placeKind === "suggested" && debouncedQuery.length >= 2,
+  });
+
   const createMutation = useMutation({
     mutationFn: async (body: Parameters<typeof createHang>[0]) => {
       const hang = await createHang(body);
@@ -106,14 +129,34 @@ export default function NewHangScreen() {
 
   const filteredVenues = useMemo(() => {
     const q = venueQuery.trim().toLowerCase();
+    // Empty query: show top corpus suggestions (sorted by score on the server).
     if (!q) return allVenues.slice(0, 8);
+    // With a query: prefer the server-side search results (Google Places
+    // when configured, corpus fallback otherwise). Map the search shape onto
+    // VenueSummary so the existing VenueCard renders consistently.
+    const serverHits: VenueSummary[] = (searchResults ?? []).map((r) => ({
+      id: r.id,
+      name: r.name,
+      address: r.address,
+      category: r.category,
+      talkFriendlinessScore:
+        // Local corpus rows already include their score; for Google Places we
+        // don't have one yet, so leave it 0 (the card hides the badge).
+        allVenues.find((v) => v.id === r.id)?.talkFriendlinessScore ?? 0,
+      rationale: allVenues.find((v) => v.id === r.id)?.rationale ?? "",
+      bestTime: allVenues.find((v) => v.id === r.id)?.bestTime ?? "",
+      tags: allVenues.find((v) => v.id === r.id)?.tags ?? [],
+    }));
+    if (serverHits.length > 0) return serverHits;
+    // While the search is in flight, fall back to the local corpus filter so
+    // the user still sees something instead of an empty list.
     return allVenues.filter(
       (v) =>
         v.name.toLowerCase().includes(q) ||
         (v.address ?? "").toLowerCase().includes(q) ||
         (v.category ?? "").toLowerCase().includes(q),
     );
-  }, [allVenues, venueQuery]);
+  }, [allVenues, venueQuery, searchResults]);
 
   const toggleContact = (id: number) => {
     setSelectedContactIds((prev) =>
@@ -315,7 +358,7 @@ export default function NewHangScreen() {
                     <TextInput
                       value={venueQuery}
                       onChangeText={setVenueQuery}
-                      placeholder="Search Milwaukee venues by name, area, or category"
+                      placeholder="Search venues (powered by Google Places)"
                       placeholderTextColor={colors.mutedForeground}
                       style={[styles.searchInput, { color: colors.foreground }]}
                       autoCorrect={false}
@@ -327,7 +370,7 @@ export default function NewHangScreen() {
                     ) : null}
                   </View>
 
-                  {loadingVenues ? (
+                  {loadingVenues || (searching && filteredVenues.length === 0) ? (
                     <ActivityIndicator color={colors.primary} style={{ marginTop: 20 }} />
                   ) : filteredVenues.length === 0 ? (
                     <Text style={[styles.emptyVenues, { color: colors.mutedForeground }]}>

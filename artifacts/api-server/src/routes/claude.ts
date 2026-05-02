@@ -25,27 +25,41 @@ router.post("/claude/generate-invites", requireAuth, async (req, res) => {
   const results = [];
 
   for (const ctx of inviteContexts) {
-    const { invitationId, contactId, contactName, daysSinceLastHang, familyNotes, obsessions, notes, hallHours } = ctx;
+    const {
+      invitationId,
+      contactId,
+      contactName,
+      daysSinceLastHang,
+      familyNotes,
+      obsessions: _obsessions,
+      notes,
+      hallHours: _hallHours,
+      lastPlace,
+      lastActivity,
+    } = ctx as {
+      invitationId?: number;
+      contactId: number;
+      contactName: string;
+      daysSinceLastHang?: number;
+      familyNotes?: string;
+      obsessions?: string[];
+      notes?: string;
+      hallHours?: number;
+      lastPlace?: string;
+      lastActivity?: string;
+    };
 
-    const prompt = `You are writing a 1:1 SMS invite from ${hostName} to ${contactName}.
-
-Constraints:
-- 2-3 lines max.
-- Warm but not corny.
-- Reference one specific shared detail from their history if appropriate.
-- End with a clear ask (Yes/No or similar).
-- No quotes around the message. Output the message text only.
-
-Context:
-- Days since last hangout: ${daysSinceLastHang ?? "unknown"}
-- Hall hours together: ${hallHours} (a measure of friendship depth)
-- Notes about this person: ${notes || "none"}
-- Their family/partner info if known: ${familyNotes || "none"}
-- Shared interests/obsessions: ${obsessions?.join(", ") || "none noted"}
-- The plan: ${placeName || "somewhere good"} on ${dateStr}, ${durationMinutes || 90} minutes
-- The vibe: ${vibe || "chill"}
-
-Output the message text only. No preamble, no quotes.`;
+    // Hardcoded prompt template per spec — do not paraphrase.
+    const prompt =
+      `You are writing a 1:1 SMS invite from ${hostName} to ${contactName}.\n` +
+      `Constraints: 2-3 lines max. Warm but not corny. Reference one specific shared detail from history if appropriate. End with a clear ask.\n` +
+      `Context: Days since last hangout: ${daysSinceLastHang ?? "unknown"}. ` +
+      `Last hangout: ${lastPlace ?? "unknown"}, ${lastActivity ?? "unknown"}. ` +
+      `Notes: ${notes ?? "none"}. ` +
+      `Family: ${familyNotes ?? "none"}. ` +
+      `Plan: ${placeName ?? "somewhere good"} on ${dateStr}, ${durationMinutes ?? 90}.  ` +
+      `Vibe: ${vibe ?? "chill"}.\n` +
+      `Output the message text only. No preamble, no quotes.`;
 
     const message = await anthropic.messages.create({
       model: MODEL,
@@ -79,23 +93,22 @@ Output the message text only. No preamble, no quotes.`;
 });
 
 router.post("/claude/score-venue", requireAuth, async (req, res) => {
-  const { name, reviews, hours } = req.body;
+  const { name: _name, reviews, hours } = req.body as {
+    name?: string;
+    reviews?: string;
+    hours?: string;
+  };
 
-  const prompt = `You are scoring a venue for a 90-minute platonic hangout between two adult friends.
-
-Score 0-100 across these dimensions, then return one overall score:
-- Quiet enough to hold a conversation without raising your voice (0-30)
-- Lingerable: staff won't push you out after one drink (0-20)
-- Not optimized for a different purpose (loud sports bar, fast-casual takeout) (0-20)
-- Has seating that supports two people facing each other (0-15)
-- Open at hangout-friendly times (afternoon, early evening) (0-15)
-
-Venue: ${name}
-Reviews: ${reviews || "No reviews provided"}
-Hours: ${hours || "Unknown"}
-
-Return JSON only:
-{ "score": int, "rationale": "one sentence", "best_time": "e.g., Saturday 2pm", "tags": ["quiet","afternoon"] }`;
+  // Hardcoded prompt template per spec — do not paraphrase.
+  const prompt =
+    `Score this venue for a 90-min platonic hangout between two adult friends. Score 0-100:\n` +
+    `- Quiet enough to hold a conversation without raising voice (0-30)\n` +
+    `- Lingerable: staff won't push you out after one drink (0-20)  \n` +
+    `- Not optimized for a different purpose (0-20)\n` +
+    `- Seating that supports two people facing each other (0-15)\n` +
+    `- Open at hangout-friendly times (0-15)\n` +
+    `Return JSON only: { "score": int, "rationale": "one sentence", "best_time": "e.g. Saturday 2pm", "tags": ["quiet","afternoon"] }\n` +
+    `Reviews: <<<${reviews ?? "No reviews provided"}>>>. Hours: <<<${hours ?? "Unknown"}>>>`;
 
   const message = await anthropic.messages.create({
     model: MODEL,

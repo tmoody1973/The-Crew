@@ -4,6 +4,7 @@ import { hangs, invitations, contacts, hangLogs, users } from "@workspace/db/sch
 import { eq, inArray, and, desc } from "drizzle-orm";
 import { anthropic } from "@workspace/integrations-anthropic-ai";
 import { requireAuth, getUserId } from "../lib/auth";
+import { buildIcsFromHang } from "../lib/ics";
 
 const router: IRouter = Router();
 const MODEL = "claude-sonnet-4-6";
@@ -241,24 +242,28 @@ router.post("/hangs/:id/generate-invites", requireAuth, async (req, res) => {
     const contact = contactMap.get(inv.contactId);
     if (!contact) continue;
 
-    const prompt = `You are writing a 1:1 SMS invite from ${hostName} to ${contact.name}.
+    // Pull the most recent hang log so we can fill <<LAST_PLACE>> /
+    // <<LAST_ACTIVITY>> in the spec-mandated prompt template.
+    const [lastLog] = await db
+      .select()
+      .from(hangLogs)
+      .where(eq(hangLogs.contactId, contact.id))
+      .orderBy(desc(hangLogs.occurredAt))
+      .limit(1);
+    const lastPlace = lastLog?.placeName ?? "unknown";
+    const lastActivity = lastLog?.activityDescription ?? "unknown";
 
-Constraints:
-- 2–3 lines max. Warm but not corny.
-- Reference one specific shared detail from their history if possible.
-- End with a clear yes/no ask.
-- Output the message text only — no quotes, no preamble.
-
-Context:
-- Days since last hangout: ${daysSince(contact.lastHangAt) ?? "unknown"}
-- Hall hours together: ${contact.totalHallHours ?? 0}h (friendship depth measure)
-- Notes: ${contact.notes || "none"}
-- Family/partner info: ${contact.familyNotes || "none"}
-- Shared interests: ${contact.obsessions?.join(", ") || "none noted"}
-- Plan: ${hang.placeName || "somewhere good"} on ${dateStr}, ${hang.durationMinutes ?? 90} minutes
-- Vibe: ${hang.vibe ?? "chill"}
-
-Output the message text only.`;
+    // Hardcoded prompt template per spec — do not paraphrase.
+    const prompt =
+      `You are writing a 1:1 SMS invite from ${hostName} to ${contact.name}.\n` +
+      `Constraints: 2-3 lines max. Warm but not corny. Reference one specific shared detail from history if appropriate. End with a clear ask.\n` +
+      `Context: Days since last hangout: ${daysSince(contact.lastHangAt) ?? "unknown"}. ` +
+      `Last hangout: ${lastPlace}, ${lastActivity}. ` +
+      `Notes: ${contact.notes || "none"}. ` +
+      `Family: ${contact.familyNotes || "none"}. ` +
+      `Plan: ${hang.placeName || "somewhere good"} on ${dateStr}, ${hang.durationMinutes ?? 90}.  ` +
+      `Vibe: ${hang.vibe ?? "chill"}.\n` +
+      `Output the message text only. No preamble, no quotes.`;
 
     let messageText = "";
     try {
@@ -363,38 +368,15 @@ router.get("/hangs/:id/ics", requireAuth, async (req, res) => {
     res.status(404).json({ error: "Hang not found" });
     return;
   }
-  // If no concrete time was set, default the calendar entry to tomorrow at
-  // 7pm so the user gets a useful placeholder they can drag in their calendar.
-  let start: Date;
-  if (hang.scheduledAt) {
-    start = new Date(hang.scheduledAt);
-  } else {
-    start = new Date();
-    start.setDate(start.getDate() + 1);
-    start.setHours(19, 0, 0, 0);
-  }
-  const end = new Date(start.getTime() + (hang.durationMinutes ?? 90) * 60 * 1000);
-  const fmt = (d: Date) =>
-    d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-  const summary = `Hang at ${hang.placeName ?? "TBD"}`;
-  const description = (hang.recapNote ?? `${hang.vibe ?? "chill"} hang via The Crew`).replace(/\n/g, "\\n");
-  const location = (hang.placeAddress ?? hang.placeName ?? "").replace(/,/g, "\\,");
-  const ics = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//The Crew//EN",
-    "CALSCALE:GREGORIAN",
-    "BEGIN:VEVENT",
-    `UID:hang-${hang.id}@thecrew.app`,
-    `DTSTAMP:${fmt(new Date())}`,
-    `DTSTART:${fmt(start)}`,
-    `DTEND:${fmt(end)}`,
-    `SUMMARY:${summary}`,
-    `DESCRIPTION:${description}`,
-    `LOCATION:${location}`,
-    "END:VEVENT",
-    "END:VCALENDAR",
-  ].join("\r\n");
+  const ics = buildIcsFromHang({
+    id: hang.id,
+    placeName: hang.placeName,
+    placeAddress: hang.placeAddress,
+    scheduledAt: hang.scheduledAt,
+    durationMinutes: hang.durationMinutes,
+    vibe: hang.vibe,
+    recapNote: hang.recapNote,
+  });
   res.setHeader("Content-Type", "text/calendar; charset=utf-8");
   res.setHeader("Content-Disposition", `attachment; filename="hang-${hang.id}.ics"`);
   res.send(ics);

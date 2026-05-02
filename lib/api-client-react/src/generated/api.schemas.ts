@@ -596,6 +596,24 @@ export interface Venue {
   googlePlaceId?: string | null;
 }
 
+export type VenueSearchResultSource =
+  (typeof VenueSearchResultSource)[keyof typeof VenueSearchResultSource];
+
+export const VenueSearchResultSource = {
+  google_places: "google_places",
+  milwaukee_corpus: "milwaukee_corpus",
+} as const;
+
+export interface VenueSearchResult {
+  id: string;
+  name: string;
+  address: string;
+  category: string;
+  source: VenueSearchResultSource;
+  rating?: number | null;
+  ratingsCount?: number | null;
+}
+
 export interface InviteContext {
   invitationId: number;
   contactId: number;
@@ -650,4 +668,10 @@ export interface ConflictResolution {
 export type SuggestVenuesParams = {
   limit?: number;
   category?: string;
+};
+
+export type SearchVenuesParams = {
+  q: string;
+  lat?: number;
+  lng?: number;
 };

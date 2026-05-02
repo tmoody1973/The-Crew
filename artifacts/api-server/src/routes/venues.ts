@@ -6,6 +6,89 @@ import { requireAuth } from "../lib/auth";
 const router: IRouter = Router();
 const MODEL = "claude-sonnet-4-6";
 
+type GooglePlace = {
+  place_id?: string;
+  name?: string;
+  formatted_address?: string;
+  rating?: number;
+  user_ratings_total?: number;
+  types?: string[];
+  editorial_summary?: { overview?: string };
+};
+
+type SearchResult = {
+  id: string;
+  name: string;
+  address: string;
+  category: string;
+  source: "google_places" | "milwaukee_corpus";
+  rating?: number;
+  ratingsCount?: number;
+};
+
+// GET /venues/search?q=...&lat=...&lng=...
+// Hits Google Places Text Search if GOOGLE_PLACES_API_KEY is set; otherwise
+// falls back to a substring filter against the local Milwaukee corpus so the
+// wizard's Search tab keeps working in dev without keys.
+router.get("/venues/search", requireAuth, async (req, res) => {
+  const q = String(req.query.q ?? "").trim();
+  const lat = req.query.lat ? Number(req.query.lat) : undefined;
+  const lng = req.query.lng ? Number(req.query.lng) : undefined;
+
+  if (!q) {
+    res.json([]);
+    return;
+  }
+
+  const key = process.env.GOOGLE_PLACES_API_KEY;
+  if (key) {
+    try {
+      const params = new URLSearchParams({
+        query: q,
+        key,
+      });
+      if (lat != null && lng != null) {
+        params.set("location", `${lat},${lng}`);
+        params.set("radius", "20000");
+      }
+      const url = `https://maps.googleapis.com/maps/api/place/textsearch/json?${params.toString()}`;
+      const r = await fetch(url);
+      const data = (await r.json()) as { results?: GooglePlace[] };
+      const results: SearchResult[] = (data.results ?? []).slice(0, 10).map((p) => ({
+        id: p.place_id ?? p.name ?? Math.random().toString(36).slice(2),
+        name: p.name ?? "Unnamed venue",
+        address: p.formatted_address ?? "",
+        category: p.types?.[0] ?? "venue",
+        source: "google_places",
+        rating: p.rating,
+        ratingsCount: p.user_ratings_total,
+      }));
+      res.json(results);
+      return;
+    } catch {
+      // fall through to local corpus
+    }
+  }
+
+  const lower = q.toLowerCase();
+  const filtered: SearchResult[] = MILWAUKEE_VENUES.filter(
+    (v) =>
+      v.name.toLowerCase().includes(lower) ||
+      v.category.toLowerCase().includes(lower) ||
+      (v.address ?? "").toLowerCase().includes(lower) ||
+      (v.tags ?? []).some((t) => t.toLowerCase().includes(lower)),
+  )
+    .slice(0, 10)
+    .map((v) => ({
+      id: v.id,
+      name: v.name,
+      address: v.address,
+      category: v.category,
+      source: "milwaukee_corpus" as const,
+    }));
+  res.json(filtered);
+});
+
 router.get("/venues", requireAuth, (_req, res) => {
   const sorted = [...MILWAUKEE_VENUES].sort(
     (a, b) => b.talkFriendlinessScore - a.talkFriendlinessScore,
@@ -39,21 +122,21 @@ router.post("/venues/score", requireAuth, async (req, res) => {
     return;
   }
 
-  const prompt = `You are scoring a venue for a 90-minute platonic hangout between two adult friends.
-
-Score 0-100 across these dimensions:
-- Quiet enough to hold a conversation without raising your voice (0-30)
-- Lingerable: staff won't push you out after one drink (0-20)
-- Not optimized for a different purpose (loud sports bar, fast-casual takeout) (0-20)
-- Has seating that supports two people facing each other (0-15)
-- Open at hangout-friendly times (afternoon, early evening) (0-15)
-
-Venue: ${name}
-Reviews: ${reviews ?? "No reviews provided"}
-Hours: ${hours ?? "Unknown"}
-
-Return JSON only:
-{ "score": int, "rationale": "one sentence", "best_time": "e.g., Saturday 2pm", "tags": ["quiet","afternoon"] }`;
+  // Hardcoded prompt template per spec — do not paraphrase. The venue name
+  // is embedded in the reviews string the caller supplies (e.g., from Google
+  // Places `editorial_summary` + reviews) so the spec template stays verbatim.
+  const reviewsWithName = name
+    ? `Venue: ${name}. ${reviews ?? "No reviews provided"}`
+    : (reviews ?? "No reviews provided");
+  const prompt =
+    `Score this venue for a 90-min platonic hangout between two adult friends. Score 0-100:\n` +
+    `- Quiet enough to hold a conversation without raising voice (0-30)\n` +
+    `- Lingerable: staff won't push you out after one drink (0-20)  \n` +
+    `- Not optimized for a different purpose (0-20)\n` +
+    `- Seating that supports two people facing each other (0-15)\n` +
+    `- Open at hangout-friendly times (0-15)\n` +
+    `Return JSON only: { "score": int, "rationale": "one sentence", "best_time": "e.g. Saturday 2pm", "tags": ["quiet","afternoon"] }\n` +
+    `Reviews: <<<${reviewsWithName}>>>. Hours: <<<${hours ?? "Unknown"}>>>`;
 
   const message = await anthropic.messages.create({
     model: MODEL,

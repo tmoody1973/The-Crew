@@ -40,6 +40,7 @@ import {
   deleteHang,
   updateHang,
   getHangIcs,
+  resolveConflict,
 } from "@workspace/api-client-react";
 import { useAppContext } from "@/context/AppContext";
 
@@ -68,6 +69,143 @@ function buildChannelUrl(channel: Channel, invite: InviteCardData, email?: strin
     return `whatsapp://send?phone=${phone}&text=${msg}`;
   }
   return null;
+}
+
+type ConflictResolverProps = {
+  originalTime: string | null;
+  placeName: string | null;
+  pendingAlternates: Array<{ id: number; contactName: string; proposedAlternate: string | null }>;
+  onAcceptAlternate: (invId: number, name: string, alt: string) => void;
+  onLockAndConfirm: (chosenTime: string) => void | Promise<void>;
+  isPending: boolean;
+};
+
+// Hang-dashboard conflict-resolution card. Calls /claude/resolve-conflict
+// with the proposed alternates, surfaces Claude's suggested merged time,
+// and lets the host either accept a single invitee's proposal or lock the
+// suggested time for everyone (which marks all "proposed_other" invitees as
+// "yes" + flips the hang status to "confirmed").
+function ConflictResolverCard(props: ConflictResolverProps) {
+  const { originalTime, placeName, pendingAlternates, onAcceptAlternate, onLockAndConfirm, isPending } =
+    props;
+  const colors = useColors();
+
+  const proposalStrings = pendingAlternates
+    .map((p) => p.proposedAlternate)
+    .filter((p): p is string => !!p && p.trim().length > 0);
+
+  const { data: suggestion, isFetching: loadingSuggestion } = useQuery({
+    queryKey: [
+      "resolve-conflict",
+      originalTime ?? "",
+      placeName ?? "",
+      proposalStrings.join("|"),
+    ],
+    queryFn: () =>
+      resolveConflict({
+        originalTime: originalTime ?? "TBD",
+        placeName: placeName ?? "",
+        alternateProposals: proposalStrings,
+      }),
+    enabled: proposalStrings.length > 0,
+    staleTime: 60 * 1000,
+  });
+
+  const [locking, setLocking] = useState(false);
+  const handleLock = async () => {
+    if (!suggestion?.suggestion) return;
+    setLocking(true);
+    try {
+      await onLockAndConfirm(suggestion.suggestion);
+    } finally {
+      setLocking(false);
+    }
+  };
+
+  return (
+    <View
+      style={[
+        styles.alternatesCard,
+        { backgroundColor: colors.primary + "12", borderColor: colors.primary },
+      ]}
+      testID="conflict-resolver"
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <Feather name="alert-circle" size={16} color={colors.primary} />
+        <Text style={[styles.alternatesTitle, { color: colors.foreground }]}>
+          {pendingAlternates.length} alternate time{pendingAlternates.length > 1 ? "s" : ""} proposed
+        </Text>
+      </View>
+
+      {pendingAlternates.map((inv) => (
+        <View key={inv.id} style={[styles.alternateRow, { borderTopColor: colors.border }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.alternateName, { color: colors.foreground }]}>{inv.contactName}</Text>
+            <Text style={[styles.alternateText, { color: colors.mutedForeground }]}>
+              {inv.proposedAlternate || "(no specific time provided)"}
+            </Text>
+          </View>
+          {inv.proposedAlternate ? (
+            <TouchableOpacity
+              style={[styles.acceptBtn, { backgroundColor: colors.primary }]}
+              onPress={() => onAcceptAlternate(inv.id, inv.contactName, inv.proposedAlternate!)}
+              disabled={isPending}
+            >
+              <Text style={styles.acceptBtnText}>Accept</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      ))}
+
+      {/* Claude suggestion + Lock & Confirm */}
+      {proposalStrings.length > 0 && (
+        <View
+          style={[
+            styles.suggestionBox,
+            { backgroundColor: colors.background, borderColor: colors.border },
+          ]}
+          testID="claude-suggestion"
+        >
+          <Text style={[styles.suggestionLabel, { color: colors.mutedForeground }]}>
+            Claude suggests
+          </Text>
+          {loadingSuggestion && !suggestion ? (
+            <ActivityIndicator color={colors.primary} />
+          ) : suggestion?.suggestion ? (
+            <>
+              <Text style={[styles.suggestionText, { color: colors.foreground }]}>
+                {suggestion.suggestion}
+              </Text>
+              {suggestion.reasoning ? (
+                <Text style={[styles.suggestionReason, { color: colors.mutedForeground }]}>
+                  {suggestion.reasoning}
+                </Text>
+              ) : null}
+              <TouchableOpacity
+                style={[styles.lockBtn, { backgroundColor: colors.primary }]}
+                onPress={handleLock}
+                disabled={locking}
+                testID="lock-and-confirm-btn"
+              >
+                {locking ? (
+                  <ActivityIndicator size="small" color="#fff" />
+                ) : (
+                  <>
+                    <Feather name="lock" size={14} color="#fff" />
+                    <Text style={styles.lockBtnText}>Lock this time & confirm</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </>
+          ) : (
+            <Text style={[styles.suggestionReason, { color: colors.mutedForeground }]}>
+              Couldn't generate a suggestion yet.
+            </Text>
+          )}
+        </View>
+      )}
+    </View>
+  );
 }
 
 export default function HangDetailScreen() {
@@ -330,6 +468,7 @@ export default function HangDetailScreen() {
   const hasMessages = invitations.some((i) => !!i.messageText);
   const pendingAlternates = invitations.filter((i) => i.status === "proposed_other");
   const isCompleted = hang.status === "completed";
+  const isConfirmed = hang.status === "confirmed";
 
   const formatDate = (d: string | null | undefined) => {
     if (!d) return "Date TBD";
@@ -432,41 +571,52 @@ export default function HangDetailScreen() {
 
         {/* Alternates resolution */}
         {pendingAlternates.length > 0 && (
+          <ConflictResolverCard
+            originalTime={hang.scheduledAt ?? null}
+            placeName={hang.placeName ?? null}
+            pendingAlternates={pendingAlternates.map((inv) => ({
+              id: inv.id,
+              contactName: inv.contact.name,
+              proposedAlternate: inv.proposedAlternate ?? null,
+            }))}
+            onAcceptAlternate={(invId, name, alt) => handleAcceptAlternate(invId, name, alt)}
+            onLockAndConfirm={async (chosenTime) => {
+              await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              try {
+                const parsed = new Date(chosenTime);
+                const payload: { scheduledAt?: string; status: "confirmed" } = {
+                  status: "confirmed",
+                };
+                if (!isNaN(parsed.getTime())) payload.scheduledAt = parsed.toISOString();
+                await updateHang(parseInt(id), payload);
+                // Mark every "proposed_other" invitee as "yes" so the host can
+                // see the crew is locked in. Run in parallel.
+                await Promise.all(
+                  pendingAlternates.map((p) =>
+                    updateInvitation(p.id, { status: "yes" }),
+                  ),
+                );
+                await queryClient.invalidateQueries({ queryKey: ["hang", id] });
+                Alert.alert("Locked in", "Hang confirmed and crew updated.");
+              } catch {
+                Alert.alert("Error", "Could not lock in this time.");
+              }
+            }}
+            isPending={acceptAlternateMutation.isPending}
+          />
+        )}
+
+        {isConfirmed && pendingAlternates.length === 0 && (
           <View
             style={[
-              styles.alternatesCard,
-              { backgroundColor: colors.primary + "12", borderColor: colors.primary },
+              styles.confirmedBanner,
+              { backgroundColor: "#7B9E8722", borderColor: "#7B9E87" },
             ]}
           >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <Feather name="alert-circle" size={16} color={colors.primary} />
-              <Text style={[styles.alternatesTitle, { color: colors.foreground }]}>
-                {pendingAlternates.length} alternate time{pendingAlternates.length > 1 ? "s" : ""} proposed
-              </Text>
-            </View>
-            {pendingAlternates.map((inv) => (
-              <View key={inv.id} style={[styles.alternateRow, { borderTopColor: colors.border }]}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.alternateName, { color: colors.foreground }]}>
-                    {inv.contact.name}
-                  </Text>
-                  <Text style={[styles.alternateText, { color: colors.mutedForeground }]}>
-                    {inv.proposedAlternate || "(no specific time provided)"}
-                  </Text>
-                </View>
-                {inv.proposedAlternate ? (
-                  <TouchableOpacity
-                    style={[styles.acceptBtn, { backgroundColor: colors.primary }]}
-                    onPress={() =>
-                      handleAcceptAlternate(inv.id, inv.contact.name, inv.proposedAlternate!)
-                    }
-                    disabled={acceptAlternateMutation.isPending}
-                  >
-                    <Text style={styles.acceptBtnText}>Accept</Text>
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-            ))}
+            <Feather name="check-circle" size={16} color="#7B9E87" />
+            <Text style={[styles.confirmedText, { color: colors.foreground }]}>
+              Hang confirmed
+            </Text>
           </View>
         )}
 
@@ -616,6 +766,42 @@ const styles = StyleSheet.create({
   alternateText: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
   acceptBtn: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8 },
   acceptBtnText: { color: "#fff", fontSize: 12, fontFamily: "Inter_600SemiBold" },
+  suggestionBox: {
+    marginTop: 6,
+    padding: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    gap: 6,
+  },
+  suggestionLabel: {
+    fontSize: 10,
+    fontFamily: "Inter_600SemiBold",
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+  },
+  suggestionText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  suggestionReason: { fontSize: 12, fontFamily: "Inter_400Regular", lineHeight: 17 },
+  lockBtn: {
+    marginTop: 8,
+    paddingVertical: 11,
+    borderRadius: 10,
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 6,
+  },
+  lockBtnText: { color: "#fff", fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  confirmedBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginHorizontal: 20,
+    marginBottom: 16,
+    padding: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  confirmedText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   invitesSection: { paddingHorizontal: 20, gap: 12 },
   invitesHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   invitesTitle: { fontSize: 17, fontFamily: "Inter_700Bold" },

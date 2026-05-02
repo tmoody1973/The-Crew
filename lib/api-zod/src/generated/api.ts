@@ -731,6 +731,26 @@ export const SuggestVenuesResponseItem = zod.object({
 export const SuggestVenuesResponse = zod.array(SuggestVenuesResponseItem);
 
 /**
+ * @summary Search venues by name (Google Places when configured, falls back to local Milwaukee corpus)
+ */
+export const SearchVenuesQueryParams = zod.object({
+  q: zod.coerce.string(),
+  lat: zod.coerce.number().optional(),
+  lng: zod.coerce.number().optional(),
+});
+
+export const SearchVenuesResponseItem = zod.object({
+  id: zod.string(),
+  name: zod.string(),
+  address: zod.string(),
+  category: zod.string(),
+  source: zod.enum(["google_places", "milwaukee_corpus"]),
+  rating: zod.number().nullish(),
+  ratingsCount: zod.number().nullish(),
+});
+export const SearchVenuesResponse = zod.array(SearchVenuesResponseItem);
+
+/**
  * @summary Generate personalized invite messages for a hang
  */
 export const GenerateInvitesBody = zod.object({
