@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { db } from "@workspace/db";
 import { userIntegrations } from "@workspace/db/schema";
 import { and, eq } from "drizzle-orm";
+import { logger } from "./logger";
 
 // ── Scope <-> integration id mapping ──────────────────────────────────────
 const SCOPE_URLS: Record<GoogleScope, string> = {
@@ -418,15 +419,25 @@ export async function revokeGoogleToken(
     return;
   }
   // Revoking the refresh token revokes the entire grant on Google's side.
+  // Failures here are non-fatal (the caller will still delete our local
+  // row) but we log them so a consistent stream of failures is visible to
+  // operators rather than silently dropped.
   try {
-    await fetch(
+    const r = await fetch(
       `https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(plain.refreshToken)}`,
       {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded" },
       },
     );
-  } catch {
-    // Swallow — caller still deletes the local row.
+    if (!r.ok) {
+      const body = await r.text().catch(() => "");
+      logger.warn(
+        { userId, scope, status: r.status, body: body.slice(0, 300) },
+        "Google token revoke returned non-OK",
+      );
+    }
+  } catch (err) {
+    logger.warn({ userId, scope, err }, "Google token revoke threw");
   }
 }
