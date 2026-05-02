@@ -35,6 +35,7 @@ import { DottedDivider } from "@/components/DottedDivider";
 import { Eyebrow } from "@/components/Eyebrow";
 import { PrintHeader } from "@/components/PrintHeader";
 import { IMessageHandoff } from "@/components/IMessageHandoff";
+import { ChannelPickerSheet, type ChannelOption } from "@/components/ChannelPickerSheet";
 import { SERIF, SERIF_ITALIC, INTER_SB, INTER_MED } from "@/constants/fonts";
 import {
   getHang,
@@ -189,6 +190,11 @@ export default function HangDetailScreen() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [localMessages, setLocalMessages] = useState<Record<number, string>>({});
   const [handoff, setHandoff] = useState<{ recipient: string; message: string } | null>(null);
+  const [picker, setPicker] = useState<{
+    invite: InviteCardData;
+    email?: string;
+    options: ChannelOption[];
+  } | null>(null);
 
   const { data: hang, isLoading } = useQuery({
     queryKey: ["hang", id],
@@ -301,8 +307,50 @@ export default function HangDetailScreen() {
 
   const handlePickChannel = useCallback(
     (invite: InviteCardData, email?: string) => {
-      // Show iMessage handoff briefly when on a phone, then proceed.
-      if (invite.phone && Platform.OS !== "web") {
+      const options: ChannelOption[] = [];
+      if (invite.phone) {
+        options.push({
+          key: "sms",
+          label: "iMessage / SMS",
+          hint: "TEXT MESSAGE",
+          glyph: "✉",
+        });
+        options.push({
+          key: "whatsapp",
+          label: "WhatsApp",
+          hint: "OPENS WHATSAPP",
+          glyph: "◐",
+        });
+      }
+      if (email) {
+        options.push({
+          key: "email",
+          label: "Email",
+          hint: "OPENS MAIL APP",
+          glyph: "@",
+        });
+      }
+      options.push({
+        key: "copy",
+        label: "Copy message",
+        hint: "PASTE ANYWHERE",
+        glyph: "❐",
+      });
+
+      setPicker({ invite, email, options });
+    },
+    [],
+  );
+
+  const handlePickerChoice = useCallback(
+    (key: Channel) => {
+      if (!picker) return;
+      const { invite, email } = picker;
+      setPicker(null);
+
+      // On native, when sending via SMS to a contact with a phone, show the
+      // iMessage handoff preview briefly before launching the SMS app.
+      if (key === "sms" && invite.phone && Platform.OS !== "web") {
         setHandoff({ recipient: invite.contactName, message: invite.messageText });
         setTimeout(() => {
           setHandoff(null);
@@ -310,38 +358,10 @@ export default function HangDetailScreen() {
         }, 1300);
         return;
       }
-      if (Platform.OS === "web" && typeof window !== "undefined") {
-        const options: Channel[] = [];
-        if (invite.phone) options.push("sms", "whatsapp");
-        if (email) options.push("email");
-        options.push("copy");
-        const choice = window.prompt(
-          `Send to ${invite.contactName}\nType one: ${options.join(", ")}`,
-          options[0] ?? "copy",
-        );
-        if (!choice) return;
-        const trimmed = choice.trim().toLowerCase() as Channel;
-        if (!options.includes(trimmed)) {
-          window.alert(`"${choice}" isn't a valid channel.`);
-          return;
-        }
-        sendViaChannel(invite, trimmed, trimmed === "email" ? email : undefined);
-        return;
-      }
 
-      const buttons: Array<{ text: string; onPress?: () => void; style?: "cancel" | "destructive" }> = [];
-      if (invite.phone) {
-        buttons.push({ text: "iMessage / SMS", onPress: () => sendViaChannel(invite, "sms") });
-        buttons.push({ text: "WhatsApp", onPress: () => sendViaChannel(invite, "whatsapp") });
-      }
-      if (email) {
-        buttons.push({ text: "Email", onPress: () => sendViaChannel(invite, "email", email) });
-      }
-      buttons.push({ text: "Copy message", onPress: () => sendViaChannel(invite, "copy") });
-      buttons.push({ text: "Cancel", style: "cancel" });
-      Alert.alert(`Send to ${invite.contactName}`, "Choose how you want to send this invite.", buttons);
+      sendViaChannel(invite, key, key === "email" ? email : undefined);
     },
-    [sendViaChannel],
+    [picker, sendViaChannel],
   );
 
   const handleDownloadIcs = useCallback(async () => {
@@ -650,6 +670,14 @@ export default function HangDetailScreen() {
         recipient={handoff?.recipient}
         message={handoff?.message}
         onClose={() => setHandoff(null)}
+      />
+
+      <ChannelPickerSheet
+        visible={!!picker}
+        recipient={picker?.invite.contactName}
+        options={picker?.options ?? []}
+        onPick={handlePickerChoice}
+        onClose={() => setPicker(null)}
       />
     </>
   );
