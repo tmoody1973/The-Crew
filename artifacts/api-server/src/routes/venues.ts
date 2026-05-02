@@ -53,18 +53,24 @@ router.get("/venues/search", requireAuth, async (req, res) => {
       }
       const url = `https://maps.googleapis.com/maps/api/place/textsearch/json?${params.toString()}`;
       const r = await fetch(url);
-      const data = (await r.json()) as { results?: GooglePlace[] };
-      const results: SearchResult[] = (data.results ?? []).slice(0, 10).map((p) => ({
-        id: p.place_id ?? p.name ?? Math.random().toString(36).slice(2),
-        name: p.name ?? "Unnamed venue",
-        address: p.formatted_address ?? "",
-        category: p.types?.[0] ?? "venue",
-        source: "google_places",
-        rating: p.rating,
-        ratingsCount: p.user_ratings_total,
-      }));
-      res.json(results);
-      return;
+      const data = (await r.json()) as { status?: string; results?: GooglePlace[] };
+      // Google returns HTTP 200 even for REQUEST_DENIED / OVER_QUERY_LIMIT —
+      // only treat OK or ZERO_RESULTS as authoritative; otherwise fall back.
+      const okStatus = data.status === "OK" || data.status === "ZERO_RESULTS";
+      if (r.ok && okStatus) {
+        const results: SearchResult[] = (data.results ?? []).slice(0, 10).map((p) => ({
+          id: p.place_id ?? p.name ?? Math.random().toString(36).slice(2),
+          name: p.name ?? "Unnamed venue",
+          address: p.formatted_address ?? "",
+          category: p.types?.[0] ?? "venue",
+          source: "google_places",
+          rating: p.rating,
+          ratingsCount: p.user_ratings_total,
+        }));
+        res.json(results);
+        return;
+      }
+      // fall through to local corpus on bad status
     } catch {
       // fall through to local corpus
     }

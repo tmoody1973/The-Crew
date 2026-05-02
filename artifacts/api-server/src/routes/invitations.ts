@@ -100,26 +100,6 @@ router.post("/invitations/:token/rsvp", async (req, res) => {
   res.json(updated);
 });
 
-// Public RSVP alias routes at /r/:token and /r/:token/respond (per spec)
-router.get("/r/:token", async (req, res) => {
-  const data = await getPublicInvitation(String(req.params.token));
-  if (!data) {
-    res.status(404).json({ error: "Invitation not found" });
-    return;
-  }
-  res.json(data);
-});
-
-router.post("/r/:token/respond", async (req, res) => {
-  const { status, proposedAlternate } = req.body as { status: string; proposedAlternate?: string };
-  const updated = await submitRsvp(String(req.params.token), status, proposedAlternate);
-  if (!updated) {
-    res.status(404).json({ error: "Invitation not found" });
-    return;
-  }
-  res.json(updated);
-});
-
 router.patch("/invitations/:id/message", requireAuth, async (req, res) => {
   const userId = getUserId(req);
   const id = parseInt(String(req.params.id));

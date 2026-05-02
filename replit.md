@@ -71,10 +71,12 @@ Categories: cafe, bar, brewery, bookstore, record-shop, outdoor, restaurant, com
 - `PATCH /api/hangs/:id` — update hang
 - `POST /api/hangs/:id/recap` — log Hall hours after hang
 - `POST /api/hangs/:id/generate-invites` — Claude-generated personalized invites for all attendees of a hang
-- `GET /api/invitations/:token` — public RSVP page data
-- `POST /api/invitations/:token/rsvp` — submit RSVP
-- `GET /api/r/:token` — public RSVP alias (same as `/invitations/:token`)
-- `POST /api/r/:token/respond` — public RSVP alias (same as `/invitations/:token/rsvp`)
+- `GET /api/invitations/:token` — JSON public RSVP data (kept for clients)
+- `POST /api/invitations/:token/rsvp` — submit RSVP (JSON)
+- `GET /r/:token` — public RSVP **HTML page** (mobile-first, ink/paper/terracotta editorial style; mounted at root and exposed externally via the api-server's `/r` path)
+- `POST /r/:token/respond` — submit RSVP via form-encoded body, redirects back to the HTML page
+- `GET /r/:token.ics` — calendar invite download (text/calendar; suffix-handled inline because Express 5 captures dots in `:token`)
+- `GET /api/venues/search?q=&lat=&lng=` — Google Places Text Search when `GOOGLE_PLACES_API_KEY` is set, falls back to local Milwaukee corpus filter
 - `PATCH /api/invitations/:id/message` — update invite text
 - `GET /api/venues` — list all 25 Milwaukee venues
 - `GET /api/venues/suggest` — top-scored venues (with optional category filter)
