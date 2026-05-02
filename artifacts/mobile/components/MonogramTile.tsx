@@ -9,6 +9,12 @@ interface MonogramTileProps {
   size?: number;
   /** When true, fills the tile with terracotta and shows a paper ✓ instead of initials. */
   selected?: boolean;
+  /**
+   * Highlights the tile in terracotta but keeps the initials visible (used for
+   * the user's own monogram, the focused contact, or a "present at hang" mark).
+   * Acts as a non-checkmark variant of `selected`.
+   */
+  active?: boolean;
   /** Override fill color (e.g. terracotta for the user's own monogram). */
   fill?: string;
   style?: ViewStyle;
@@ -30,10 +36,17 @@ function getInitials(name: string): string {
  * no fill, two-letter Georgia initials. Replaces the round photo avatar
  * everywhere in the list/wizard surfaces.
  */
-export function MonogramTile({ name, size = 36, selected, fill, style }: MonogramTileProps) {
+export function MonogramTile({
+  name,
+  size = 36,
+  selected,
+  active,
+  fill,
+  style,
+}: MonogramTileProps) {
   const colors = useColors();
-  const isFilled = selected || !!fill;
-  const bg = selected ? colors.terracotta : (fill ?? "transparent");
+  const resolvedFill = fill ?? (selected || active ? colors.terracotta : undefined);
+  const isFilled = !!resolvedFill;
   const fontSize = Math.round(size * 0.38);
 
   return (
@@ -43,7 +56,7 @@ export function MonogramTile({ name, size = 36, selected, fill, style }: Monogra
         {
           width: size,
           height: size,
-          backgroundColor: bg,
+          backgroundColor: resolvedFill ?? "transparent",
           borderColor: isFilled ? "transparent" : colors.paper,
         },
         style,

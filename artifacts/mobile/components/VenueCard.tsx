@@ -24,15 +24,16 @@ interface VenueCardProps {
   detailed?: boolean;
 }
 
+// Print-only iconography: single-letter monogram per category. No emoji.
 const CATEGORY_GLYPHS: Record<string, string> = {
-  cafe: "☕",
-  bar: "🥃",
-  brewery: "🍺",
-  bookstore: "📚",
-  "record-shop": "💿",
-  outdoor: "🌳",
-  restaurant: "🍜",
-  community: "🏠",
+  cafe: "C",
+  bar: "B",
+  brewery: "B",
+  bookstore: "L",
+  "record-shop": "R",
+  outdoor: "O",
+  restaurant: "R",
+  community: "H",
 };
 
 /**

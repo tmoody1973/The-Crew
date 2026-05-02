@@ -25,7 +25,7 @@ type Preset =
 interface PTProps extends TextProps {
   preset?: Preset;
   color?: string;
-  align?: TextStyle["align"] extends never ? "left" | "center" | "right" : "left" | "center" | "right";
+  align?: "left" | "center" | "right";
 }
 
 /**
