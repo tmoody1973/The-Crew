@@ -11,7 +11,7 @@ import {
   KeyboardAvoidingView,
   ScrollView,
 } from "react-native";
-import { useRouter, Stack, type Href } from "expo-router";
+import { useRouter, Stack } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 
@@ -23,13 +23,55 @@ import { DottedDivider } from "@/components/DottedDivider";
 import { Eyebrow } from "@/components/Eyebrow";
 import { SERIF, SERIF_ITALIC, INTER_SB } from "@/constants/fonts";
 
+const THESIS: Array<{ no: string; eyebrow: string; title: string; body: string; quote: string }> = [
+  {
+    no: "01",
+    eyebrow: "THE THESIS",
+    title: "Adult friendship is a practice.",
+    body: "Jeffrey Hall's research found 50 hours to call someone a casual friend. 90 hours to call them a friend. 200 hours to call them close.",
+    quote: "Time is the substrate. The Crew counts it.",
+  },
+  {
+    no: "02",
+    eyebrow: "THE TIERS",
+    title: "Your circle is layered.",
+    body: "Robin Dunbar maps human social capacity in concentric rings: an inner 5, a sympathy group of 15, a band of 50, and a clan of 150.",
+    quote: "We track the inner three.",
+  },
+  {
+    no: "03",
+    eyebrow: "THE LOOP",
+    title: "Notice. Plan. Recap.",
+    body: "We surface drift. You plan a hang. Afterwards we log Hall hours and ask who was there.",
+    quote: "No streaks. No notifications. Just memory.",
+  },
+];
+
+type Mode = "landing" | "signin" | "signup";
+
+interface FieldErrors {
+  name?: string;
+  email?: string;
+  password?: string;
+  confirm?: string;
+  form?: string;
+}
+
 export default function LoginScreen() {
   const colors = useColors();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { signIn } = useAppContext();
-  const [email, setEmail] = useState("tarik@thecrew.app");
+  const { signIn, signUp } = useAppContext();
+
+  const [mode, setMode] = useState<Mode>("landing");
+  // Step 0..2 = thesis cards, step 3 = signup form.
+  const [signupStep, setSignupStep] = useState(0);
+
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [name, setName] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [errors, setErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
 
   const showInfo = (title: string, message: string) => {
@@ -40,19 +82,85 @@ export default function LoginScreen() {
     Alert.alert(title, message);
   };
 
-  const handleLogin = async () => {
+  const goToLanding = () => {
+    setMode("landing");
+    setSignupStep(0);
+    setErrors({});
+  };
+
+  const handleSignIn = async () => {
+    setErrors({});
     if (!email.trim() || !password) {
-      showInfo("Missing fields", "Email and password are required.");
+      setErrors({ form: "Email and password are required." });
       return;
     }
     setSubmitting(true);
     try {
-      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      safeHaptic("ok");
       await signIn(email.trim(), password);
       router.replace("/(tabs)");
     } catch {
-      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      showInfo("Login failed", "Check your email and password.");
+      setErrors({ form: "Check your email and password." });
+      safeHaptic("err");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const validateSignup = (): FieldErrors => {
+    const e: FieldErrors = {};
+    if (!name.trim()) e.name = "What should we call you?";
+    if (!email.trim()) e.email = "Email is required.";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
+      e.email = "That doesn't look like an email.";
+    if (!password) e.password = "Choose a password.";
+    else if (password.length < 8) e.password = "At least 8 characters, please.";
+    if (confirm !== password) e.confirm = "Passwords don't match.";
+    return e;
+  };
+
+  const safeHaptic = (kind: "warn" | "ok" | "err") => {
+    // Haptics is a no-op on web but can reject in some runtimes — swallow.
+    try {
+      if (kind === "warn") void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+      else if (kind === "ok") void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+      else void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleSignUp = async () => {
+    const v = validateSignup();
+    if (Object.keys(v).length > 0) {
+      setErrors(v);
+      safeHaptic("warn");
+      return;
+    }
+    setErrors({});
+    setSubmitting(true);
+    safeHaptic("ok");
+    try {
+      await signUp(name.trim(), email.trim(), password);
+      router.replace("/(tabs)");
+    } catch (err: unknown) {
+      // The generated ApiError throws with `.data` (the parsed JSON body)
+      // and may also expose `.response`; check both shapes defensively.
+      const anyErr = err as {
+        response?: { data?: { code?: string; error?: string } };
+        data?: { code?: string; error?: string };
+        status?: number;
+      };
+      const data = anyErr?.data ?? anyErr?.response?.data;
+      const code = data?.code;
+      const message = data?.error;
+      if (code === "email_in_use") setErrors({ email: "That email is already in use." });
+      else if (code === "invalid_email") setErrors({ email: message ?? "Invalid email." });
+      else if (code === "weak_password") setErrors({ password: message ?? "Password too weak." });
+      else if (code === "invalid_name") setErrors({ name: message ?? "Invalid name." });
+      else if (code === "missing_fields") setErrors({ form: message ?? "Missing fields." });
+      else setErrors({ form: message ?? "Could not create your account. Try again." });
+      safeHaptic("err");
     } finally {
       setSubmitting(false);
     }
@@ -67,6 +175,7 @@ export default function LoginScreen() {
       });
       const data = await res.json();
       if (data.loginEmail && data.loginPassword) {
+        setMode("signin");
         setEmail(data.loginEmail);
         setPassword(data.loginPassword);
         showInfo("Demo ready", `Email: ${data.loginEmail}\nPassword: ${data.loginPassword}\n\nTap "Sign in" to continue.`);
@@ -90,90 +199,452 @@ export default function LoginScreen() {
         style={[styles.container, { backgroundColor: colors.ink }]}
       >
         <View style={{ paddingTop: topPad }}>
-          <StatusBar9to41 />
+          <StatusBar9to41
+            title={
+              mode === "landing"
+                ? undefined
+                : mode === "signin"
+                  ? "Sign in"
+                  : signupStep < THESIS.length
+                    ? "Why The Crew"
+                    : "Make your account"
+            }
+          />
         </View>
         <ScrollView
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.brand}>
-            <Text style={[styles.eyebrow, { color: colors.stone }]}>VOL. 01 — A FRIENDSHIP O.S.</Text>
-            <Text style={[styles.title, { color: colors.paper }]}>The{"\n"}Crew.</Text>
-            <Text style={[styles.tagline, { color: colors.stone }]}>
-              Hall hours · Dunbar tiers · letterpress invites for the people who matter.
-            </Text>
-            <View style={{ height: 18 }} />
-            <DottedDivider />
-          </View>
-
-          <View style={styles.form}>
-            <Eyebrow>EMAIL</Eyebrow>
-            <TextInput
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="email-address"
-              placeholder="you@example.com"
-              placeholderTextColor={colors.stone}
-              style={[styles.input, { color: colors.paper, borderBottomColor: colors.ink2 }]}
-              testID="login-email"
+          {mode === "landing" && (
+            <LandingView
+              colors={colors}
+              onCreate={() => {
+                setMode("signup");
+                setSignupStep(0);
+                setErrors({});
+              }}
+              onSignin={() => {
+                setMode("signin");
+                setErrors({});
+              }}
             />
+          )}
 
-            <View style={{ height: 18 }} />
-            <Eyebrow>PASSWORD</Eyebrow>
-            <TextInput
-              value={password}
-              onChangeText={setPassword}
-              autoCapitalize="none"
-              autoCorrect={false}
-              secureTextEntry
-              placeholder="••••••••"
-              placeholderTextColor={colors.stone}
-              style={[styles.input, { color: colors.paper, borderBottomColor: colors.ink2 }]}
-              onSubmitEditing={handleLogin}
-              testID="login-password"
+          {mode === "signin" && (
+            <SignInView
+              colors={colors}
+              email={email}
+              password={password}
+              setEmail={setEmail}
+              setPassword={setPassword}
+              submitting={submitting}
+              error={errors.form}
+              onBack={goToLanding}
+              onSubmit={handleSignIn}
             />
+          )}
 
-            <TouchableOpacity
-              style={[styles.signInBtn, { borderColor: colors.terracotta }]}
-              onPress={handleLogin}
-              disabled={submitting}
-              testID="login-submit"
-            >
-              {submitting ? (
-                <ActivityIndicator color={colors.terracotta} />
-              ) : (
-                <Text style={[styles.signInText, { color: colors.terracotta }]}>SIGN IN →</Text>
-              )}
-            </TouchableOpacity>
+          {mode === "signup" && signupStep < THESIS.length && (
+            <ThesisStepView
+              colors={colors}
+              card={THESIS[signupStep]}
+              step={signupStep}
+              total={THESIS.length + 1}
+              onBack={signupStep === 0 ? goToLanding : () => setSignupStep((s) => s - 1)}
+              onNext={() => {
+                // Fire-and-forget; never block step advancement on haptics.
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                setSignupStep((s) => s + 1);
+              }}
+            />
+          )}
 
-            <TouchableOpacity onPress={handleSeed} disabled={submitting} style={styles.demoBtn}>
-              <Text style={[styles.demoText, { color: colors.stone }]}>
-                Reviewer? Tap here to seed the demo account.
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => router.push("/onboarding" as Href)}
-              style={styles.firstTimeBtn}
-            >
-              <Text style={[styles.firstTimeText, { color: colors.terracotta }]}>
-                FIRST TIME? READ THE THESIS →
-              </Text>
-            </TouchableOpacity>
-          </View>
+          {mode === "signup" && signupStep === THESIS.length && (
+            <SignUpFormView
+              colors={colors}
+              name={name}
+              email={email}
+              password={password}
+              confirm={confirm}
+              setName={setName}
+              setEmail={setEmail}
+              setPassword={setPassword}
+              setConfirm={setConfirm}
+              errors={errors}
+              submitting={submitting}
+              onBack={() => setSignupStep((s) => s - 1)}
+              onSubmit={handleSignUp}
+              step={signupStep}
+              total={THESIS.length + 1}
+            />
+          )}
 
           <View style={{ paddingTop: 30 }}>
             <HairlineDivider />
             <Text style={[styles.footer, { color: colors.stone }]}>
               Built for Replit 10 Buildathon · Personal CRM for adult friendships
             </Text>
+            <TouchableOpacity onPress={handleSeed} disabled={submitting} style={styles.demoBtn}>
+              <Text style={[styles.demoText, { color: colors.stone }]}>
+                Reviewer? Seed the demo account →
+              </Text>
+            </TouchableOpacity>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </>
+  );
+}
+
+// ── Landing ─────────────────────────────────────────────────────────────────
+function LandingView({
+  colors,
+  onCreate,
+  onSignin,
+}: {
+  colors: ReturnType<typeof useColors>;
+  onCreate: () => void;
+  onSignin: () => void;
+}) {
+  return (
+    <>
+      <View style={styles.brand}>
+        <Text style={[styles.eyebrow, { color: colors.stone }]}>VOL. 01 — A FRIENDSHIP O.S.</Text>
+        <Text style={[styles.title, { color: colors.paper }]}>The{"\n"}Crew.</Text>
+        <Text style={[styles.tagline, { color: colors.stone }]}>
+          Hall hours · Dunbar tiers · letterpress invites for the people who matter.
+        </Text>
+        <View style={{ height: 18 }} />
+        <DottedDivider />
+      </View>
+
+      <View style={{ paddingTop: 24, gap: 20 }}>
+        {THESIS.map((card) => (
+          <View key={card.no} style={styles.heroCard}>
+            <Eyebrow color={colors.terracotta}>{`${card.no} · ${card.eyebrow}`}</Eyebrow>
+            <View style={{ height: 8 }} />
+            <Text style={[styles.heroTitle, { color: colors.paper }]}>{card.title}</Text>
+            <View style={{ height: 8 }} />
+            <Text style={[styles.heroBody, { color: colors.paper }]}>{card.body}</Text>
+            <View style={{ height: 10 }} />
+            <View style={[styles.pullquote, { borderLeftColor: colors.terracotta }]}>
+              <Text style={[styles.pullquoteText, { color: colors.paper }]}>{card.quote}</Text>
+            </View>
+          </View>
+        ))}
+      </View>
+
+      <View style={{ paddingTop: 30 }}>
+        <DottedDivider />
+        <View style={{ height: 24 }} />
+        <TouchableOpacity
+          style={[styles.primaryBtn, { borderColor: colors.terracotta, backgroundColor: colors.terracotta }]}
+          onPress={onCreate}
+          testID="login-create-account"
+        >
+          <Text style={[styles.primaryBtnText, { color: colors.paper }]}>CREATE ACCOUNT →</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity onPress={onSignin} style={styles.secondaryBtn} testID="login-go-signin">
+          <Text style={[styles.secondaryBtnText, { color: colors.terracotta }]}>
+            I already have one → SIGN IN
+          </Text>
+        </TouchableOpacity>
+      </View>
+    </>
+  );
+}
+
+// ── Sign in form ────────────────────────────────────────────────────────────
+function SignInView({
+  colors,
+  email,
+  password,
+  setEmail,
+  setPassword,
+  submitting,
+  error,
+  onBack,
+  onSubmit,
+}: {
+  colors: ReturnType<typeof useColors>;
+  email: string;
+  password: string;
+  setEmail: (v: string) => void;
+  setPassword: (v: string) => void;
+  submitting: boolean;
+  error?: string;
+  onBack: () => void;
+  onSubmit: () => void;
+}) {
+  return (
+    <>
+      <BackLink colors={colors} onPress={onBack} label="← BACK" />
+      <View style={{ height: 12 }} />
+      <Text style={[styles.title, { color: colors.paper, fontSize: 44, lineHeight: 46 }]}>
+        Welcome back.
+      </Text>
+      <View style={{ height: 22 }} />
+      <DottedDivider />
+      <View style={styles.form}>
+        <Eyebrow>EMAIL</Eyebrow>
+        <TextInput
+          value={email}
+          onChangeText={setEmail}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="email-address"
+          placeholder="you@example.com"
+          placeholderTextColor={colors.stone}
+          style={[styles.input, { color: colors.paper, borderBottomColor: colors.ink2 }]}
+          testID="login-email"
+        />
+
+        <View style={{ height: 18 }} />
+        <Eyebrow>PASSWORD</Eyebrow>
+        <TextInput
+          value={password}
+          onChangeText={setPassword}
+          autoCapitalize="none"
+          autoCorrect={false}
+          secureTextEntry
+          placeholder="••••••••"
+          placeholderTextColor={colors.stone}
+          style={[styles.input, { color: colors.paper, borderBottomColor: colors.ink2 }]}
+          onSubmitEditing={onSubmit}
+          testID="login-password"
+        />
+
+        {error ? <Text style={[styles.errorText, { color: colors.terracotta }]}>{error}</Text> : null}
+
+        <TouchableOpacity
+          style={[styles.primaryBtn, { borderColor: colors.terracotta, backgroundColor: colors.terracotta, marginTop: 28 }]}
+          onPress={onSubmit}
+          disabled={submitting}
+          testID="login-submit"
+        >
+          {submitting ? (
+            <ActivityIndicator color={colors.paper} />
+          ) : (
+            <Text style={[styles.primaryBtnText, { color: colors.paper }]}>SIGN IN →</Text>
+          )}
+        </TouchableOpacity>
+      </View>
+    </>
+  );
+}
+
+// ── Thesis step (during signup) ─────────────────────────────────────────────
+function ThesisStepView({
+  colors,
+  card,
+  step,
+  total,
+  onBack,
+  onNext,
+}: {
+  colors: ReturnType<typeof useColors>;
+  card: (typeof THESIS)[number];
+  step: number;
+  total: number;
+  onBack: () => void;
+  onNext: () => void;
+}) {
+  return (
+    <>
+      <View style={styles.skipRow}>
+        <BackLink colors={colors} onPress={onBack} label="← BACK" />
+        <Text style={[styles.pageMark, { color: colors.stone }]}>
+          PAGE {String(step + 1).padStart(2, "0")} / {String(total).padStart(2, "0")}
+        </Text>
+      </View>
+
+      <View style={{ height: 28 }} />
+      <Eyebrow color={colors.terracotta}>{`${card.no} · ${card.eyebrow}`}</Eyebrow>
+      <View style={{ height: 14 }} />
+      <Text style={[styles.stepTitle, { color: colors.paper }]}>{card.title}</Text>
+      <View style={{ height: 18 }} />
+      <DottedDivider />
+      <View style={{ height: 18 }} />
+      <Text style={[styles.body, { color: colors.paper }]}>{card.body}</Text>
+      <View style={{ height: 22 }} />
+      <View style={[styles.pullquote, { borderLeftColor: colors.terracotta }]}>
+        <Text style={[styles.pullquoteText, { color: colors.paper }]}>{card.quote}</Text>
+      </View>
+
+      <View style={{ height: 36 }} />
+      <View style={styles.dots}>
+        {Array.from({ length: total }).map((_, i) => (
+          <View
+            key={i}
+            style={[
+              styles.dotMark,
+              { backgroundColor: i === step ? colors.terracotta : colors.ink2 },
+            ]}
+          />
+        ))}
+      </View>
+      <View style={{ height: 14 }} />
+      <TouchableOpacity
+        style={[styles.primaryBtn, { borderColor: colors.terracotta, backgroundColor: colors.terracotta }]}
+        onPress={onNext}
+        testID="signup-next"
+      >
+        <Text style={[styles.primaryBtnText, { color: colors.paper }]}>NEXT →</Text>
+      </TouchableOpacity>
+    </>
+  );
+}
+
+// ── Signup form (final step) ────────────────────────────────────────────────
+function SignUpFormView({
+  colors,
+  name,
+  email,
+  password,
+  confirm,
+  setName,
+  setEmail,
+  setPassword,
+  setConfirm,
+  errors,
+  submitting,
+  onBack,
+  onSubmit,
+  step,
+  total,
+}: {
+  colors: ReturnType<typeof useColors>;
+  name: string;
+  email: string;
+  password: string;
+  confirm: string;
+  setName: (v: string) => void;
+  setEmail: (v: string) => void;
+  setPassword: (v: string) => void;
+  setConfirm: (v: string) => void;
+  errors: FieldErrors;
+  submitting: boolean;
+  onBack: () => void;
+  onSubmit: () => void;
+  step: number;
+  total: number;
+}) {
+  return (
+    <>
+      <View style={styles.skipRow}>
+        <BackLink colors={colors} onPress={onBack} label="← BACK" />
+        <Text style={[styles.pageMark, { color: colors.stone }]}>
+          PAGE {String(step + 1).padStart(2, "0")} / {String(total).padStart(2, "0")}
+        </Text>
+      </View>
+
+      <View style={{ height: 28 }} />
+      <Eyebrow color={colors.terracotta}>04 · MAKE YOUR CREW</Eyebrow>
+      <View style={{ height: 14 }} />
+      <Text style={[styles.stepTitle, { color: colors.paper }]}>Make your account.</Text>
+      <View style={{ height: 18 }} />
+      <DottedDivider />
+
+      <View style={styles.form}>
+        <Eyebrow>YOUR NAME</Eyebrow>
+        <TextInput
+          value={name}
+          onChangeText={setName}
+          autoCapitalize="words"
+          autoCorrect={false}
+          placeholder="Tarik Moody"
+          placeholderTextColor={colors.stone}
+          style={[styles.input, { color: colors.paper, borderBottomColor: colors.ink2 }]}
+          testID="signup-name"
+        />
+        {errors.name ? <Text style={[styles.errorText, { color: colors.terracotta }]}>{errors.name}</Text> : null}
+
+        <View style={{ height: 18 }} />
+        <Eyebrow>EMAIL</Eyebrow>
+        <TextInput
+          value={email}
+          onChangeText={setEmail}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="email-address"
+          placeholder="you@example.com"
+          placeholderTextColor={colors.stone}
+          style={[styles.input, { color: colors.paper, borderBottomColor: colors.ink2 }]}
+          testID="signup-email"
+        />
+        {errors.email ? <Text style={[styles.errorText, { color: colors.terracotta }]}>{errors.email}</Text> : null}
+
+        <View style={{ height: 18 }} />
+        <Eyebrow>PASSWORD</Eyebrow>
+        <TextInput
+          value={password}
+          onChangeText={setPassword}
+          autoCapitalize="none"
+          autoCorrect={false}
+          secureTextEntry
+          placeholder="At least 8 characters"
+          placeholderTextColor={colors.stone}
+          style={[styles.input, { color: colors.paper, borderBottomColor: colors.ink2 }]}
+          testID="signup-password"
+        />
+        {errors.password ? <Text style={[styles.errorText, { color: colors.terracotta }]}>{errors.password}</Text> : null}
+
+        <View style={{ height: 18 }} />
+        <Eyebrow>CONFIRM PASSWORD</Eyebrow>
+        <TextInput
+          value={confirm}
+          onChangeText={setConfirm}
+          autoCapitalize="none"
+          autoCorrect={false}
+          secureTextEntry
+          placeholder="Once more"
+          placeholderTextColor={colors.stone}
+          style={[styles.input, { color: colors.paper, borderBottomColor: colors.ink2 }]}
+          onSubmitEditing={onSubmit}
+          testID="signup-confirm"
+        />
+        {errors.confirm ? <Text style={[styles.errorText, { color: colors.terracotta }]}>{errors.confirm}</Text> : null}
+
+        {errors.form ? (
+          <Text style={[styles.errorText, { color: colors.terracotta, marginTop: 12 }]}>{errors.form}</Text>
+        ) : null}
+
+        <Text style={[styles.fineprint, { color: colors.stone }]}>
+          By creating an account you agree to keep this place small, intentional, and ours.
+        </Text>
+
+        <TouchableOpacity
+          style={[styles.primaryBtn, { borderColor: colors.terracotta, backgroundColor: colors.terracotta, marginTop: 18 }]}
+          onPress={onSubmit}
+          disabled={submitting}
+          testID="signup-submit"
+        >
+          {submitting ? (
+            <ActivityIndicator color={colors.paper} />
+          ) : (
+            <Text style={[styles.primaryBtnText, { color: colors.paper }]}>CREATE MY CREW →</Text>
+          )}
+        </TouchableOpacity>
+      </View>
+    </>
+  );
+}
+
+function BackLink({
+  colors,
+  onPress,
+  label,
+}: {
+  colors: ReturnType<typeof useColors>;
+  onPress: () => void;
+  label: string;
+}) {
+  return (
+    <TouchableOpacity onPress={onPress} hitSlop={12} testID="login-back">
+      <Text style={[styles.backLink, { color: colors.stone }]}>{label}</Text>
+    </TouchableOpacity>
   );
 }
 
@@ -184,7 +655,12 @@ const styles = StyleSheet.create({
   eyebrow: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.8 },
   title: { fontSize: 64, fontFamily: SERIF, letterSpacing: -1.5, lineHeight: 64 },
   tagline: { fontSize: 14, fontFamily: SERIF, fontStyle: "italic", lineHeight: 20, marginTop: 6 },
-  form: { paddingTop: 32 },
+
+  heroCard: { paddingVertical: 4 },
+  heroTitle: { fontSize: 22, fontFamily: SERIF, letterSpacing: -0.4, lineHeight: 26 },
+  heroBody: { fontSize: 14, fontFamily: SERIF, lineHeight: 20 },
+
+  form: { paddingTop: 24 },
   input: {
     fontSize: 17,
     fontFamily: SERIF,
@@ -192,17 +668,32 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     marginTop: 6,
   },
-  signInBtn: {
+  errorText: {
+    fontSize: 12,
+    fontFamily: SERIF_ITALIC,
+    marginTop: 6,
+  },
+  fineprint: {
+    fontSize: 11,
+    fontFamily: SERIF_ITALIC,
+    lineHeight: 16,
+    marginTop: 22,
+    textAlign: "center",
+  },
+
+  primaryBtn: {
     paddingVertical: 16,
     borderWidth: 1,
     alignItems: "center",
-    marginTop: 28,
   },
-  signInText: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.8 },
+  primaryBtnText: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.8 },
+
+  secondaryBtn: { paddingVertical: 16, alignItems: "center", marginTop: 4 },
+  secondaryBtnText: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.6 },
+
   demoBtn: { paddingVertical: 14, alignItems: "center" },
-  demoText: { fontSize: 12, fontFamily: SERIF, fontStyle: "italic", textAlign: "center" },
-  firstTimeBtn: { paddingVertical: 10, alignItems: "center" },
-  firstTimeText: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.6 },
+  demoText: { fontSize: 12, fontFamily: SERIF_ITALIC, textAlign: "center" },
+
   footer: {
     fontSize: 10,
     fontFamily: INTER_SB,
@@ -210,4 +701,20 @@ const styles = StyleSheet.create({
     textAlign: "center",
     paddingTop: 18,
   },
+
+  skipRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingTop: 4,
+  },
+  pageMark: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.6 },
+  backLink: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.6 },
+  stepTitle: { fontSize: 38, fontFamily: SERIF, letterSpacing: -0.8, lineHeight: 42 },
+  body: { fontSize: 16, fontFamily: SERIF, lineHeight: 24 },
+  pullquote: { borderLeftWidth: 3, paddingLeft: 14, paddingVertical: 4 },
+  pullquoteText: { fontSize: 16, fontFamily: SERIF_ITALIC, lineHeight: 22 },
+
+  dots: { flexDirection: "row", gap: 6, alignSelf: "center" },
+  dotMark: { width: 6, height: 6, borderRadius: 3 },
 });

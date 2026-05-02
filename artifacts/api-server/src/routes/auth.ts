@@ -6,6 +6,65 @@ import { hashPassword, verifyPassword, signSessionToken, requireAuth, getUserId 
 
 const router: IRouter = Router();
 
+// POST /auth/signup — create a new account and start a session
+router.post("/auth/signup", async (req, res) => {
+  const { email, password, name } = req.body as {
+    email?: string;
+    password?: string;
+    name?: string;
+  };
+
+  const trimmedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
+  const trimmedName = typeof name === "string" ? name.trim() : "";
+
+  if (!trimmedEmail || !password || !trimmedName) {
+    res.status(400).json({ error: "name, email, and password are required", code: "missing_fields" });
+    return;
+  }
+  // RFC-5322-lite check: catches the obvious typos without overreaching.
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+    res.status(400).json({ error: "That email address doesn't look right.", code: "invalid_email" });
+    return;
+  }
+  if (password.length < 8) {
+    res.status(400).json({ error: "Password must be at least 8 characters.", code: "weak_password" });
+    return;
+  }
+  if (trimmedName.length > 80) {
+    res.status(400).json({ error: "Name is too long.", code: "invalid_name" });
+    return;
+  }
+
+  const existing = await db.select().from(users).where(eq(users.email, trimmedEmail));
+  if (existing.length > 0) {
+    res.status(409).json({ error: "That email is already in use.", code: "email_in_use" });
+    return;
+  }
+
+  const { salt, hash } = hashPassword(password);
+  const [user] = await db
+    .insert(users)
+    .values({
+      email: trimmedEmail,
+      name: trimmedName,
+      passwordSalt: salt,
+      passwordHash: hash,
+    })
+    .returning();
+
+  const token = signSessionToken(user.id);
+  res.status(201).json({
+    token,
+    user: {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      phone: user.phone,
+      proSubscriptionActive: user.proSubscriptionActive,
+    },
+  });
+});
+
 // POST /auth/login — exchange email + password for a session token
 router.post("/auth/login", async (req, res) => {
   const { email, password } = req.body as { email?: string; password?: string };
@@ -13,7 +72,10 @@ router.post("/auth/login", async (req, res) => {
     res.status(400).json({ error: "email and password are required" });
     return;
   }
-  const [user] = await db.select().from(users).where(eq(users.email, email));
+  // Normalize the lookup key the same way signup persists it, so users typing
+  // "Tarik@TheCrew.app" (or with a stray space) can still sign in.
+  const normalizedEmail = email.trim().toLowerCase();
+  const [user] = await db.select().from(users).where(eq(users.email, normalizedEmail));
   if (!user || !user.passwordHash || !user.passwordSalt) {
     res.status(401).json({ error: "Invalid credentials" });
     return;

@@ -11,9 +11,17 @@ export interface HealthStatus {
 
 export interface ApiError {
   error: string;
+  /** Stable, opaque error code for client-side handling */
+  code?: string;
 }
 
 export interface LoginBody {
+  email: string;
+  password: string;
+}
+
+export interface SignupBody {
+  name: string;
   email: string;
   password: string;
 }

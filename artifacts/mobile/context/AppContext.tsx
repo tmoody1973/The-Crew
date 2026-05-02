@@ -1,7 +1,13 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from "react";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
-import { setAuthTokenGetter, login as apiLogin, getMe, type AuthUser } from "@workspace/api-client-react";
+import {
+  setAuthTokenGetter,
+  login as apiLogin,
+  signup as apiSignup,
+  getMe,
+  type AuthUser,
+} from "@workspace/api-client-react";
 
 const TOKEN_KEY = "thecrew.session.token";
 
@@ -46,6 +52,7 @@ interface AppContextValue {
   isAuthLoading: boolean;
   isProActive: boolean;
   signIn: (email: string, password: string) => Promise<void>;
+  signUp: (name: string, email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -56,6 +63,7 @@ const AppContext = createContext<AppContextValue>({
   isAuthLoading: true,
   isProActive: false,
   signIn: async () => {},
+  signUp: async () => {},
   signOut: async () => {},
   refreshUser: async () => {},
 });
@@ -104,6 +112,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setUser(result.user);
   }, []);
 
+  const signUp = useCallback(async (name: string, email: string, password: string) => {
+    const result = await apiSignup({ name, email, password });
+    tokenRef.current = result.token;
+    await storeSet(TOKEN_KEY, result.token);
+    setUser(result.user);
+  }, []);
+
   const signOut = useCallback(async () => {
     tokenRef.current = null;
     await storeDelete(TOKEN_KEY);
@@ -129,6 +144,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         isAuthLoading,
         isProActive: user?.proSubscriptionActive ?? false,
         signIn,
+        signUp,
         signOut,
         refreshUser,
       }}

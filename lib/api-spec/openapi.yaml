@@ -43,6 +43,37 @@ paths:
                 $ref: "#/components/schemas/HealthStatus"
 
   # ── Auth ──────────────────────────────────────────────────────────────────
+  /auth/signup:
+    post:
+      operationId: signup
+      tags: [auth]
+      summary: Create a new account and start a session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignupBody"
+      responses:
+        "201":
+          description: Account created and signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Email already in use
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
   /auth/login:
     post:
       operationId: login
@@ -990,6 +1021,9 @@ components:
       properties:
         error:
           type: string
+        code:
+          type: string
+          description: Stable, opaque error code for client-side handling
       required:
         - error
 
@@ -1002,6 +1036,17 @@ components:
         password:
           type: string
       required: [email, password]
+
+    SignupBody:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        password:
+          type: string
+      required: [name, email, password]
 
     LoginResponse:
       type: object
