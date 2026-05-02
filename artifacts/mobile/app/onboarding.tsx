@@ -11,7 +11,7 @@ import { DottedDivider } from "@/components/DottedDivider";
 import { Eyebrow } from "@/components/Eyebrow";
 import { SERIF, SERIF_ITALIC, INTER_SB } from "@/constants/fonts";
 
-const CARDS: Array<{ no: string; eyebrow: string; title: string; body: string; quote: string }> = [
+export const THESIS_CARDS: Array<{ no: string; eyebrow: string; title: string; body: string; quote: string }> = [
   {
     no: "01",
     eyebrow: "THE THESIS",
@@ -40,8 +40,8 @@ export default function OnboardingScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState(0);
-  const card = CARDS[step];
-  const last = step === CARDS.length - 1;
+  const card = THESIS_CARDS[step];
+  const last = step === THESIS_CARDS.length - 1;
 
   const next = async () => {
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -63,7 +63,7 @@ export default function OnboardingScreen() {
 
       <View style={styles.skipRow}>
         <Text style={[styles.pageMark, { color: colors.stone }]}>
-          PAGE {String(step + 1).padStart(2, "0")} / {String(CARDS.length).padStart(2, "0")}
+          PAGE {String(step + 1).padStart(2, "0")} / {String(THESIS_CARDS.length).padStart(2, "0")}
         </Text>
         <TouchableOpacity onPress={skip} hitSlop={12}>
           <Text style={[styles.skip, { color: colors.stone }]}>SKIP →</Text>
@@ -90,7 +90,7 @@ export default function OnboardingScreen() {
 
       <View style={[styles.footer, { borderTopColor: colors.ink2 }]}>
         <View style={styles.dots}>
-          {CARDS.map((_, i) => (
+          {THESIS_CARDS.map((_, i) => (
             <View
               key={i}
               style={[

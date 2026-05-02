@@ -22,30 +22,10 @@ import { HairlineDivider } from "@/components/HairlineDivider";
 import { DottedDivider } from "@/components/DottedDivider";
 import { Eyebrow } from "@/components/Eyebrow";
 import { SERIF, SERIF_ITALIC, INTER_SB } from "@/constants/fonts";
+import { THESIS_CARDS } from "./onboarding";
 
-const THESIS: Array<{ no: string; eyebrow: string; title: string; body: string; quote: string }> = [
-  {
-    no: "01",
-    eyebrow: "THE THESIS",
-    title: "Adult friendship is a practice.",
-    body: "Jeffrey Hall's research found 50 hours to call someone a casual friend. 90 hours to call them a friend. 200 hours to call them close.",
-    quote: "Time is the substrate. The Crew counts it.",
-  },
-  {
-    no: "02",
-    eyebrow: "THE TIERS",
-    title: "Your circle is layered.",
-    body: "Robin Dunbar maps human social capacity in concentric rings: an inner 5, a sympathy group of 15, a band of 50, and a clan of 150.",
-    quote: "We track the inner three.",
-  },
-  {
-    no: "03",
-    eyebrow: "THE LOOP",
-    title: "Notice. Plan. Recap.",
-    body: "We surface drift. You plan a hang. Afterwards we log Hall hours and ask who was there.",
-    quote: "No streaks. No notifications. Just memory.",
-  },
-];
+// Single source of truth for the three thesis cards lives in onboarding.tsx.
+const THESIS = THESIS_CARDS;
 
 type Mode = "landing" | "signin" | "signup";
 
@@ -54,6 +34,7 @@ interface FieldErrors {
   email?: string;
   password?: string;
   confirm?: string;
+  terms?: string;
   form?: string;
 }
 
@@ -71,6 +52,7 @@ export default function LoginScreen() {
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
 
@@ -116,6 +98,7 @@ export default function LoginScreen() {
     if (!password) e.password = "Choose a password.";
     else if (password.length < 8) e.password = "At least 8 characters, please.";
     if (confirm !== password) e.confirm = "Passwords don't match.";
+    if (!acceptedTerms) e.terms = "Please acknowledge the agreement to continue.";
     return e;
   };
 
@@ -267,10 +250,12 @@ export default function LoginScreen() {
               email={email}
               password={password}
               confirm={confirm}
+              acceptedTerms={acceptedTerms}
               setName={setName}
               setEmail={setEmail}
               setPassword={setPassword}
               setConfirm={setConfirm}
+              setAcceptedTerms={setAcceptedTerms}
               errors={errors}
               submitting={submitting}
               onBack={() => setSignupStep((s) => s - 1)}
@@ -504,10 +489,12 @@ function SignUpFormView({
   email,
   password,
   confirm,
+  acceptedTerms,
   setName,
   setEmail,
   setPassword,
   setConfirm,
+  setAcceptedTerms,
   errors,
   submitting,
   onBack,
@@ -520,10 +507,12 @@ function SignUpFormView({
   email: string;
   password: string;
   confirm: string;
+  acceptedTerms: boolean;
   setName: (v: string) => void;
   setEmail: (v: string) => void;
   setPassword: (v: string) => void;
   setConfirm: (v: string) => void;
+  setAcceptedTerms: (v: boolean) => void;
   errors: FieldErrors;
   submitting: boolean;
   onBack: () => void;
@@ -611,9 +600,35 @@ function SignUpFormView({
           <Text style={[styles.errorText, { color: colors.terracotta, marginTop: 12 }]}>{errors.form}</Text>
         ) : null}
 
-        <Text style={[styles.fineprint, { color: colors.stone }]}>
-          By creating an account you agree to keep this place small, intentional, and ours.
-        </Text>
+        <View style={{ height: 22 }} />
+        <TouchableOpacity
+          onPress={() => setAcceptedTerms(!acceptedTerms)}
+          activeOpacity={0.7}
+          style={styles.termsRow}
+          testID="signup-terms"
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: acceptedTerms }}
+        >
+          <View
+            style={[
+              styles.checkbox,
+              {
+                borderColor: errors.terms ? colors.terracotta : colors.stone,
+                backgroundColor: acceptedTerms ? colors.terracotta : "transparent",
+              },
+            ]}
+          >
+            {acceptedTerms ? (
+              <Text style={[styles.checkmark, { color: colors.paper }]}>✓</Text>
+            ) : null}
+          </View>
+          <Text style={[styles.termsText, { color: colors.stone }]}>
+            I agree to keep this place small, intentional, and ours — and accept The Crew's terms of use.
+          </Text>
+        </TouchableOpacity>
+        {errors.terms ? (
+          <Text style={[styles.errorText, { color: colors.terracotta }]}>{errors.terms}</Text>
+        ) : null}
 
         <TouchableOpacity
           style={[styles.primaryBtn, { borderColor: colors.terracotta, backgroundColor: colors.terracotta, marginTop: 18 }]}
@@ -717,4 +732,16 @@ const styles = StyleSheet.create({
 
   dots: { flexDirection: "row", gap: 6, alignSelf: "center" },
   dotMark: { width: 6, height: 6, borderRadius: 3 },
+
+  termsRow: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingVertical: 4 },
+  checkbox: {
+    width: 20,
+    height: 20,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 2,
+  },
+  checkmark: { fontSize: 14, fontFamily: INTER_SB, lineHeight: 16 },
+  termsText: { flex: 1, fontSize: 12, fontFamily: SERIF_ITALIC, lineHeight: 18 },
 });
