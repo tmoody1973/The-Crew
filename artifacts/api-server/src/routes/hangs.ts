@@ -1,9 +1,11 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { hangs, invitations, contacts, hangLogs } from "@workspace/db/schema";
+import { hangs, invitations, contacts, hangLogs, users } from "@workspace/db/schema";
 import { eq, inArray } from "drizzle-orm";
+import { anthropic } from "@workspace/integrations-anthropic-ai";
 
 const router: IRouter = Router();
+const MODEL = "claude-sonnet-4-6";
 
 function daysSince(date: Date | null | undefined): number | null {
   if (!date) return null;
@@ -61,10 +63,10 @@ router.post("/hangs", async (req, res) => {
     placeName?: string;
     placeAddress?: string;
     placeId?: string;
-    placeKind?: string;
+    placeKind?: "suggested" | "searched" | "home" | "custom";
     scheduledAt?: string;
     durationMinutes?: number;
-    vibe?: string;
+    vibe?: "chill" | "catch_up" | "activity" | "celebration";
   };
   if (!hostUserId || !contactIds?.length) {
     res.status(400).json({ error: "hostUserId and contactIds are required" });
@@ -77,10 +79,10 @@ router.post("/hangs", async (req, res) => {
       placeName,
       placeAddress,
       placeId,
-      placeKind: placeKind as "suggested" | "searched" | "home" | "custom" | undefined,
+      placeKind,
       scheduledAt: scheduledAt ? new Date(scheduledAt) : undefined,
       durationMinutes,
-      vibe: vibe as "chill" | "catch_up" | "activity" | "celebration" | undefined,
+      vibe,
       status: "draft",
     })
     .returning();
@@ -156,18 +158,85 @@ router.patch("/hangs/:id", async (req, res) => {
   res.json(updated);
 });
 
+// Generate per-contact Claude invites for a hang and persist them
 router.post("/hangs/:id/generate-invites", async (req, res) => {
-  // This endpoint proxies to the claude route logic for convenience
-  // The actual AI call is in /api/claude/generate-invites
-  // This just returns the current invitations for the hang
   const id = parseInt(req.params.id);
   const [hang] = await db.select().from(hangs).where(eq(hangs.id, id));
   if (!hang) {
     res.status(404).json({ error: "Hang not found" });
     return;
   }
+
   const invitationRows = await db.select().from(invitations).where(eq(invitations.hangId, id));
-  res.json(invitationRows);
+  if (!invitationRows.length) {
+    res.json([]);
+    return;
+  }
+
+  const contactIds = invitationRows.map((i) => i.contactId);
+  const contactRows = await db.select().from(contacts).where(inArray(contacts.id, contactIds));
+  const contactMap = new Map(contactRows.map((c) => [c.id, c]));
+
+  const [host] = await db.select().from(users).where(eq(users.id, hang.hostUserId));
+  const hostName = host?.name ?? "Tarik";
+
+  const dateStr = hang.scheduledAt
+    ? new Date(hang.scheduledAt).toLocaleDateString("en-US", {
+        weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit",
+      })
+    : "TBD";
+
+  const results = [];
+  for (const inv of invitationRows) {
+    const contact = contactMap.get(inv.contactId);
+    if (!contact) continue;
+
+    const prompt = `You are writing a 1:1 SMS invite from ${hostName} to ${contact.name}.
+
+Constraints:
+- 2–3 lines max. Warm but not corny.
+- Reference one specific shared detail from their history if possible.
+- End with a clear yes/no ask.
+- Output the message text only — no quotes, no preamble.
+
+Context:
+- Days since last hangout: ${daysSince(contact.lastHangAt) ?? "unknown"}
+- Hall hours together: ${contact.totalHallHours ?? 0}h (friendship depth measure)
+- Notes: ${contact.notes || "none"}
+- Family/partner info: ${contact.familyNotes || "none"}
+- Shared interests: ${contact.obsessions?.join(", ") || "none noted"}
+- Plan: ${hang.placeName || "somewhere good"} on ${dateStr}, ${hang.durationMinutes ?? 90} minutes
+- Vibe: ${hang.vibe ?? "chill"}
+
+Output the message text only.`;
+
+    let messageText = "";
+    try {
+      const message = await anthropic.messages.create({
+        model: MODEL,
+        max_tokens: 200,
+        messages: [{ role: "user", content: prompt }],
+      });
+      messageText = message.content[0]?.type === "text" ? message.content[0].text : "";
+    } catch {
+      messageText = `Hey ${contact.name.split(" ")[0]}, want to grab some time together at ${hang.placeName ?? "a good spot"} on ${dateStr}?`;
+    }
+
+    const [updated] = await db
+      .update(invitations)
+      .set({ messageText })
+      .where(eq(invitations.id, inv.id))
+      .returning();
+
+    results.push({
+      invitationId: inv.id,
+      contactId: inv.contactId,
+      contactName: contact.name,
+      messageText,
+      rsvpToken: updated.rsvpToken,
+    });
+  }
+  res.json(results);
 });
 
 router.post("/hangs/:id/recap", async (req, res) => {

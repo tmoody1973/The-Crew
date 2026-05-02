@@ -1,4 +1,5 @@
 import React, { useState, useCallback } from "react";
+import type { ComponentProps } from "react";
 import {
   View,
   Text,
@@ -19,22 +20,32 @@ import * as Haptics from "expo-haptics";
 import { useColors } from "@/hooks/useColors";
 import { useAppContext } from "@/context/AppContext";
 import { listContacts, createHang, suggestVenues } from "@workspace/api-client-react";
+import type { Contact } from "@workspace/api-client-react";
 import { VenueCard, type VenueSummary } from "@/components/VenueCard";
+
+type FeatherIconName = ComponentProps<typeof Feather>["name"];
 
 const STEPS = ["crew", "place", "time", "review"] as const;
 type Step = (typeof STEPS)[number];
 
 const STEP_LABELS = { crew: "Pick Crew", place: "Pick Place", time: "Time & Vibe", review: "Review" };
-const VIBE_OPTIONS = [
+
+type Vibe = "chill" | "catch_up" | "activity" | "celebration";
+
+interface VibeOption {
+  value: Vibe;
+  label: string;
+  icon: FeatherIconName;
+}
+
+const VIBE_OPTIONS: readonly VibeOption[] = [
   { value: "chill", label: "Chill", icon: "coffee" },
   { value: "catch_up", label: "Catch Up", icon: "message-circle" },
   { value: "activity", label: "Activity", icon: "activity" },
   { value: "celebration", label: "Celebration", icon: "star" },
-] as const;
+];
 
 const DURATION_OPTIONS = [60, 90, 120, 180];
-
-type Vibe = "chill" | "catch_up" | "activity" | "celebration";
 
 function getInitials(name: string): string {
   return name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
@@ -79,7 +90,7 @@ export default function NewHangScreen() {
     onError: () => Alert.alert("Error", "Could not create hang"),
   });
 
-  const contacts = (contactsData ?? []) as any[];
+  const contacts: Contact[] = contactsData ?? [];
   const venues = (venuesData ?? []) as VenueSummary[];
 
   const toggleContact = (id: number) => {
@@ -338,7 +349,7 @@ export default function NewHangScreen() {
                       { backgroundColor: vibe === v.value ? colors.primary : colors.secondary, borderColor: vibe === v.value ? colors.primary : colors.border },
                     ]}
                   >
-                    <Feather name={v.icon as any} size={18} color={vibe === v.value ? "#fff" : colors.mutedForeground} />
+                    <Feather name={v.icon} size={18} color={vibe === v.value ? "#fff" : colors.mutedForeground} />
                     <Text style={[styles.vibeText, { color: vibe === v.value ? "#fff" : colors.mutedForeground }]}>
                       {v.label}
                     </Text>
@@ -358,8 +369,8 @@ export default function NewHangScreen() {
                   <Feather name="users" size={16} color={colors.mutedForeground} />
                   <Text style={[styles.summaryText, { color: colors.foreground }]}>
                     {contacts
-                      .filter((c: any) => selectedContactIds.includes(c.id))
-                      .map((c: any) => c.name)
+                      .filter((c) => selectedContactIds.includes(c.id))
+                      .map((c) => c.name)
                       .join(", ")}
                   </Text>
                 </View>

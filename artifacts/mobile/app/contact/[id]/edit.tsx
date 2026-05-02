@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -6,6 +6,7 @@ import {
   TextInput,
   TouchableOpacity,
   Alert,
+  ActivityIndicator,
 } from "react-native";
 import { useLocalSearchParams, useRouter, Stack } from "expo-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -17,14 +18,17 @@ import { useColors } from "@/hooks/useColors";
 import { getContact, updateContact } from "@workspace/api-client-react";
 import type { UpdateContactBody } from "@workspace/api-client-react";
 
-const TIER_OPTIONS: Array<{ value: NonNullable<UpdateContactBody["tier"]>; label: string }> = [
+type TierValue = "inner_5" | "sympathy_15" | "affinity_50" | "unranked";
+type LocalityValue = "local" | "diaspora";
+
+const TIER_OPTIONS: Array<{ value: TierValue; label: string }> = [
   { value: "inner_5", label: "Inner 5" },
   { value: "sympathy_15", label: "Sympathy 15" },
   { value: "affinity_50", label: "Affinity 50" },
   { value: "unranked", label: "Unranked" },
 ];
 
-const LOCALITY_OPTIONS: Array<{ value: NonNullable<UpdateContactBody["locality"]>; label: string }> = [
+const LOCALITY_OPTIONS: Array<{ value: LocalityValue; label: string }> = [
   { value: "local", label: "Local" },
   { value: "diaspora", label: "Diaspora" },
 ];
@@ -36,26 +40,40 @@ export default function EditContactScreen() {
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
 
-  const { data: contact } = useQuery({
+  const [hydrated, setHydrated] = useState(false);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [tier, setTier] = useState<TierValue>("unranked");
+  const [locality, setLocality] = useState<LocalityValue>("local");
+  const [city, setCity] = useState("");
+  const [howWeMet, setHowWeMet] = useState("");
+  const [familyNotes, setFamilyNotes] = useState("");
+  const [obsessionsText, setObsessionsText] = useState("");
+  const [notes, setNotes] = useState("");
+
+  const { data: contact, isLoading } = useQuery({
     queryKey: ["contact", id],
     queryFn: () => getContact(parseInt(id)),
     enabled: !!id,
   });
 
-  const [name, setName] = useState(contact?.name ?? "");
-  const [phone, setPhone] = useState(contact?.phone ?? "");
-  const [email, setEmail] = useState(contact?.email ?? "");
-  const [tier, setTier] = useState<NonNullable<UpdateContactBody["tier"]>>(
-    (contact?.tier as NonNullable<UpdateContactBody["tier"]>) ?? "unranked"
-  );
-  const [locality, setLocality] = useState<NonNullable<UpdateContactBody["locality"]>>(
-    (contact?.locality as NonNullable<UpdateContactBody["locality"]>) ?? "local"
-  );
-  const [city, setCity] = useState(contact?.city ?? "");
-  const [howWeMet, setHowWeMet] = useState(contact?.howWeMet ?? "");
-  const [familyNotes, setFamilyNotes] = useState(contact?.familyNotes ?? "");
-  const [obsessionsText, setObsessionsText] = useState(contact?.obsessions?.join(", ") ?? "");
-  const [notes, setNotes] = useState(contact?.notes ?? "");
+  // Hydrate form state when contact data arrives
+  useEffect(() => {
+    if (contact && !hydrated) {
+      setName(contact.name ?? "");
+      setPhone(contact.phone ?? "");
+      setEmail(contact.email ?? "");
+      setTier((contact.tier as TierValue | undefined) ?? "unranked");
+      setLocality((contact.locality as LocalityValue | undefined) ?? "local");
+      setCity(contact.city ?? "");
+      setHowWeMet(contact.howWeMet ?? "");
+      setFamilyNotes(contact.familyNotes ?? "");
+      setObsessionsText(contact.obsessions?.join(", ") ?? "");
+      setNotes(contact.notes ?? "");
+      setHydrated(true);
+    }
+  }, [contact, hydrated]);
 
   const mutation = useMutation({
     mutationFn: (body: UpdateContactBody) => updateContact(parseInt(id), body),
@@ -85,12 +103,23 @@ export default function EditContactScreen() {
     });
   };
 
-  const tierColors: Record<NonNullable<UpdateContactBody["tier"]>, string> = {
+  const tierColors: Record<TierValue, string> = {
     inner_5: colors.inner5,
     sympathy_15: colors.sympathy15,
     affinity_50: colors.affinity50,
     unranked: colors.unranked,
   };
+
+  if (isLoading || !hydrated) {
+    return (
+      <>
+        <Stack.Screen options={{ title: "Edit Contact", headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.foreground }} />
+        <View style={[styles.container, styles.center, { backgroundColor: colors.background }]}>
+          <ActivityIndicator color={colors.primary} />
+        </View>
+      </>
+    );
+  }
 
   return (
     <>
@@ -194,6 +223,7 @@ export default function EditContactScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  center: { alignItems: "center", justifyContent: "center" },
   section: { paddingHorizontal: 20, marginBottom: 20 },
   label: { fontSize: 11, fontFamily: "Inter_600SemiBold", letterSpacing: 1, marginBottom: 8 },
   input: { padding: 13, borderRadius: 10, borderWidth: 1, fontSize: 14, fontFamily: "Inter_400Regular" },

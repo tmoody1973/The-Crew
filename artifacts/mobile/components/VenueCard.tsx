@@ -1,7 +1,10 @@
 import React from "react";
 import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
 import { Feather } from "@expo/vector-icons";
+import type { ComponentProps } from "react";
 import { useColors } from "@/hooks/useColors";
+
+type FeatherIconName = ComponentProps<typeof Feather>["name"];
 
 export interface VenueSummary {
   id: string;
@@ -26,7 +29,7 @@ function getScoreColor(score: number, colors: ReturnType<typeof useColors>): str
   return colors.driftWarning;
 }
 
-const CATEGORY_ICONS: Record<string, string> = {
+const CATEGORY_ICONS: Record<string, FeatherIconName> = {
   cafe: "coffee",
   bar: "sun",
   brewery: "droplet",
@@ -40,7 +43,7 @@ const CATEGORY_ICONS: Record<string, string> = {
 export function VenueCard({ venue, onPress, showScore = true }: VenueCardProps) {
   const colors = useColors();
   const scoreColor = getScoreColor(venue.talkFriendlinessScore, colors);
-  const icon = (CATEGORY_ICONS[venue.category] || "map-pin") as any;
+  const icon: FeatherIconName = CATEGORY_ICONS[venue.category] ?? "map-pin";
 
   const content = (
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>

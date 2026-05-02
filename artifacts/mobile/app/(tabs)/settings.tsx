@@ -11,6 +11,9 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
+import type { ComponentProps } from "react";
+
+type FeatherIconName = ComponentProps<typeof Feather>["name"];
 import * as Haptics from "expo-haptics";
 
 import { useColors } from "@/hooks/useColors";
@@ -21,7 +24,7 @@ interface Integration {
   name: string;
   description: string;
   status: "live" | "pro" | "impossible";
-  icon: string;
+  icon: FeatherIconName;
 }
 
 const INTEGRATIONS: Integration[] = [
@@ -32,6 +35,7 @@ const INTEGRATIONS: Integration[] = [
   { id: "calendar", name: "Apple Calendar", description: "Create events when hangs are confirmed", status: "live", icon: "calendar" },
   { id: "whatsapp", name: "WhatsApp", description: "For diaspora friends abroad", status: "live", icon: "phone" },
   { id: "revenuecat", name: "RevenueCat", description: "Pro subscription management", status: "live", icon: "credit-card" },
+  { id: "testflight", name: "TestFlight / App Store", description: "Distribution to beta testers and the App Store", status: "live", icon: "send" },
   { id: "bio-enrich", name: "Bio Enrichment", description: "Extract obsession tags from social bios", status: "pro", icon: "linkedin" },
   { id: "timezone", name: "Time Zone Helper", description: "Diaspora-mode time planning", status: "pro", icon: "globe" },
   { id: "free-busy", name: "Calendar Free/Busy", description: "See who's free when planning", status: "pro", icon: "clock" },
@@ -135,7 +139,7 @@ export default function SettingsScreen() {
                 ]}
               >
                 <View style={[styles.iconBox, { backgroundColor: STATUS_CONFIG[status].bg }]}>
-                  <Feather name={intg.icon as any} size={16} color={STATUS_CONFIG[status].color} />
+                  <Feather name={intg.icon} size={16} color={STATUS_CONFIG[status].color} />
                 </View>
                 <View style={styles.integrationInfo}>
                   <Text style={[styles.integrationName, { color: colors.foreground }]}>{intg.name}</Text>

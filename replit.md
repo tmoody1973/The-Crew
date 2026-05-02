@@ -31,7 +31,8 @@ A friendship operating system for adults, built for the Replit 10 Buildathon. Pr
 
 ### Hall Hours (Hall-hour friendship math)
 - Thresholds: 50h (casual), 90h (friend), 200h (close)
-- `totalHallHours` stored as integer (raw hours × 10 for decimal precision)
+- `totalHallHours` stored as integer (raw whole hours)
+- After a recap, `Math.round(durationMinutes / 60)` whole hours are added
 - `HallHoursRuler` component shows fill bar + gain animation after recap
 
 ### Dunbar Tiers
@@ -69,8 +70,11 @@ Categories: cafe, bar, brewery, bookstore, record-shop, outdoor, restaurant, com
 - `GET /api/hangs/:id` — get hang detail
 - `PATCH /api/hangs/:id` — update hang
 - `POST /api/hangs/:id/recap` — log Hall hours after hang
+- `POST /api/hangs/:id/generate-invites` — Claude-generated personalized invites for all attendees of a hang
 - `GET /api/invitations/:token` — public RSVP page data
 - `POST /api/invitations/:token/rsvp` — submit RSVP
+- `GET /api/r/:token` — public RSVP alias (same as `/invitations/:token`)
+- `POST /api/r/:token/respond` — public RSVP alias (same as `/invitations/:token/rsvp`)
 - `PATCH /api/invitations/:id/message` — update invite text
 - `GET /api/venues` — list all 25 Milwaukee venues
 - `GET /api/venues/suggest` — top-scored venues (with optional category filter)
@@ -117,3 +121,7 @@ Categories: cafe, bar, brewery, bookstore, record-shop, outdoor, restaurant, com
 ## Anthropic Model
 
 `claude-sonnet-4-6` (do NOT use claude-opus-4-7 — does not support temperature params)
+
+## Distribution
+
+TestFlight / App Store distribution is in scope (listed in Settings integrations as "live"). Mobile artifact builds via Expo/EAS for iOS submission.
