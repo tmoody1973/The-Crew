@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { invitations, hangs, contacts, users } from "@workspace/db/schema";
@@ -6,8 +7,10 @@ import { requireAuth, getUserId } from "../lib/auth";
 
 const router: IRouter = Router();
 
+// RSVP tokens act as bearer credentials for the public /r/:token endpoint, so
+// they must come from a CSPRNG. 192 bits of entropy → 32 url-safe chars.
 function generateToken(): string {
-  return Date.now().toString(36) + Math.random().toString(36).substr(2, 9);
+  return crypto.randomBytes(24).toString("base64url");
 }
 
 router.post("/invitations", requireAuth, async (req, res) => {

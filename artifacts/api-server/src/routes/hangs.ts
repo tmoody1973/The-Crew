@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { hangs, invitations, contacts, hangLogs, users } from "@workspace/db/schema";
@@ -14,8 +15,10 @@ function daysSince(date: Date | null | undefined): number | null {
   return Math.floor((Date.now() - new Date(date).getTime()) / (1000 * 60 * 60 * 24));
 }
 
+// RSVP tokens act as bearer credentials for the public /r/:token endpoint, so
+// they must come from a CSPRNG. 192 bits of entropy → 32 url-safe chars.
 function generateToken(): string {
-  return Date.now().toString(36) + Math.random().toString(36).substr(2, 9);
+  return crypto.randomBytes(24).toString("base64url");
 }
 
 // Accept ISO strings, RFC dates, or human strings. Falls back to null on
