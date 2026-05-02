@@ -15,10 +15,21 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
+import * as SMS from "expo-sms";
 
 import { useColors } from "@/hooks/useColors";
 import { HallHoursRuler } from "@/components/HallHoursRuler";
-import { getContact, deleteContact } from "@workspace/api-client-react";
+import {
+  getContact,
+  deleteContact,
+  listContactLogs,
+  type HangLog,
+} from "@workspace/api-client-react";
+
+function formatLogDate(iso: string): string {
+  const d = new Date(iso);
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+}
 
 const TIER_LABELS: Record<string, string> = {
   inner_5: "Inner 5",
@@ -37,6 +48,12 @@ export default function ContactDetailScreen() {
   const { data: contact, isLoading } = useQuery({
     queryKey: ["contact", id],
     queryFn: () => getContact(parseInt(id)),
+    enabled: !!id,
+  });
+
+  const { data: logs } = useQuery({
+    queryKey: ["contact-logs", id],
+    queryFn: () => listContactLogs(parseInt(id)),
     enabled: !!id,
   });
 
@@ -63,8 +80,24 @@ export default function ContactDetailScreen() {
     if (contact?.phone) Linking.openURL(`tel:${contact.phone}`);
   };
 
-  const handleSMS = () => {
-    if (contact?.phone) Linking.openURL(`sms:${contact.phone}`);
+  const handleSMS = async () => {
+    if (!contact?.phone) return;
+    if (Platform.OS !== "web") {
+      try {
+        const available = await SMS.isAvailableAsync();
+        if (available) {
+          await SMS.sendSMSAsync([contact.phone], "");
+          return;
+        }
+      } catch {
+        // fall through to URL scheme
+      }
+    }
+    try {
+      await Linking.openURL(`sms:${contact.phone}`);
+    } catch {
+      Alert.alert("Could not open", "Your device couldn't open the messaging app.");
+    }
   };
 
   const handlePlanHang = async () => {
@@ -201,6 +234,32 @@ export default function ContactDetailScreen() {
             <Text style={[styles.cardText, { color: colors.foreground }]}>{contact.howWeMet}</Text>
           </View>
         )}
+
+        {logs && logs.length > 0 && (
+          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.cardLabel, { color: colors.mutedForeground }]}>HANG HISTORY</Text>
+            {logs.map((log: HangLog) => (
+              <View key={log.id} style={[styles.logRow, { borderBottomColor: colors.border }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.logTitle, { color: colors.foreground }]}>
+                    {log.placeName || "Hang"}
+                  </Text>
+                  <Text style={[styles.logMeta, { color: colors.mutedForeground }]}>
+                    {formatLogDate(log.occurredAt)} · {(log.durationMinutes / 60).toFixed(1)}h
+                  </Text>
+                  {log.activityDescription ? (
+                    <Text
+                      style={[styles.logNote, { color: colors.mutedForeground }]}
+                      numberOfLines={2}
+                    >
+                      "{log.activityDescription}"
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
       </ScrollView>
     </>
   );
@@ -268,4 +327,13 @@ const styles = StyleSheet.create({
   tags: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   tag: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
   tagText: { fontSize: 12, fontFamily: "Inter_500Medium" },
+  logRow: {
+    flexDirection: "row",
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 4,
+  },
+  logTitle: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  logMeta: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
+  logNote: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 4, fontStyle: "italic" },
 });

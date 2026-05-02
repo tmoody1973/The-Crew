@@ -222,8 +222,11 @@ export default function NewHangScreen() {
               ) : (
                 contacts
                   .slice()
-                  .sort((a: any, b: any) => (b.daysSinceLastHang ?? 0) - (a.daysSinceLastHang ?? 0))
-                  .map((contact: any) => {
+                  .sort(
+                    (a: Contact, b: Contact) =>
+                      (b.daysSinceLastHang ?? 0) - (a.daysSinceLastHang ?? 0),
+                  )
+                  .map((contact: Contact) => {
                     const selected = selectedContactIds.includes(contact.id);
                     const tc = tierColor(contact.tier);
                     return (

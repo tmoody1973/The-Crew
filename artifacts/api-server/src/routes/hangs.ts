@@ -315,7 +315,9 @@ router.post("/hangs/:id/recap", requireAuth, async (req, res) => {
     .where(eq(invitations.hangId, id));
 
   const hangDuration = durationMinutes ?? hang.durationMinutes ?? 60;
-  const hoursToAdd = Math.round(hangDuration / 60);
+  // Hall hours are stored as a real (decimal) so a 90-minute hang adds 1.5h
+  // instead of rounding away the partial hour.
+  const hoursToAdd = hangDuration / 60;
 
   const updatedContacts = [];
 

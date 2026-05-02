@@ -17,6 +17,18 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import * as Sharing from "expo-sharing";
 import * as FileSystem from "expo-file-system";
+import * as Clipboard from "expo-clipboard";
+import * as SMS from "expo-sms";
+
+// expo-file-system v54 exposes both the legacy `writeAsStringAsync` API and a
+// newer `File` class. Declare the narrow surface we use so we don't fall back
+// to `any`.
+type FileSystemSurface = {
+  cacheDirectory?: string | null;
+  documentDirectory?: string | null;
+  writeAsStringAsync?: (path: string, content: string, options?: { encoding?: string }) => Promise<void>;
+  File?: new (path: string) => { write: (content: string) => Promise<void> };
+};
 
 import { useColors } from "@/hooks/useColors";
 import { InviteCard, type InviteCardData } from "@/components/InviteCard";
@@ -147,15 +159,26 @@ export default function HangDetailScreen() {
     async (invite: InviteCardData, channel: Channel, email?: string) => {
       await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       if (channel === "copy") {
-        try {
-          const RN: any = await import("react-native");
-          if (RN.Clipboard?.setString) RN.Clipboard.setString(invite.messageText);
-        } catch {
-          // ignore — Clipboard removed in newer RN
-        }
+        await Clipboard.setStringAsync(invite.messageText);
         Alert.alert("Copied", "Message copied. Paste it wherever you'd like to send.");
         markSentMutation.mutate({ invId: invite.invitationId, channel: "copy" });
         return;
+      }
+      // For SMS on native, prefer expo-sms so the system composer opens with
+      // both the body and the recipient pre-filled. Fall back to the
+      // sms:/mailto:/whatsapp: URL scheme via Linking on web or when the
+      // device can't send SMS.
+      if (channel === "sms" && Platform.OS !== "web" && invite.phone) {
+        try {
+          const available = await SMS.isAvailableAsync();
+          if (available) {
+            await SMS.sendSMSAsync([invite.phone], invite.messageText);
+            markSentMutation.mutate({ invId: invite.invitationId, channel });
+            return;
+          }
+        } catch {
+          // fall through to the URL-scheme path below
+        }
       }
       const url = buildChannelUrl(channel, invite, email);
       if (!url) {
@@ -237,8 +260,8 @@ export default function HangDetailScreen() {
         a.click();
         URL.revokeObjectURL(url);
       } else {
-        const FS = FileSystem as any;
-        const dir: string | undefined = FS.cacheDirectory ?? FS.documentDirectory;
+        const FS = FileSystem as unknown as FileSystemSurface;
+        const dir: string | undefined = FS.cacheDirectory ?? FS.documentDirectory ?? undefined;
         if (!dir) {
           Alert.alert("Saved", "Calendar generated but no writable directory.");
           return;
@@ -475,7 +498,7 @@ export default function HangDetailScreen() {
           {invitations.map((inv) => {
             const isEditing = editingId === inv.id;
             const message = localMessages[inv.id] ?? inv.messageText ?? "";
-            const email = (inv.contact as any).email as string | undefined;
+            const email = inv.contact.email ?? undefined;
             return (
               <View key={inv.id}>
                 <InviteCard

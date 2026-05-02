@@ -1282,9 +1282,9 @@ components:
         contactName:
           type: string
         previousHours:
-          type: integer
+          type: number
         newHours:
-          type: integer
+          type: number
         hoursAdded:
           type: number
       required:

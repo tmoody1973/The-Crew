@@ -4,6 +4,7 @@ import {
   text,
   timestamp,
   integer,
+  real,
   boolean,
   pgEnum,
   date,
@@ -109,7 +110,7 @@ export const contacts = pgTable("contacts", {
   obsessions: text("obsessions").array(),
   notes: text("notes"),
   birthday: date("birthday"),
-  totalHallHours: integer("total_hall_hours").default(0).notNull(),
+  totalHallHours: real("total_hall_hours").default(0).notNull(),
   lastHangAt: timestamp("last_hang_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()

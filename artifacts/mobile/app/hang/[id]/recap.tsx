@@ -20,7 +20,13 @@ import * as ImagePicker from "expo-image-picker";
 
 import { useColors } from "@/hooks/useColors";
 import { HallHoursRuler } from "@/components/HallHoursRuler";
-import { getHang, submitHangRecap } from "@workspace/api-client-react";
+import {
+  getHang,
+  submitHangRecap,
+  type InvitationWithContact,
+  type HallHoursUpdate,
+  type HangRecapResult,
+} from "@workspace/api-client-react";
 
 export default function HangRecapScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -32,7 +38,7 @@ export default function HangRecapScreen() {
   const [recapNote, setRecapNote] = useState("");
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
-  const [recapResult, setRecapResult] = useState<any>(null);
+  const [recapResult, setRecapResult] = useState<HangRecapResult | null>(null);
 
   const { data: hang, isLoading } = useQuery({
     queryKey: ["hang", id],
@@ -126,10 +132,13 @@ export default function HangRecapScreen() {
   const hoursAdded = duration / 60;
 
   if (submitted && recapResult) {
-    const updates = recapResult.updatedContacts ?? [];
+    const updates: HallHoursUpdate[] = recapResult.updatedContacts ?? [];
     const mostDrifting = invitations
       .slice()
-      .sort((a: any, b: any) => (b.contact.daysSinceLastHang ?? 0) - (a.contact.daysSinceLastHang ?? 0))[0];
+      .sort(
+        (a: InvitationWithContact, b: InvitationWithContact) =>
+          (b.contact.daysSinceLastHang ?? 0) - (a.contact.daysSinceLastHang ?? 0),
+      )[0];
 
     return (
       <>
@@ -165,7 +174,7 @@ export default function HangRecapScreen() {
           </View>
 
           <View style={styles.updatesSection}>
-            {updates.map((update: any) => (
+            {updates.map((update: HallHoursUpdate) => (
               <View
                 key={update.contactId}
                 style={[styles.updateCard, { backgroundColor: colors.card, borderColor: colors.border }]}
