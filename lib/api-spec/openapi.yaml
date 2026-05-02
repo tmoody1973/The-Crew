@@ -904,6 +904,77 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
 
+  # ── Google OAuth ──────────────────────────────────────────────────────────
+  /auth/google/init:
+    post:
+      operationId: initGoogleOauth
+      tags: [integrations]
+      summary: Begin a Google OAuth round-trip for the current user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoogleOauthInitBody"
+      responses:
+        "200":
+          description: Authorize URL the client should open
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoogleOauthInitResponse"
+
+  /hangs/{id}/push-to-google-calendar:
+    post:
+      operationId: pushHangToGoogleCalendar
+      tags: [hangs]
+      summary: Create a Google Calendar event from a scheduled hang
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Event created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoogleCalendarEventResult"
+
+  /invitations/{id}/send-via-gmail:
+    post:
+      operationId: sendInvitationViaGmail
+      tags: [invitations]
+      summary: Send the invitation message from the host's Gmail
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Message sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GmailSendResult"
+
+  /integrations/google-contacts/list:
+    get:
+      operationId: listGoogleContacts
+      tags: [integrations]
+      summary: List the user's Google contacts via the People API
+      responses:
+        "200":
+          description: Google contacts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoogleContactsListResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -1874,6 +1945,10 @@ components:
         kind:
           type: string
           enum: [user_action, infra]
+        oauth:
+          type: string
+          enum: [google]
+          nullable: true
         connected:
           type: boolean
         connectedAt:
@@ -1896,3 +1971,60 @@ components:
         metadata:
           type: object
           additionalProperties: true
+
+    GoogleOauthInitBody:
+      type: object
+      properties:
+        scope:
+          type: string
+          enum: [calendar, gmail, contacts]
+        returnUrl:
+          type: string
+      required: [scope, returnUrl]
+
+    GoogleOauthInitResponse:
+      type: object
+      properties:
+        authorizeUrl:
+          type: string
+      required: [authorizeUrl]
+
+    GoogleCalendarEventResult:
+      type: object
+      properties:
+        eventId:
+          type: string
+        eventUrl:
+          type: string
+      required: [eventId, eventUrl]
+
+    GmailSendResult:
+      type: object
+      properties:
+        messageId:
+          type: string
+        sentTo:
+          type: string
+      required: [messageId, sentTo]
+
+    GoogleContact:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+      required: [name]
+
+    GoogleContactsListResponse:
+      type: object
+      properties:
+        contacts:
+          type: array
+          items:
+            $ref: "#/components/schemas/GoogleContact"
+      required: [contacts]

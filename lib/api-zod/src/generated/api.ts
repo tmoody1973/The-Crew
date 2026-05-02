@@ -825,6 +825,7 @@ export const ListIntegrationsResponseItem = zod.object({
   id: zod.string(),
   tier: zod.enum(["live", "pro", "impossible"]),
   kind: zod.enum(["user_action", "infra"]),
+  oauth: zod.enum(["google"]).nullish(),
   connected: zod.boolean(),
   connectedAt: zod.coerce.date().nullish(),
   metadata: zod.record(zod.string(), zod.unknown()).nullish(),
@@ -846,6 +847,7 @@ export const ConnectIntegrationResponse = zod.object({
   id: zod.string(),
   tier: zod.enum(["live", "pro", "impossible"]),
   kind: zod.enum(["user_action", "infra"]),
+  oauth: zod.enum(["google"]).nullish(),
   connected: zod.boolean(),
   connectedAt: zod.coerce.date().nullish(),
   metadata: zod.record(zod.string(), zod.unknown()).nullish(),
@@ -856,4 +858,53 @@ export const ConnectIntegrationResponse = zod.object({
  */
 export const DisconnectIntegrationParams = zod.object({
   id: zod.coerce.string(),
+});
+
+/**
+ * @summary Begin a Google OAuth round-trip for the current user
+ */
+export const InitGoogleOauthBody = zod.object({
+  scope: zod.enum(["calendar", "gmail", "contacts"]),
+  returnUrl: zod.string(),
+});
+
+export const InitGoogleOauthResponse = zod.object({
+  authorizeUrl: zod.string(),
+});
+
+/**
+ * @summary Create a Google Calendar event from a scheduled hang
+ */
+export const PushHangToGoogleCalendarParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const PushHangToGoogleCalendarResponse = zod.object({
+  eventId: zod.string(),
+  eventUrl: zod.string(),
+});
+
+/**
+ * @summary Send the invitation message from the host's Gmail
+ */
+export const SendInvitationViaGmailParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const SendInvitationViaGmailResponse = zod.object({
+  messageId: zod.string(),
+  sentTo: zod.string(),
+});
+
+/**
+ * @summary List the user's Google contacts via the People API
+ */
+export const ListGoogleContactsResponse = zod.object({
+  contacts: zod.array(
+    zod.object({
+      name: zod.string(),
+      email: zod.string().nullish(),
+      phone: zod.string().nullish(),
+    }),
+  ),
 });

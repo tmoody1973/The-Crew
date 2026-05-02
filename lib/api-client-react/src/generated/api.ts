@@ -31,6 +31,11 @@ import type {
   GenerateInvitesBody,
   GeneratedHangInvite,
   GeneratedInvite,
+  GmailSendResult,
+  GoogleCalendarEventResult,
+  GoogleContactsListResponse,
+  GoogleOauthInitBody,
+  GoogleOauthInitResponse,
   Hang,
   HangLog,
   HangRecapBody,
@@ -3345,3 +3350,335 @@ export const useDisconnectIntegration = <
 > => {
   return useMutation(getDisconnectIntegrationMutationOptions(options));
 };
+
+/**
+ * @summary Begin a Google OAuth round-trip for the current user
+ */
+export const getInitGoogleOauthUrl = () => {
+  return `/api/auth/google/init`;
+};
+
+export const initGoogleOauth = async (
+  googleOauthInitBody: GoogleOauthInitBody,
+  options?: RequestInit,
+): Promise<GoogleOauthInitResponse> => {
+  return customFetch<GoogleOauthInitResponse>(getInitGoogleOauthUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(googleOauthInitBody),
+  });
+};
+
+export const getInitGoogleOauthMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof initGoogleOauth>>,
+    TError,
+    { data: BodyType<GoogleOauthInitBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof initGoogleOauth>>,
+  TError,
+  { data: BodyType<GoogleOauthInitBody> },
+  TContext
+> => {
+  const mutationKey = ["initGoogleOauth"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof initGoogleOauth>>,
+    { data: BodyType<GoogleOauthInitBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return initGoogleOauth(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type InitGoogleOauthMutationResult = NonNullable<
+  Awaited<ReturnType<typeof initGoogleOauth>>
+>;
+export type InitGoogleOauthMutationBody = BodyType<GoogleOauthInitBody>;
+export type InitGoogleOauthMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Begin a Google OAuth round-trip for the current user
+ */
+export const useInitGoogleOauth = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof initGoogleOauth>>,
+    TError,
+    { data: BodyType<GoogleOauthInitBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof initGoogleOauth>>,
+  TError,
+  { data: BodyType<GoogleOauthInitBody> },
+  TContext
+> => {
+  return useMutation(getInitGoogleOauthMutationOptions(options));
+};
+
+/**
+ * @summary Create a Google Calendar event from a scheduled hang
+ */
+export const getPushHangToGoogleCalendarUrl = (id: number) => {
+  return `/api/hangs/${id}/push-to-google-calendar`;
+};
+
+export const pushHangToGoogleCalendar = async (
+  id: number,
+  options?: RequestInit,
+): Promise<GoogleCalendarEventResult> => {
+  return customFetch<GoogleCalendarEventResult>(
+    getPushHangToGoogleCalendarUrl(id),
+    {
+      ...options,
+      method: "POST",
+    },
+  );
+};
+
+export const getPushHangToGoogleCalendarMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pushHangToGoogleCalendar>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof pushHangToGoogleCalendar>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["pushHangToGoogleCalendar"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof pushHangToGoogleCalendar>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return pushHangToGoogleCalendar(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PushHangToGoogleCalendarMutationResult = NonNullable<
+  Awaited<ReturnType<typeof pushHangToGoogleCalendar>>
+>;
+
+export type PushHangToGoogleCalendarMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a Google Calendar event from a scheduled hang
+ */
+export const usePushHangToGoogleCalendar = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pushHangToGoogleCalendar>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof pushHangToGoogleCalendar>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getPushHangToGoogleCalendarMutationOptions(options));
+};
+
+/**
+ * @summary Send the invitation message from the host's Gmail
+ */
+export const getSendInvitationViaGmailUrl = (id: number) => {
+  return `/api/invitations/${id}/send-via-gmail`;
+};
+
+export const sendInvitationViaGmail = async (
+  id: number,
+  options?: RequestInit,
+): Promise<GmailSendResult> => {
+  return customFetch<GmailSendResult>(getSendInvitationViaGmailUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getSendInvitationViaGmailMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendInvitationViaGmail>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sendInvitationViaGmail>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["sendInvitationViaGmail"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sendInvitationViaGmail>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return sendInvitationViaGmail(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SendInvitationViaGmailMutationResult = NonNullable<
+  Awaited<ReturnType<typeof sendInvitationViaGmail>>
+>;
+
+export type SendInvitationViaGmailMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Send the invitation message from the host's Gmail
+ */
+export const useSendInvitationViaGmail = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendInvitationViaGmail>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof sendInvitationViaGmail>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getSendInvitationViaGmailMutationOptions(options));
+};
+
+/**
+ * @summary List the user's Google contacts via the People API
+ */
+export const getListGoogleContactsUrl = () => {
+  return `/api/integrations/google-contacts/list`;
+};
+
+export const listGoogleContacts = async (
+  options?: RequestInit,
+): Promise<GoogleContactsListResponse> => {
+  return customFetch<GoogleContactsListResponse>(getListGoogleContactsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListGoogleContactsQueryKey = () => {
+  return [`/api/integrations/google-contacts/list`] as const;
+};
+
+export const getListGoogleContactsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listGoogleContacts>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listGoogleContacts>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListGoogleContactsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listGoogleContacts>>
+  > = ({ signal }) => listGoogleContacts({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listGoogleContacts>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListGoogleContactsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listGoogleContacts>>
+>;
+export type ListGoogleContactsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List the user's Google contacts via the People API
+ */
+
+export function useListGoogleContacts<
+  TData = Awaited<ReturnType<typeof listGoogleContacts>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listGoogleContacts>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListGoogleContactsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}

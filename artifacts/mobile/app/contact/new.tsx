@@ -6,18 +6,27 @@ import {
   TextInput,
   TouchableOpacity,
   Alert,
+  Modal,
+  FlatList,
+  Pressable,
+  ActivityIndicator,
 } from "react-native";
-import { useRouter, Stack } from "expo-router";
+import { useRouter, Stack, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { useColors } from "@/hooks/useColors";
-import { createContact } from "@workspace/api-client-react";
+import {
+  createContact,
+  listGoogleContacts,
+  type GoogleContact,
+} from "@workspace/api-client-react";
 import type { CreateContactBody } from "@workspace/api-client-react";
 import { Eyebrow } from "@/components/Eyebrow";
-import { SERIF, INTER_SB } from "@/constants/fonts";
+import { HairlineDivider } from "@/components/HairlineDivider";
+import { SERIF, SERIF_ITALIC, INTER_SB } from "@/constants/fonts";
 
 type TierValue = "inner_5" | "sympathy_15" | "affinity_50" | "unranked";
 
@@ -42,6 +51,48 @@ export default function NewContactScreen() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [googlePicker, setGooglePicker] = useState<{
+    open: boolean;
+    loading: boolean;
+    contacts: GoogleContact[];
+    error: string | null;
+  }>({ open: false, loading: false, contacts: [], error: null });
+
+  const handleImportFromGoogle = async () => {
+    setGooglePicker({ open: true, loading: true, contacts: [], error: null });
+    try {
+      const result = await listGoogleContacts();
+      setGooglePicker({
+        open: true,
+        loading: false,
+        contacts: result.contacts,
+        error: null,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Could not load contacts.";
+      const notConnected = msg.includes("not connected") || msg.includes("400");
+      setGooglePicker({ open: false, loading: false, contacts: [], error: msg });
+      if (notConnected) {
+        Alert.alert(
+          "Google Contacts not connected",
+          "Connect your Google account in Set → Integrations first.",
+          [
+            { text: "Cancel", style: "cancel" },
+            { text: "Connect", onPress: () => router.push("/integrations" as Href) },
+          ],
+        );
+      } else {
+        Alert.alert("Could not load Google Contacts", msg);
+      }
+    }
+  };
+
+  const handlePickGoogleContact = (c: GoogleContact) => {
+    setName(c.name);
+    if (c.email) setEmail(c.email);
+    if (c.phone) setPhone(c.phone);
+    setGooglePicker((p) => ({ ...p, open: false }));
+  };
   const [tier, setTier] = useState<TierValue>("unranked");
   const [locality, setLocality] = useState<CreateContactBody["locality"]>("local");
   const [city, setCity] = useState("");
@@ -103,6 +154,17 @@ export default function NewContactScreen() {
         bottomOffset={20}
         keyboardShouldPersistTaps="handled"
       >
+        <View style={styles.section}>
+          <TouchableOpacity
+            onPress={handleImportFromGoogle}
+            style={[styles.importBtn, { borderColor: colors.ink2 }]}
+            testID="import-from-google-btn"
+          >
+            <Text style={[styles.importBtnText, { color: colors.terracotta }]}>
+              ↓ IMPORT FROM GOOGLE
+            </Text>
+          </TouchableOpacity>
+        </View>
         <FieldText label="NAME *" value={name} onChange={setName} placeholder="Full name" />
         <FieldText label="PHONE" value={phone} onChange={setPhone} placeholder="Phone number" keyboardType="phone-pad" />
         <FieldText label="EMAIL" value={email} onChange={setEmail} placeholder="Email address" keyboardType="email-address" autoCap="none" />
@@ -165,6 +227,72 @@ export default function NewContactScreen() {
           </Text>
         </TouchableOpacity>
       </KeyboardAwareScrollView>
+
+      <Modal
+        visible={googlePicker.open}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setGooglePicker((p) => ({ ...p, open: false }))}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setGooglePicker((p) => ({ ...p, open: false }))}
+        >
+          <Pressable
+            style={[styles.modalSheet, { backgroundColor: colors.ink, borderColor: colors.ink2 }]}
+            onPress={() => {}}
+          >
+            <View style={{ paddingHorizontal: 18, paddingTop: 18, paddingBottom: 12 }}>
+              <Eyebrow color={colors.stone}>YOUR GOOGLE CONTACTS</Eyebrow>
+              <Text style={{ color: colors.stone, fontFamily: SERIF_ITALIC, fontSize: 12, marginTop: 4 }}>
+                Tap one to pre-fill the form.
+              </Text>
+            </View>
+            <HairlineDivider />
+            {googlePicker.loading ? (
+              <View style={{ padding: 36, alignItems: "center" }}>
+                <ActivityIndicator color={colors.paper} />
+              </View>
+            ) : googlePicker.contacts.length === 0 ? (
+              <View style={{ padding: 36, alignItems: "center" }}>
+                <Text style={{ color: colors.stone, fontFamily: SERIF_ITALIC }}>
+                  No contacts found in your Google account.
+                </Text>
+              </View>
+            ) : (
+              <FlatList
+                data={googlePicker.contacts}
+                keyExtractor={(item, idx) => `${item.name}-${idx}`}
+                style={{ maxHeight: 420 }}
+                ItemSeparatorComponent={HairlineDivider}
+                renderItem={({ item }) => (
+                  <TouchableOpacity
+                    style={{ paddingHorizontal: 18, paddingVertical: 12 }}
+                    onPress={() => handlePickGoogleContact(item)}
+                    testID={`google-contact-${item.name}`}
+                  >
+                    <Text style={{ color: colors.paper, fontFamily: SERIF, fontSize: 15 }}>
+                      {item.name}
+                    </Text>
+                    <Text style={{ color: colors.stone, fontFamily: SERIF_ITALIC, fontSize: 11, marginTop: 2 }}>
+                      {[item.email, item.phone].filter(Boolean).join(" · ") || "—"}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              />
+            )}
+            <HairlineDivider />
+            <TouchableOpacity
+              style={{ paddingVertical: 14, alignItems: "center" }}
+              onPress={() => setGooglePicker((p) => ({ ...p, open: false }))}
+            >
+              <Text style={{ color: colors.stone, fontFamily: INTER_SB, fontSize: 11, letterSpacing: 1.6 }}>
+                CANCEL
+              </Text>
+            </TouchableOpacity>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </>
   );
 }
@@ -237,4 +365,22 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   saveButtonText: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.6 },
+  importBtn: {
+    paddingVertical: 12,
+    borderWidth: 1,
+    alignItems: "center",
+  },
+  importBtnText: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.6 },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 22,
+  },
+  modalSheet: {
+    width: "100%",
+    maxWidth: 420,
+    borderWidth: 1,
+  },
 });

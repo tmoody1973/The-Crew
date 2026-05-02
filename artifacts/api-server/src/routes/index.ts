@@ -10,6 +10,7 @@ import claudeRouter from "./claude";
 import seedRouter from "./seed";
 import storageRouter from "./storage";
 import integrationsRouter from "./integrations";
+import googleOauthRouter from "./googleOauth";
 
 const router: IRouter = Router();
 
@@ -24,5 +25,6 @@ router.use(claudeRouter);
 router.use(seedRouter);
 router.use(storageRouter);
 router.use(integrationsRouter);
+router.use(googleOauthRouter);
 
 export default router;

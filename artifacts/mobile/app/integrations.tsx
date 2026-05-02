@@ -16,6 +16,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Contacts from "expo-contacts";
 import * as Calendar from "expo-calendar";
 import * as SMS from "expo-sms";
+import * as WebBrowser from "expo-web-browser";
+import * as ExpoLinking from "expo-linking";
+import { useLocalSearchParams } from "expo-router";
 
 import { useColors } from "@/hooks/useColors";
 import { StatusBar9to41 } from "@/components/StatusBar9to41";
@@ -29,6 +32,7 @@ import {
   listIntegrations,
   connectIntegration,
   disconnectIntegration,
+  initGoogleOauth,
   type Integration as ApiIntegration,
 } from "@workspace/api-client-react";
 
@@ -51,6 +55,9 @@ const INTEGRATIONS: IntegrationDef[] = [
   { id: "claude", name: "Anthropic Claude", blurb: "Drafts invitation copy and resolves conflicts.", status: "live" },
   { id: "google-places", name: "Google Places", blurb: "Venue search + scoring for the Plan wizard.", status: "live" },
   { id: "calendar", name: "Apple Calendar", blurb: "Adds confirmed hangs to the system calendar.", status: "live" },
+  { id: "google-calendar", name: "Google Calendar", blurb: "Push confirmed hangs to your own Google Calendar.", status: "live" },
+  { id: "google-gmail", name: "Gmail", blurb: "Send invitations from your own Gmail address.", status: "live" },
+  { id: "google-contacts", name: "Google Contacts", blurb: "Pull names, emails & phones from your Google account.", status: "live" },
   { id: "whatsapp", name: "WhatsApp", blurb: "Deep-link handoff for international friends.", status: "live" },
   { id: "revenuecat", name: "RevenueCat", blurb: "Pro entitlement & 30-day demo trial.", status: "live" },
   { id: "bio-enrich", name: "Bio Enrichment", blurb: "Public-data refresh of contact bios.", status: "pro" },
@@ -129,12 +136,22 @@ async function runHandshake(
   }
 }
 
+type GoogleScope = "calendar" | "gmail" | "contacts";
+
+function googleScopeForId(id: string): GoogleScope | null {
+  if (id === "google-calendar") return "calendar";
+  if (id === "google-gmail") return "gmail";
+  if (id === "google-contacts") return "contacts";
+  return null;
+}
+
 export default function IntegrationsScreen() {
   const colors = useColors();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const topPad = Platform.OS === "web" ? 32 : insets.top;
   const { userId, isProActive } = useAppContext();
+  const params = useLocalSearchParams<{ google?: string; scope?: string; reason?: string }>();
 
   const [serverState, setServerState] = useState<Record<string, ApiIntegration>>({});
   const [loading, setLoading] = useState(false);
@@ -167,6 +184,65 @@ export default function IntegrationsScreen() {
     if (isProActive) loadState();
   }, [isProActive, loadState]);
 
+  // Refresh on tab/window focus so the OAuth tab popping back updates state.
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    const onFocus = () => { loadState(); };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [loadState]);
+
+  // Surface the result of a returning OAuth round-trip exactly once.
+  useEffect(() => {
+    if (!params.google) return;
+    if (params.google === "connected") {
+      showAlert("Google connected", `${params.scope ?? "Account"} is now linked.`);
+      loadState();
+    } else if (params.google === "error") {
+      showAlert(
+        "Google connection failed",
+        params.reason ? String(params.reason) : "Please try again.",
+      );
+    }
+    // Clear the query so the alert doesn't fire again on re-render.
+    router.setParams({ google: undefined, scope: undefined, reason: undefined });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.google]);
+
+  // Kick off a Google OAuth round-trip. On native we use an in-app browser
+  // session; on web we open a new tab (Google's consent screen refuses to
+  // render inside our preview iframe via X-Frame-Options).
+  const beginGoogleOauth = useCallback(
+    async (scope: GoogleScope) => {
+      const returnUrl =
+        Platform.OS === "web"
+          ? `${window.location.origin}${window.location.pathname}`
+          : ExpoLinking.createURL("/integrations");
+      const { authorizeUrl } = await initGoogleOauth({ scope, returnUrl });
+      if (Platform.OS === "web") {
+        window.open(authorizeUrl, "_blank", "noopener,noreferrer");
+        return;
+      }
+      const result = await WebBrowser.openAuthSessionAsync(authorizeUrl, returnUrl);
+      if (result.type === "success" && result.url) {
+        const parsed = ExpoLinking.parse(result.url);
+        const g = parsed.queryParams?.google;
+        const s = parsed.queryParams?.scope;
+        if (g === "connected") {
+          showAlert("Google connected", `${s ?? scope} is now linked.`);
+        } else if (g === "error") {
+          const reason = parsed.queryParams?.reason;
+          showAlert(
+            "Google connection failed",
+            reason ? String(reason) : "Please try again.",
+          );
+        }
+        await loadState();
+      }
+    },
+    [loadState],
+  );
+
   const handleToggle = useCallback(
     async (intg: IntegrationDef, nextValue: boolean) => {
       if (!userId) {
@@ -182,6 +258,21 @@ export default function IntegrationsScreen() {
       }
       if (intg.status === "pro" && !isProActive && nextValue) {
         router.push("/paywall" as Href);
+        return;
+      }
+      // Google OAuth flows are handled out-of-band: connecting opens the
+      // consent screen; disconnecting hits DELETE /integrations/:id which
+      // also revokes the grant at Google.
+      const googleScope = googleScopeForId(intg.id);
+      if (googleScope && nextValue) {
+        setBusyId(intg.id);
+        try {
+          await beginGoogleOauth(googleScope);
+        } catch {
+          showAlert(intg.name, "Could not start Google sign-in. Please try again.");
+        } finally {
+          setBusyId(null);
+        }
         return;
       }
       setBusyId(intg.id);
@@ -219,7 +310,7 @@ export default function IntegrationsScreen() {
         setBusyId(null);
       }
     },
-    [isProActive, router, userId],
+    [beginGoogleOauth, isProActive, router, userId],
   );
 
   // Pro RevenueCat connection is implicitly true when Pro is active.

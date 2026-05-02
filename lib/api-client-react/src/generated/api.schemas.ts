@@ -707,12 +707,21 @@ export const IntegrationKind = {
   infra: "infra",
 } as const;
 
+export type IntegrationOauth =
+  | (typeof IntegrationOauth)[keyof typeof IntegrationOauth]
+  | null;
+
+export const IntegrationOauth = {
+  google: "google",
+} as const;
+
 export type IntegrationMetadata = { [key: string]: unknown } | null;
 
 export interface Integration {
   id: string;
   tier: IntegrationTier;
   kind: IntegrationKind;
+  oauth?: IntegrationOauth;
   connected: boolean;
   connectedAt?: string | null;
   metadata?: IntegrationMetadata;
@@ -722,6 +731,44 @@ export type ConnectIntegrationBodyMetadata = { [key: string]: unknown };
 
 export interface ConnectIntegrationBody {
   metadata?: ConnectIntegrationBodyMetadata;
+}
+
+export type GoogleOauthInitBodyScope =
+  (typeof GoogleOauthInitBodyScope)[keyof typeof GoogleOauthInitBodyScope];
+
+export const GoogleOauthInitBodyScope = {
+  calendar: "calendar",
+  gmail: "gmail",
+  contacts: "contacts",
+} as const;
+
+export interface GoogleOauthInitBody {
+  scope: GoogleOauthInitBodyScope;
+  returnUrl: string;
+}
+
+export interface GoogleOauthInitResponse {
+  authorizeUrl: string;
+}
+
+export interface GoogleCalendarEventResult {
+  eventId: string;
+  eventUrl: string;
+}
+
+export interface GmailSendResult {
+  messageId: string;
+  sentTo: string;
+}
+
+export interface GoogleContact {
+  name: string;
+  email?: string | null;
+  phone?: string | null;
+}
+
+export interface GoogleContactsListResponse {
+  contacts: GoogleContact[];
 }
 
 export type SuggestVenuesParams = {

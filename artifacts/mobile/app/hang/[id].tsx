@@ -48,6 +48,9 @@ import {
   updateHang,
   getHangIcs,
   resolveConflict,
+  listIntegrations,
+  sendInvitationViaGmail,
+  pushHangToGoogleCalendar,
 } from "@workspace/api-client-react";
 import { useAppContext } from "@/context/AppContext";
 
@@ -60,7 +63,7 @@ const STATUS_GLYPH: Record<string, { glyph: string; label: string; tone: "ok" | 
   proposed_other: { glyph: "↺", label: "ALT", tone: "alt" },
 };
 
-type Channel = "sms" | "email" | "whatsapp" | "copy";
+type Channel = "sms" | "email" | "whatsapp" | "gmail" | "copy";
 
 function buildChannelUrl(channel: Channel, invite: InviteCardData, email?: string): string | null {
   const msg = encodeURIComponent(invite.messageText);
@@ -218,10 +221,58 @@ export default function HangDetailScreen() {
 
   const markSentMutation = useMutation({
     mutationFn: ({ invId, channel }: { invId: number; channel: Channel }) => {
-      const stored: "sms" | "email" | "phone" | "copy" = channel === "whatsapp" ? "sms" : channel;
+      const stored: "sms" | "email" | "phone" | "copy" =
+        channel === "whatsapp" ? "sms" : channel === "gmail" ? "email" : channel;
       return updateInvitation(invId, { status: "sent", channel: stored });
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["hang", id] }),
+  });
+
+  // Used to gate the Gmail / Google Calendar actions. Cached briefly so we
+  // don't hammer the API on every render.
+  const { data: integrations, refetch: refetchIntegrations } = useQuery({
+    queryKey: ["integrations"],
+    queryFn: () => listIntegrations(),
+    staleTime: 30_000,
+  });
+  const gmailConnected =
+    integrations?.find((i) => i.id === "google-gmail")?.connected ?? false;
+  const gcalConnected =
+    integrations?.find((i) => i.id === "google-calendar")?.connected ?? false;
+
+  const sendViaGmailMutation = useMutation({
+    mutationFn: (invId: number) => sendInvitationViaGmail(invId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["hang", id] }),
+  });
+
+  const pushToGcalMutation = useMutation({
+    mutationFn: () => pushHangToGoogleCalendar(parseInt(id)),
+    onSuccess: (data) => {
+      Alert.alert(
+        "Added to Google Calendar",
+        data.eventUrl ? "Opening the event…" : "Event created.",
+        data.eventUrl
+          ? [
+              { text: "OK" },
+              { text: "Open", onPress: () => Linking.openURL(data.eventUrl) },
+            ]
+          : undefined,
+      );
+    },
+    onError: (err: Error) => {
+      if (err.message.includes("not connected")) {
+        Alert.alert(
+          "Google Calendar not connected",
+          "Connect your Google account in Set → Integrations first.",
+          [
+            { text: "Cancel", style: "cancel" },
+            { text: "Connect", onPress: () => router.push("/integrations" as Href) },
+          ],
+        );
+      } else {
+        Alert.alert("Could not push to Google Calendar", err.message);
+      }
+    },
   });
 
   const acceptAlternateMutation = useMutation({
@@ -277,6 +328,29 @@ export default function HangDetailScreen() {
         markSentMutation.mutate({ invId: invite.invitationId, channel: "copy" });
         return;
       }
+      if (channel === "gmail") {
+        if (!gmailConnected) {
+          Alert.alert(
+            "Gmail not connected",
+            "Connect your Google account in Set → Integrations first.",
+            [
+              { text: "Cancel", style: "cancel" },
+              { text: "Connect", onPress: () => router.push("/integrations" as Href) },
+            ],
+          );
+          return;
+        }
+        try {
+          const result = await sendViaGmailMutation.mutateAsync(invite.invitationId);
+          Alert.alert("Sent via Gmail", `Delivered to ${result.sentTo}.`);
+        } catch (err) {
+          Alert.alert(
+            "Could not send via Gmail",
+            err instanceof Error ? err.message : "Try again.",
+          );
+        }
+        return;
+      }
       if (channel === "sms" && Platform.OS !== "web" && invite.phone) {
         try {
           const available = await SMS.isAvailableAsync();
@@ -311,7 +385,7 @@ export default function HangDetailScreen() {
         Alert.alert("Could not open", "Your device couldn't open that messaging app.");
       }
     },
-    [markSentMutation],
+    [gmailConnected, markSentMutation, router, sendViaGmailMutation],
   );
 
   const handlePickChannel = useCallback(
@@ -338,6 +412,15 @@ export default function HangDetailScreen() {
           hint: "OPENS MAIL APP",
           glyph: "@",
         });
+        // Surfaced even when not yet connected — tapping it explains how to
+        // hook up Gmail. Hides the option entirely when there's no email
+        // address to send to (covered by the outer `if (email)` guard).
+        options.push({
+          key: "gmail",
+          label: gmailConnected ? "Send via Gmail" : "Connect Gmail…",
+          hint: gmailConnected ? "FROM YOUR GMAIL" : "GO TO INTEGRATIONS",
+          glyph: "G",
+        });
       }
       options.push({
         key: "copy",
@@ -348,7 +431,7 @@ export default function HangDetailScreen() {
 
       setPicker({ invite, email, options });
     },
-    [],
+    [gmailConnected],
   );
 
   const handlePickerChoice = useCallback(
@@ -501,6 +584,34 @@ export default function HangDetailScreen() {
             >
               <Text style={[styles.smallBtnText, { color: colors.paper }]}>+ CALENDAR</Text>
             </TouchableOpacity>
+            {hang.scheduledAt ? (
+              <TouchableOpacity
+                style={[styles.smallBtn, { borderColor: colors.ink2 }]}
+                onPress={() => {
+                  if (!gcalConnected) {
+                    Alert.alert(
+                      "Google Calendar not connected",
+                      "Connect your Google account in Set → Integrations first.",
+                      [
+                        { text: "Cancel", style: "cancel" },
+                        {
+                          text: "Connect",
+                          onPress: () => router.push("/integrations" as Href),
+                        },
+                      ],
+                    );
+                    return;
+                  }
+                  pushToGcalMutation.mutate();
+                }}
+                disabled={pushToGcalMutation.isPending}
+                testID="push-gcal-btn"
+              >
+                <Text style={[styles.smallBtnText, { color: colors.paper }]}>
+                  {pushToGcalMutation.isPending ? "PUSHING…" : "→ G·CAL"}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
             <TouchableOpacity
               style={[styles.smallBtn, { borderColor: colors.terracotta }]}
               onPress={handleCancelHang}

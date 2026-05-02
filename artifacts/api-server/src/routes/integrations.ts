@@ -3,6 +3,12 @@ import { db } from "@workspace/db";
 import { userIntegrations, users } from "@workspace/db/schema";
 import { and, eq } from "drizzle-orm";
 import { requireAuth, getUserId } from "../lib/auth";
+import {
+  googleConnectionInfo,
+  isGoogleIntegrationId,
+  revokeGoogleToken,
+  scopeForIntegrationId,
+} from "../lib/googleOauth";
 
 const router: IRouter = Router();
 
@@ -11,12 +17,16 @@ const router: IRouter = Router();
 type Tier = "live" | "pro" | "impossible";
 // kind:
 //   user_action — user must complete a real handshake (device permission,
-//                 deep-link availability, paywall purchase). Toggleable.
+//                 deep-link availability, paywall purchase, OAuth flow).
 //   infra       — server-managed (API key); always-on, not toggleable.
+// oauth: when set, the row is connected via a server-mediated OAuth round-
+//   trip rather than a device permission. Mobile clients call
+//   /auth/google/init instead of /integrations/:id/connect for these.
 interface CatalogEntry {
   id: string;
   tier: Tier;
   kind: "user_action" | "infra";
+  oauth?: "google";
 }
 
 const CATALOG: CatalogEntry[] = [
@@ -27,6 +37,9 @@ const CATALOG: CatalogEntry[] = [
   { id: "revenuecat", tier: "live", kind: "user_action" },
   { id: "claude", tier: "live", kind: "infra" },
   { id: "google-places", tier: "live", kind: "infra" },
+  { id: "google-calendar", tier: "live", kind: "user_action", oauth: "google" },
+  { id: "google-gmail", tier: "live", kind: "user_action", oauth: "google" },
+  { id: "google-contacts", tier: "live", kind: "user_action", oauth: "google" },
   { id: "bio-enrich", tier: "pro", kind: "user_action" },
   { id: "free-busy", tier: "pro", kind: "user_action" },
   { id: "voice", tier: "pro", kind: "user_action" },
@@ -48,19 +61,41 @@ router.get("/integrations", requireAuth, async (req, res) => {
     .from(userIntegrations)
     .where(eq(userIntegrations.userId, userId));
   const byId = new Map(rows.map((r) => [r.integrationId, r]));
+  // Pre-fetch fresh google connection info (decrypts metadata to surface
+  // the connected Google account email — never leak the encrypted token blob).
+  const googleInfo: Record<string, { email: string | null; connectedAt: Date | null }> = {};
+  for (const entry of CATALOG) {
+    if (entry.oauth !== "google") continue;
+    const scope = scopeForIntegrationId(entry.id);
+    if (!scope) continue;
+    const info = await googleConnectionInfo(userId, scope);
+    if (info.connected) {
+      googleInfo[entry.id] = { email: info.email, connectedAt: info.connectedAt };
+    }
+  }
   res.json(
     CATALOG.map((entry) => {
       const row = byId.get(entry.id);
       // Infra integrations are always-on (server-side API keys). Surface
       // them as connected so the UI can render them as non-toggleable.
       const connected = entry.kind === "infra" ? true : Boolean(row);
+      // Sanitize metadata: never expose the encrypted token blob to clients.
+      // For Google rows, surface only the connected account email.
+      let metadata: Record<string, unknown> | null = null;
+      if (entry.oauth === "google") {
+        const info = googleInfo[entry.id];
+        metadata = info ? { email: info.email } : null;
+      } else {
+        metadata = (row?.metadata as Record<string, unknown> | undefined) ?? null;
+      }
       return {
         id: entry.id,
         tier: entry.tier,
         kind: entry.kind,
+        oauth: entry.oauth ?? null,
         connected,
         connectedAt: row?.connectedAt ?? null,
-        metadata: row?.metadata ?? null,
+        metadata,
       };
     }),
   );
@@ -83,6 +118,13 @@ router.post("/integrations/:id/connect", requireAuth, async (req, res) => {
   }
   if (entry.kind === "infra") {
     res.status(400).json({ error: "Server-managed integration cannot be toggled" });
+    return;
+  }
+  if (entry.oauth === "google") {
+    res.status(400).json({
+      error:
+        "OAuth integration: call POST /auth/google/init to start the OAuth flow instead",
+    });
     return;
   }
   if (entry.tier === "pro") {
@@ -131,7 +173,9 @@ router.post("/integrations/:id/connect", requireAuth, async (req, res) => {
   });
 });
 
-// DELETE /integrations/{id} — disconnect.
+// DELETE /integrations/{id} — disconnect. For Google OAuth rows, also
+// revoke the grant at Google so the user sees the access disappear from
+// their Google account settings.
 router.delete("/integrations/:id", requireAuth, async (req, res) => {
   const userId = getUserId(req);
   const id = String(req.params.id);
@@ -139,6 +183,14 @@ router.delete("/integrations/:id", requireAuth, async (req, res) => {
   if (!entry) {
     res.status(404).json({ error: "Unknown integration" });
     return;
+  }
+  if (isGoogleIntegrationId(id)) {
+    const scope = scopeForIntegrationId(id);
+    if (scope) {
+      // Best-effort revoke; we still drop the local row even if revoke fails
+      // so the user is never stuck "connected" on our side.
+      await revokeGoogleToken(userId, scope);
+    }
   }
   await db
     .delete(userIntegrations)

@@ -5,7 +5,7 @@ import { SERIF, INTER_SB, INTER_MED } from "@/constants/fonts";
 import { HairlineDivider } from "./HairlineDivider";
 import { Eyebrow } from "./Eyebrow";
 
-export type ChannelKey = "sms" | "whatsapp" | "email" | "copy";
+export type ChannelKey = "sms" | "whatsapp" | "email" | "gmail" | "copy";
 
 export interface ChannelOption {
   key: ChannelKey;
