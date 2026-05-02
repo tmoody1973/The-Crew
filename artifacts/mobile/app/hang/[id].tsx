@@ -36,6 +36,8 @@ import { Eyebrow } from "@/components/Eyebrow";
 import { PrintHeader } from "@/components/PrintHeader";
 import { IMessageHandoff } from "@/components/IMessageHandoff";
 import { ChannelPickerSheet, type ChannelOption } from "@/components/ChannelPickerSheet";
+import { DateTimePickerSheet } from "@/components/DateTimePickerSheet";
+import { parseAlternateTime } from "@/utils/parseAlternateTime";
 import { SERIF, SERIF_ITALIC, INTER_SB, INTER_MED } from "@/constants/fonts";
 import {
   getHang,
@@ -195,6 +197,12 @@ export default function HangDetailScreen() {
     email?: string;
     options: ChannelOption[];
   } | null>(null);
+  const [datePicker, setDatePicker] = useState<{
+    invitationId: number;
+    contactName: string;
+    alternate: string;
+    initialDate: Date;
+  } | null>(null);
 
   const { data: hang, isLoading } = useQuery({
     queryKey: ["hang", id],
@@ -225,6 +233,7 @@ export default function HangDetailScreen() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["hang", id] });
+      setDatePicker(null);
       Alert.alert("Time updated", "The hang has been rescheduled.");
     },
     onError: (err: Error) => {
@@ -411,17 +420,8 @@ export default function HangDetailScreen() {
   };
 
   const handleAcceptAlternate = (invitationId: number, contactName: string, alternate: string) => {
-    Alert.alert(
-      "Accept alternate time?",
-      `Reschedule the hang to "${alternate}" (proposed by ${contactName})?`,
-      [
-        { text: "Keep current", style: "cancel" },
-        {
-          text: "Reschedule",
-          onPress: () => acceptAlternateMutation.mutate({ invId: invitationId, scheduledAt: alternate }),
-        },
-      ],
-    );
+    const initialDate = parseAlternateTime(alternate);
+    setDatePicker({ invitationId, contactName, alternate, initialDate });
   };
 
   const handleMessageChange = (invitationId: number, text: string) => {
@@ -678,6 +678,19 @@ export default function HangDetailScreen() {
         options={picker?.options ?? []}
         onPick={handlePickerChoice}
         onClose={() => setPicker(null)}
+      />
+
+      <DateTimePickerSheet
+        visible={!!datePicker}
+        initialDate={datePicker?.initialDate ?? new Date()}
+        hint={datePicker?.alternate}
+        recipient={datePicker?.contactName}
+        isPending={acceptAlternateMutation.isPending}
+        onClose={() => setDatePicker(null)}
+        onConfirm={(iso) => {
+          if (!datePicker) return;
+          acceptAlternateMutation.mutate({ invId: datePicker.invitationId, scheduledAt: iso });
+        }}
       />
     </>
   );
