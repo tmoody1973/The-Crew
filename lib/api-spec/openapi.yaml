@@ -530,55 +530,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
 
-  /r/{token}:
-    get:
-      operationId: getInvitationByTokenAlias
-      tags: [invitations]
-      summary: Public invitation lookup (short URL alias)
-      parameters:
-        - name: token
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        "200":
-          description: Invitation details
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/PublicInvitation"
-        "404":
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-
-  /r/{token}/respond:
-    post:
-      operationId: submitRsvpAlias
-      tags: [invitations]
-      summary: Public RSVP submission (short URL alias)
-      parameters:
-        - name: token
-          in: path
-          required: true
-          schema:
-            type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/RsvpBody"
-      responses:
-        "200":
-          description: Updated invitation
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Invitation"
+  # NOTE: /r/{token}, /r/{token}/respond, and /r/{token}.ics are public HTML
+  # pages served at the root of the api-server (mounted before /api). They are
+  # intentionally NOT part of the JSON API contract — the equivalent JSON
+  # endpoints live under /api/invitations/{token} and /api/invitations/{token}/rsvp.
 
   /invitations/{id}:
     patch:

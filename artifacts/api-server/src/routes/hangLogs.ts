@@ -41,7 +41,9 @@ router.post("/hang-logs", requireAuth, async (req, res) => {
     })
     .returning();
 
-  const hoursToAdd = Math.round(durationMinutes / 60);
+  // Hall hours are stored as a real (decimal) — keep math consistent with the
+  // recap flow in hangs.ts so 90 minutes adds 1.5h, not 2h.
+  const hoursToAdd = durationMinutes / 60;
   await db
     .update(contacts)
     .set({
@@ -69,8 +71,8 @@ router.delete("/hang-logs/:id", requireAuth, async (req, res) => {
     res.status(403).json({ error: "Not authorized" });
     return;
   }
-  // Subtract the hours we previously added
-  const hoursToSubtract = Math.round(log.durationMinutes / 60);
+  // Subtract the hours we previously added (decimal, matches recap math)
+  const hoursToSubtract = log.durationMinutes / 60;
   await db
     .update(contacts)
     .set({ totalHallHours: Math.max(0, (contact.totalHallHours ?? 0) - hoursToSubtract) })

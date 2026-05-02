@@ -565,52 +565,6 @@ export const SubmitRsvpResponse = zod.object({
 });
 
 /**
- * @summary Public invitation lookup (short URL alias)
- */
-export const GetInvitationByTokenAliasParams = zod.object({
-  token: zod.coerce.string(),
-});
-
-export const GetInvitationByTokenAliasResponse = zod.object({
-  id: zod.number(),
-  rsvpToken: zod.string(),
-  messageText: zod.string().nullish(),
-  status: zod.enum(["drafted", "sent", "yes", "no", "maybe", "proposed_other"]),
-  proposedAlternate: zod.string().nullish(),
-  hostName: zod.string().nullish(),
-  placeName: zod.string().nullish(),
-  placeAddress: zod.string().nullish(),
-  scheduledAt: zod.coerce.date().nullish(),
-  durationMinutes: zod.number().nullish(),
-  vibe: zod.string().nullish(),
-});
-
-/**
- * @summary Public RSVP submission (short URL alias)
- */
-export const SubmitRsvpAliasParams = zod.object({
-  token: zod.coerce.string(),
-});
-
-export const SubmitRsvpAliasBody = zod.object({
-  status: zod.enum(["yes", "no", "maybe", "proposed_other"]),
-  proposedAlternate: zod.string().optional(),
-});
-
-export const SubmitRsvpAliasResponse = zod.object({
-  id: zod.number(),
-  hangId: zod.number(),
-  contactId: zod.number(),
-  messageText: zod.string().nullish(),
-  channel: zod.enum(["sms", "email", "phone", "copy"]).optional(),
-  rsvpToken: zod.string(),
-  status: zod.enum(["drafted", "sent", "yes", "no", "maybe", "proposed_other"]),
-  proposedAlternate: zod.string().nullish(),
-  respondedAt: zod.coerce.date().nullish(),
-  createdAt: zod.coerce.date(),
-});
-
-/**
  * @summary Update an invitation's message, channel, or status
  */
 export const UpdateInvitationParams = zod.object({
