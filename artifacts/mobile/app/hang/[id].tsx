@@ -11,7 +11,7 @@ import {
   ActivityIndicator,
   Platform,
 } from "react-native";
-import { useLocalSearchParams, useRouter, Stack, type Href } from "expo-router";
+import { useLocalSearchParams, useRouter, Stack, useFocusEffect, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
@@ -38,6 +38,7 @@ import { IMessageHandoff } from "@/components/IMessageHandoff";
 import { ChannelPickerSheet, type ChannelOption } from "@/components/ChannelPickerSheet";
 import { DateTimePickerSheet } from "@/components/DateTimePickerSheet";
 import { parseAlternateTime } from "@/utils/parseAlternateTime";
+import { pushHangToAppleCalendar, forgetAppleCalendarMapping } from "@/utils/appleCalendar";
 import { SERIF, SERIF_ITALIC, INTER_SB, INTER_MED } from "@/constants/fonts";
 import {
   getHang,
@@ -228,17 +229,90 @@ export default function HangDetailScreen() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["hang", id] }),
   });
 
-  // Used to gate the Gmail / Google Calendar actions. Cached briefly so we
-  // don't hammer the API on every render.
+  // Used to gate the Gmail / Google Calendar / Apple Calendar actions.
+  // Cached briefly so we don't hammer the API on every render, but we
+  // refetch on screen focus so a connection made in /integrations and
+  // returning here doesn't leave a stale "not connected" gate.
   const { data: integrations, refetch: refetchIntegrations } = useQuery({
     queryKey: ["integrations"],
     queryFn: () => listIntegrations(),
     staleTime: 30_000,
   });
+  useFocusEffect(
+    useCallback(() => {
+      void refetchIntegrations();
+    }, [refetchIntegrations]),
+  );
   const gmailConnected =
     integrations?.find((i) => i.id === "google-gmail")?.connected ?? false;
   const gcalConnected =
     integrations?.find((i) => i.id === "google-calendar")?.connected ?? false;
+  const appleCalConnected =
+    integrations?.find((i) => i.id === "calendar")?.connected ?? false;
+  const [pushingApple, setPushingApple] = useState(false);
+
+  const handlePushApple = useCallback(async () => {
+    if (!hang) return;
+    if (!appleCalConnected) {
+      Alert.alert(
+        "Apple Calendar not connected",
+        "Connect Apple Calendar in Set → Integrations first.",
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Connect", onPress: () => router.push("/integrations" as Href) },
+        ],
+      );
+      return;
+    }
+    setPushingApple(true);
+    try {
+      const result = await pushHangToAppleCalendar({
+        id: hang.id,
+        placeName: hang.placeName ?? null,
+        placeAddress: hang.placeAddress ?? null,
+        scheduledAt: hang.scheduledAt ?? null,
+        durationMinutes: hang.durationMinutes ?? null,
+        vibe: hang.vibe ?? null,
+        recapNote: hang.recapNote ?? null,
+      });
+      switch (result.kind) {
+        case "ok":
+          Alert.alert(
+            result.updated ? "Updated in Calendar" : "Added to Calendar",
+            result.updated
+              ? "The event in your iPhone Calendar has been updated."
+              : "The hang is now on your iPhone Calendar.",
+          );
+          break;
+        case "no_scheduled_at":
+          Alert.alert("No time set", "Schedule the hang first.");
+          break;
+        case "permission_denied":
+          Alert.alert(
+            "Calendar permission needed",
+            "Allow calendar access in your iPhone settings, then try again.",
+          );
+          break;
+        case "no_writable_calendar":
+          Alert.alert(
+            "No writable calendar",
+            "Your device doesn't have a calendar we can write to.",
+          );
+          break;
+        case "unsupported_platform":
+          Alert.alert(
+            "Use the Google Calendar push",
+            "Apple Calendar only works on iOS. On web, use → G·CAL or download the .ics.",
+          );
+          break;
+        case "error":
+          Alert.alert("Could not add to Calendar", result.message);
+          break;
+      }
+    } finally {
+      setPushingApple(false);
+    }
+  }, [appleCalConnected, hang, router]);
 
   const sendViaGmailMutation = useMutation({
     mutationFn: (invId: number) => sendInvitationViaGmail(invId),
@@ -299,6 +373,9 @@ export default function HangDetailScreen() {
   const deleteHangMutation = useMutation({
     mutationFn: () => deleteHang(parseInt(id)),
     onSuccess: () => {
+      // Drop our local Apple Calendar event mapping so a future hang at the
+      // same id (unlikely but possible) doesn't try to patch a stale event.
+      void forgetAppleCalendarMapping(parseInt(id));
       queryClient.invalidateQueries({ queryKey: ["hangs"] });
       router.back();
     },
@@ -584,6 +661,18 @@ export default function HangDetailScreen() {
             >
               <Text style={[styles.smallBtnText, { color: colors.paper }]}>+ CALENDAR</Text>
             </TouchableOpacity>
+            {hang.scheduledAt && Platform.OS === "ios" ? (
+              <TouchableOpacity
+                style={[styles.smallBtn, { borderColor: colors.ink2 }]}
+                onPress={handlePushApple}
+                disabled={pushingApple}
+                testID="push-apple-cal-btn"
+              >
+                <Text style={[styles.smallBtnText, { color: colors.paper }]}>
+                  {pushingApple ? "ADDING…" : "→ A·CAL"}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
             {hang.scheduledAt ? (
               <TouchableOpacity
                 style={[styles.smallBtn, { borderColor: colors.ink2 }]}
