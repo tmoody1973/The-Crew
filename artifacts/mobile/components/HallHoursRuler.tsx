@@ -1,5 +1,5 @@
 import React from "react";
-import { View, Text, StyleSheet } from "react-native";
+import { View, Text, StyleSheet, type DimensionValue } from "react-native";
 import { useColors } from "@/hooks/useColors";
 
 interface HallHoursRulerProps {
@@ -17,16 +17,18 @@ const THRESHOLDS = [
 
 const MAX = 220;
 
+function toPct(v: number): DimensionValue {
+  const clamped = Math.min(v, MAX);
+  return `${((clamped / MAX) * 100).toFixed(2)}%` as DimensionValue;
+}
+
+function toPctNum(v: number): number {
+  return Math.min(v, MAX) / MAX;
+}
+
 export function HallHoursRuler({ hours, previousHours, showLabel = true, compact = false }: HallHoursRulerProps) {
   const colors = useColors();
-
-  const clamp = (v: number) => Math.min(v, MAX);
-  const pct = (v: number) => `${(clamp(v) / MAX) * 100}%`;
-
-  const currentPct = clamp(hours) / MAX;
-  const prevPct = previousHours != null ? clamp(previousHours) / MAX : currentPct;
   const hasGain = previousHours != null && hours > previousHours;
-
   const currentStage = THRESHOLDS.filter((t) => hours >= t.hours).pop()?.label ?? "acquaintance";
   const nextThreshold = THRESHOLDS.find((t) => t.hours > hours);
 
@@ -42,21 +44,28 @@ export function HallHoursRuler({ hours, previousHours, showLabel = true, compact
       )}
 
       <View style={[styles.track, { backgroundColor: colors.hallHoursBackground, height: compact ? 6 : 10 }]}>
-        {/* Previous fill */}
-        {hasGain && (
-          <View style={[StyleSheet.absoluteFill, { width: pct(previousHours!), backgroundColor: colors.hallHoursFill }]} />
+        {hasGain && previousHours != null && (
+          <View
+            style={[
+              StyleSheet.absoluteFill,
+              { width: toPct(previousHours), backgroundColor: colors.hallHoursFill },
+            ]}
+          />
         )}
-        {/* Current fill */}
-        <View style={[StyleSheet.absoluteFill, { width: pct(hours), backgroundColor: hasGain ? colors.hallHoursRuler : colors.hallHoursFill }]} />
+        <View
+          style={[
+            StyleSheet.absoluteFill,
+            { width: toPct(hours), backgroundColor: hasGain ? colors.hallHoursRuler : colors.hallHoursFill },
+          ]}
+        />
 
-        {/* Threshold ticks */}
         {THRESHOLDS.map((t) => (
           <View
             key={t.hours}
             style={[
               styles.tick,
               {
-                left: pct(t.hours),
+                left: toPct(t.hours),
                 height: compact ? 10 : 16,
                 backgroundColor: hours >= t.hours ? colors.hallHoursRuler : colors.border,
               },
@@ -68,7 +77,7 @@ export function HallHoursRuler({ hours, previousHours, showLabel = true, compact
       {!compact && (
         <View style={styles.tickLabels}>
           {THRESHOLDS.map((t) => (
-            <View key={t.hours} style={[styles.tickLabelWrapper, { left: pct(t.hours) }]}>
+            <View key={t.hours} style={[styles.tickLabelWrapper, { left: toPct(t.hours) }]}>
               <Text style={[styles.tickLabel, { color: colors.mutedForeground }]}>{t.shortLabel}</Text>
             </View>
           ))}

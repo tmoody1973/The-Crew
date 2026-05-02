@@ -10,8 +10,13 @@ function daysSince(date: Date | null | undefined): number | null {
   return Math.floor((Date.now() - new Date(date).getTime()) / (1000 * 60 * 60 * 24));
 }
 
-router.get("/contacts", async (_req, res) => {
-  const rows = await db.select().from(contacts).orderBy(desc(contacts.createdAt));
+router.get("/contacts", async (req, res) => {
+  const userId = parseInt((req.query.userId as string) || "1");
+  const rows = await db
+    .select()
+    .from(contacts)
+    .where(eq(contacts.userId, userId))
+    .orderBy(desc(contacts.createdAt));
   const result = rows.map((c) => ({
     ...c,
     daysSinceLastHang: daysSince(c.lastHangAt),
@@ -20,14 +25,46 @@ router.get("/contacts", async (_req, res) => {
 });
 
 router.post("/contacts", async (req, res) => {
-  const { userId, name, photoUrl, phone, email, preferredChannel, tier, locality, city, address, howWeMet, familyNotes, obsessions, notes, birthday } = req.body;
+  const { userId, name, photoUrl, phone, email, preferredChannel, tier, locality, city, address, howWeMet, familyNotes, obsessions, notes, birthday } = req.body as {
+    userId: number;
+    name: string;
+    photoUrl?: string;
+    phone?: string;
+    email?: string;
+    preferredChannel?: "sms" | "email" | "phone" | "copy";
+    tier?: "inner_5" | "sympathy_15" | "affinity_50" | "unranked";
+    locality?: "local" | "diaspora";
+    city?: string;
+    address?: string;
+    howWeMet?: string;
+    familyNotes?: string;
+    obsessions?: string[];
+    notes?: string;
+    birthday?: string;
+  };
   if (!userId || !name) {
     res.status(400).json({ error: "userId and name are required" });
     return;
   }
   const [contact] = await db
     .insert(contacts)
-    .values({ userId, name, photoUrl, phone, email, preferredChannel, tier, locality, city, address, howWeMet, familyNotes, obsessions, notes, birthday })
+    .values({
+      userId,
+      name,
+      photoUrl,
+      phone,
+      email,
+      preferredChannel,
+      tier: tier ?? "unranked",
+      locality: locality ?? "local",
+      city,
+      address,
+      howWeMet,
+      familyNotes,
+      obsessions,
+      notes,
+      birthday: birthday ?? undefined,
+    })
     .returning();
   res.status(201).json({ ...contact, daysSinceLastHang: null });
 });
@@ -49,10 +86,40 @@ router.patch("/contacts/:id", async (req, res) => {
     res.status(404).json({ error: "Contact not found" });
     return;
   }
-  const { name, photoUrl, phone, email, preferredChannel, tier, locality, city, address, howWeMet, familyNotes, obsessions, notes, birthday } = req.body;
+  const { name, photoUrl, phone, email, preferredChannel, tier, locality, city, address, howWeMet, familyNotes, obsessions, notes, birthday } = req.body as {
+    name?: string;
+    photoUrl?: string;
+    phone?: string;
+    email?: string;
+    preferredChannel?: "sms" | "email" | "phone" | "copy";
+    tier?: "inner_5" | "sympathy_15" | "affinity_50" | "unranked";
+    locality?: "local" | "diaspora";
+    city?: string;
+    address?: string;
+    howWeMet?: string;
+    familyNotes?: string;
+    obsessions?: string[];
+    notes?: string;
+    birthday?: string;
+  };
   const [updated] = await db
     .update(contacts)
-    .set({ name, photoUrl, phone, email, preferredChannel, tier, locality, city, address, howWeMet, familyNotes, obsessions, notes, birthday })
+    .set({
+      name,
+      photoUrl,
+      phone,
+      email,
+      preferredChannel,
+      tier,
+      locality,
+      city,
+      address,
+      howWeMet,
+      familyNotes,
+      obsessions,
+      notes,
+      birthday: birthday ?? undefined,
+    })
     .where(eq(contacts.id, id))
     .returning();
   res.json({ ...updated, daysSinceLastHang: daysSince(updated.lastHangAt) });

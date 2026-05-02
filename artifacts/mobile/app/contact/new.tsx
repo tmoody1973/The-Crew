@@ -3,34 +3,34 @@ import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
   TextInput,
   TouchableOpacity,
   Alert,
-  Platform,
 } from "react-native";
 import { useRouter, Stack } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Feather } from "@expo/vector-icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { useColors } from "@/hooks/useColors";
 import { createContact } from "@workspace/api-client-react";
+import type { CreateContactBody } from "@workspace/api-client-react";
 import { useAppContext } from "@/context/AppContext";
-import { KeyboardAwareScrollViewCompat } from "react-native-keyboard-controller";
 
-const TIER_OPTIONS = [
+type TierValue = "inner_5" | "sympathy_15" | "affinity_50" | "unranked";
+
+const TIER_OPTIONS: Array<{ value: TierValue; label: string }> = [
   { value: "inner_5", label: "Inner 5" },
   { value: "sympathy_15", label: "Sympathy 15" },
   { value: "affinity_50", label: "Affinity 50" },
   { value: "unranked", label: "Unranked" },
-] as const;
+];
 
-const LOCALITY_OPTIONS = [
+const LOCALITY_OPTIONS: Array<{ value: CreateContactBody["locality"]; label: string }> = [
   { value: "local", label: "Local" },
   { value: "diaspora", label: "Diaspora" },
-] as const;
+];
 
 export default function NewContactScreen() {
   const colors = useColors();
@@ -42,8 +42,8 @@ export default function NewContactScreen() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
-  const [tier, setTier] = useState<"inner_5" | "sympathy_15" | "affinity_50" | "unranked">("unranked");
-  const [locality, setLocality] = useState<"local" | "diaspora">("local");
+  const [tier, setTier] = useState<TierValue>("unranked");
+  const [locality, setLocality] = useState<CreateContactBody["locality"]>("local");
   const [city, setCity] = useState("");
   const [howWeMet, setHowWeMet] = useState("");
   const [familyNotes, setFamilyNotes] = useState("");
@@ -51,7 +51,7 @@ export default function NewContactScreen() {
   const [notes, setNotes] = useState("");
 
   const mutation = useMutation({
-    mutationFn: (body: Parameters<typeof createContact>[0]) => createContact(body),
+    mutationFn: (body: CreateContactBody) => createContact(body),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["contacts"] });
       router.back();
@@ -84,7 +84,7 @@ export default function NewContactScreen() {
     });
   };
 
-  const tierColors: Record<string, string> = {
+  const tierColors: Record<TierValue, string> = {
     inner_5: colors.inner5,
     sympathy_15: colors.sympathy15,
     affinity_50: colors.affinity50,
@@ -107,13 +107,12 @@ export default function NewContactScreen() {
           ),
         }}
       />
-      <KeyboardAwareScrollViewCompat
+      <KeyboardAwareScrollView
         style={[styles.container, { backgroundColor: colors.background }]}
         contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
         bottomOffset={20}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Name */}
         <View style={styles.section}>
           <Text style={[styles.label, { color: colors.mutedForeground }]}>NAME *</Text>
           <TextInput
@@ -126,7 +125,6 @@ export default function NewContactScreen() {
           />
         </View>
 
-        {/* Phone + Email */}
         <View style={styles.section}>
           <Text style={[styles.label, { color: colors.mutedForeground }]}>CONTACT</Text>
           <TextInput
@@ -148,7 +146,6 @@ export default function NewContactScreen() {
           />
         </View>
 
-        {/* Tier */}
         <View style={styles.section}>
           <Text style={[styles.label, { color: colors.mutedForeground }]}>DUNBAR TIER</Text>
           <View style={styles.optionsRow}>
@@ -172,7 +169,6 @@ export default function NewContactScreen() {
           </View>
         </View>
 
-        {/* Locality */}
         <View style={styles.section}>
           <Text style={[styles.label, { color: colors.mutedForeground }]}>LOCALITY</Text>
           <View style={styles.optionsRow}>
@@ -203,7 +199,6 @@ export default function NewContactScreen() {
           />
         </View>
 
-        {/* Story fields */}
         <View style={styles.section}>
           <Text style={[styles.label, { color: colors.mutedForeground }]}>HOW WE MET</Text>
           <TextInput
@@ -260,7 +255,7 @@ export default function NewContactScreen() {
             {mutation.isPending ? "Saving…" : "Add to Crew"}
           </Text>
         </TouchableOpacity>
-      </KeyboardAwareScrollViewCompat>
+      </KeyboardAwareScrollView>
     </>
   );
 }

@@ -9,24 +9,25 @@ import {
 } from "react-native";
 import { useLocalSearchParams, useRouter, Stack } from "expo-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { KeyboardAwareScrollViewCompat } from "react-native-keyboard-controller";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 
 import { useColors } from "@/hooks/useColors";
 import { getContact, updateContact } from "@workspace/api-client-react";
+import type { UpdateContactBody } from "@workspace/api-client-react";
 
-const TIER_OPTIONS = [
+const TIER_OPTIONS: Array<{ value: NonNullable<UpdateContactBody["tier"]>; label: string }> = [
   { value: "inner_5", label: "Inner 5" },
   { value: "sympathy_15", label: "Sympathy 15" },
   { value: "affinity_50", label: "Affinity 50" },
   { value: "unranked", label: "Unranked" },
-] as const;
+];
 
-const LOCALITY_OPTIONS = [
+const LOCALITY_OPTIONS: Array<{ value: NonNullable<UpdateContactBody["locality"]>; label: string }> = [
   { value: "local", label: "Local" },
   { value: "diaspora", label: "Diaspora" },
-] as const;
+];
 
 export default function EditContactScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -44,11 +45,11 @@ export default function EditContactScreen() {
   const [name, setName] = useState(contact?.name ?? "");
   const [phone, setPhone] = useState(contact?.phone ?? "");
   const [email, setEmail] = useState(contact?.email ?? "");
-  const [tier, setTier] = useState<"inner_5" | "sympathy_15" | "affinity_50" | "unranked">(
-    (contact?.tier as any) ?? "unranked"
+  const [tier, setTier] = useState<NonNullable<UpdateContactBody["tier"]>>(
+    (contact?.tier as NonNullable<UpdateContactBody["tier"]>) ?? "unranked"
   );
-  const [locality, setLocality] = useState<"local" | "diaspora">(
-    (contact?.locality as any) ?? "local"
+  const [locality, setLocality] = useState<NonNullable<UpdateContactBody["locality"]>>(
+    (contact?.locality as NonNullable<UpdateContactBody["locality"]>) ?? "local"
   );
   const [city, setCity] = useState(contact?.city ?? "");
   const [howWeMet, setHowWeMet] = useState(contact?.howWeMet ?? "");
@@ -57,7 +58,7 @@ export default function EditContactScreen() {
   const [notes, setNotes] = useState(contact?.notes ?? "");
 
   const mutation = useMutation({
-    mutationFn: (body: Parameters<typeof updateContact>[1]) => updateContact(parseInt(id), body),
+    mutationFn: (body: UpdateContactBody) => updateContact(parseInt(id), body),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["contacts"] });
       queryClient.invalidateQueries({ queryKey: ["contact", id] });
@@ -84,7 +85,7 @@ export default function EditContactScreen() {
     });
   };
 
-  const tierColors: Record<string, string> = {
+  const tierColors: Record<NonNullable<UpdateContactBody["tier"]>, string> = {
     inner_5: colors.inner5,
     sympathy_15: colors.sympathy15,
     affinity_50: colors.affinity50,
@@ -107,7 +108,7 @@ export default function EditContactScreen() {
           ),
         }}
       />
-      <KeyboardAwareScrollViewCompat
+      <KeyboardAwareScrollView
         style={[styles.container, { backgroundColor: colors.background }]}
         contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
         bottomOffset={20}
@@ -133,7 +134,10 @@ export default function EditContactScreen() {
           <View style={styles.optionsRow}>
             {TIER_OPTIONS.map((t) => (
               <TouchableOpacity key={t.value} onPress={() => setTier(t.value)}
-                style={[styles.optionPill, { backgroundColor: tier === t.value ? tierColors[t.value] : colors.secondary, borderColor: tier === t.value ? tierColors[t.value] : colors.border }]}>
+                style={[styles.optionPill, {
+                  backgroundColor: tier === t.value ? tierColors[t.value] : colors.secondary,
+                  borderColor: tier === t.value ? tierColors[t.value] : colors.border,
+                }]}>
                 <Text style={[styles.optionText, { color: tier === t.value ? "#fff" : colors.mutedForeground }]}>{t.label}</Text>
               </TouchableOpacity>
             ))}
@@ -144,7 +148,10 @@ export default function EditContactScreen() {
           <View style={styles.optionsRow}>
             {LOCALITY_OPTIONS.map((l) => (
               <TouchableOpacity key={l.value} onPress={() => setLocality(l.value)}
-                style={[styles.optionPill, { backgroundColor: locality === l.value ? colors.primary : colors.secondary, borderColor: locality === l.value ? colors.primary : colors.border }]}>
+                style={[styles.optionPill, {
+                  backgroundColor: locality === l.value ? colors.primary : colors.secondary,
+                  borderColor: locality === l.value ? colors.primary : colors.border,
+                }]}>
                 <Text style={[styles.optionText, { color: locality === l.value ? "#fff" : colors.mutedForeground }]}>{l.label}</Text>
               </TouchableOpacity>
             ))}
@@ -180,7 +187,7 @@ export default function EditContactScreen() {
         <TouchableOpacity style={[styles.saveButton, { backgroundColor: colors.primary }]} onPress={handleSave} disabled={mutation.isPending}>
           <Text style={styles.saveButtonText}>{mutation.isPending ? "Saving…" : "Save Changes"}</Text>
         </TouchableOpacity>
-      </KeyboardAwareScrollViewCompat>
+      </KeyboardAwareScrollView>
     </>
   );
 }
