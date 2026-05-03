@@ -60,7 +60,7 @@ export default function NewHangScreen() {
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   useAppContext();
-  const params = useLocalSearchParams<{ contactId?: string }>();
+  const params = useLocalSearchParams<{ contactId?: string; start?: string; end?: string }>();
 
   const [step, setStep] = useState<Step>("crew");
   const [selectedContactIds, setSelectedContactIds] = useState<number[]>(
@@ -70,7 +70,7 @@ export default function NewHangScreen() {
   const [selectedVenue, setSelectedVenue] = useState<VenueSummary | null>(null);
   const [customPlace, setCustomPlace] = useState("");
   const [venueQuery, setVenueQuery] = useState("");
-  const [scheduledAt, setScheduledAt] = useState("");
+  const [scheduledAt, setScheduledAt] = useState(params.start ? `${params.start} 19:00` : "");
   const [durationMinutes, setDurationMinutes] = useState(90);
   const [vibe, setVibe] = useState<Vibe>("chill");
 

@@ -20,6 +20,7 @@ import * as Contacts from "expo-contacts";
 
 import { useColors } from "@/hooks/useColors";
 import { ContactCard, type ContactSummary } from "@/components/ContactCard";
+import { useRitualReminders } from "@/hooks/useRitualReminders";
 import { StatusBar9to41 } from "@/components/StatusBar9to41";
 import { PrintHeader } from "@/components/PrintHeader";
 import { HairlineDivider } from "@/components/HairlineDivider";
@@ -123,6 +124,11 @@ export default function CrewScreen() {
   );
 
   const ritualList = rituals ?? [];
+  const contactsById = useMemo(
+    () => new Map(contacts.map((c) => [c.id, { name: c.name, timezone: (c as ContactSummary & { timezone?: string | null }).timezone ?? null }])),
+    [contacts],
+  );
+  useRitualReminders(ritualList, contactsById);
   const isDrifting = useCallback(
     (c: ContactSummary) => isDriftingFor(c, ritualList),
     [ritualList],
@@ -365,6 +371,7 @@ export default function CrewScreen() {
               contact={item}
               onPress={() => router.push(`/contact/${item.id}`)}
               drifting={isDrifting(item) || ritualDueIds.has(item.id)}
+              inTown={inTown.some((x) => x.id === item.id)}
             />
           )}
           refreshControl={

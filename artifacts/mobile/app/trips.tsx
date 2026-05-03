@@ -204,6 +204,7 @@ export default function TripsScreen() {
 
 function TripCard({ trip, onOpen, onDelete }: { trip: Trip; onOpen: (id: number) => void; onDelete: () => void }) {
   const colors = useColors();
+  const router = useRouter();
   const { data: candidates } = useQuery({
     queryKey: ["trip-candidates", trip.id],
     queryFn: () => listTripCandidates(trip.id),
@@ -230,16 +231,26 @@ function TripCard({ trip, onOpen, onDelete }: { trip: Trip; onOpen: (id: number)
       <View style={{ height: 8 }} />
       {candidates && candidates.length > 0 ? (
         candidates.map((c: Contact) => (
-          <TouchableOpacity
+          <View
             key={c.id}
-            onPress={() => onOpen(c.id)}
-            style={{ paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.ink2 }}
+            style={{ paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.ink2, flexDirection: "row", alignItems: "center" }}
           >
-            <Text style={{ color: colors.paper, fontFamily: SERIF, fontSize: 16 }}>{c.name}</Text>
-            <Text style={{ color: colors.stone, fontFamily: SERIF_ITALIC, fontSize: 11, marginTop: 2 }}>
-              {[c.city, c.region, c.country].filter(Boolean).join(" · ") || "—"}
-            </Text>
-          </TouchableOpacity>
+            <TouchableOpacity onPress={() => onOpen(c.id)} style={{ flex: 1 }}>
+              <Text style={{ color: colors.paper, fontFamily: SERIF, fontSize: 16 }}>{c.name}</Text>
+              <Text style={{ color: colors.stone, fontFamily: SERIF_ITALIC, fontSize: 11, marginTop: 2 }}>
+                {[c.city, c.region, c.country].filter(Boolean).join(" · ") || "—"}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() =>
+                router.push(`/hang/new?contactId=${c.id}&start=${trip.startDate}&end=${trip.endDate}`)
+              }
+              testID={`plan-hang-${c.id}`}
+              hitSlop={8}
+            >
+              <Text style={[styles.headerLink, { color: colors.terracotta }]}>PLAN HANG →</Text>
+            </TouchableOpacity>
+          </View>
         ))
       ) : (
         <Text style={{ color: colors.stone, fontFamily: SERIF_ITALIC, fontSize: 13 }}>

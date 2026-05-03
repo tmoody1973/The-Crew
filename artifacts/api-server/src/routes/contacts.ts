@@ -11,6 +11,18 @@ function daysSince(date: Date | null | undefined): number | null {
   return Math.floor((Date.now() - new Date(date).getTime()) / (1000 * 60 * 60 * 24));
 }
 
+// "Drift clock" is the days since the most recent meaningful interaction —
+// either an in-person hang OR an async touch (voice memo, phone call, etc).
+// We expose this on the legacy `daysSinceLastHang` field so existing clients
+// keep working without a coordinated rename.
+function driftDays(c: { lastHangAt: Date | null; lastTouchAt: Date | null }): number | null {
+  const a = c.lastHangAt?.getTime() ?? 0;
+  const b = c.lastTouchAt?.getTime() ?? 0;
+  const latest = Math.max(a, b);
+  if (latest === 0) return null;
+  return Math.floor((Date.now() - latest) / (1000 * 60 * 60 * 24));
+}
+
 router.get("/contacts", requireAuth, async (req, res) => {
   const userId = getUserId(req);
   const rows = await db
@@ -20,7 +32,7 @@ router.get("/contacts", requireAuth, async (req, res) => {
     .orderBy(desc(contacts.createdAt));
   const result = rows.map((c) => ({
     ...c,
-    daysSinceLastHang: daysSince(c.lastHangAt),
+    daysSinceLastHang: driftDays(c),
   }));
   res.json(result);
 });
@@ -130,7 +142,7 @@ router.get("/contacts/:id", requireAuth, async (req, res) => {
     res.status(404).json({ error: "Contact not found" });
     return;
   }
-  res.json({ ...contact, daysSinceLastHang: daysSince(contact.lastHangAt) });
+  res.json({ ...contact, daysSinceLastHang: driftDays(contact) });
 });
 
 router.patch("/contacts/:id", requireAuth, async (req, res) => {
@@ -178,7 +190,7 @@ router.patch("/contacts/:id", requireAuth, async (req, res) => {
     .set(patch)
     .where(eq(contacts.id, id))
     .returning();
-  res.json({ ...updated, daysSinceLastHang: daysSince(updated.lastHangAt) });
+  res.json({ ...updated, daysSinceLastHang: driftDays(updated) });
 });
 
 router.delete("/contacts/:id", requireAuth, async (req, res) => {

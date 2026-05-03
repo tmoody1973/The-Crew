@@ -19,6 +19,7 @@ interface ContactCardProps {
   contact: ContactSummary;
   onPress: () => void;
   drifting?: boolean;
+  inTown?: boolean;
 }
 
 const TIER_LABELS: Record<string, string> = {
@@ -42,7 +43,7 @@ function getDriftStatus(tier: string, days: number | null | undefined): "ok" | "
   return "ok";
 }
 
-export function ContactCard({ contact, onPress, drifting }: ContactCardProps) {
+export function ContactCard({ contact, onPress, drifting, inTown }: ContactCardProps) {
   const colors = useColors();
   const drift = drifting ? "danger" : getDriftStatus(contact.tier, contact.daysSinceLastHang);
   const isDanger = drift === "danger";
@@ -77,6 +78,17 @@ export function ContactCard({ contact, onPress, drifting }: ContactCardProps) {
           <Text style={[styles.meta, { color: colors.stone }]}>
             {TIER_LABELS[contact.tier] ?? "UNRANKED"}
           </Text>
+          {inTown ? (
+            <>
+              <Text style={[styles.meta, { color: colors.stone }]}>·</Text>
+              <Text
+                style={[styles.meta, { color: colors.terracotta }]}
+                testID={`in-town-badge-${contact.id}`}
+              >
+                IN TOWN
+              </Text>
+            </>
+          ) : null}
         </View>
       </View>
 
