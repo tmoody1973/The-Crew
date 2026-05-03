@@ -399,6 +399,27 @@
         }
       }
 
+      .screens-inline {
+        margin-top: 32px;
+      }
+      .screens-inline .screen {
+        max-width: 240px;
+      }
+      .screens-inline .screen-caption {
+        font-size: 14px;
+      }
+      .screens-single .screen {
+        flex: 0 0 auto;
+      }
+      @media (min-width: 768px) {
+        .screens-inline {
+          margin-top: 40px;
+        }
+        .screens-inline .screen {
+          max-width: 220px;
+        }
+      }
+
       .blurb {
         margin: 56px auto 0;
         max-width: 560px;
@@ -699,6 +720,40 @@
               </p>
             </li>
           </ul>
+          <div class="screens screens-inline" aria-label="Screenshots from the Grow track">
+            <div class="screens-grid">
+              <figure class="screen">
+                <img
+                  class="screen-image"
+                  src="BASE_URL_PLACEHOLDER/landing/screen-grow.svg"
+                  alt="The Grow dashboard showing three practices — Bridges, Regulars, and Audience — with a lifecycle row."
+                  loading="lazy"
+                  decoding="async"
+                  width="300"
+                  height="600"
+                />
+                <figcaption class="screen-caption">
+                  A second tab for new people — three quiet practices, no
+                  streaks or badges.
+                </figcaption>
+              </figure>
+              <figure class="screen">
+                <img
+                  class="screen-image"
+                  src="BASE_URL_PLACEHOLDER/landing/screen-bridges.svg"
+                  alt="The Bridges screen showing one-at-a-time intro asks to existing friends."
+                  loading="lazy"
+                  decoding="async"
+                  width="300"
+                  height="600"
+                />
+                <figcaption class="screen-caption">
+                  Bridges — ask one friend at a time for a warm intro, and
+                  see who replied.
+                </figcaption>
+              </figure>
+            </div>
+          </div>
         </section>
 
         <section class="section" id="integrations">
@@ -749,6 +804,25 @@
               </p>
             </li>
           </ul>
+          <div class="screens screens-inline screens-single" aria-label="Screenshot of the Integrations screen">
+            <div class="screens-grid">
+              <figure class="screen">
+                <img
+                  class="screen-image"
+                  src="BASE_URL_PLACEHOLDER/landing/screen-integrations.svg"
+                  alt="The Integrations screen with toggles for Apple Contacts, Google Calendar, Apple Calendar, Google Places, and iMessage."
+                  loading="lazy"
+                  decoding="async"
+                  width="300"
+                  height="600"
+                />
+                <figcaption class="screen-caption">
+                  Every wire in one place — flip what you want on, leave the
+                  rest alone.
+                </figcaption>
+              </figure>
+            </div>
+          </div>
         </section>
 
         <section class="screens" aria-label="Screenshots from the app">
