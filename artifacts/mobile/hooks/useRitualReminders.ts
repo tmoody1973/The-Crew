@@ -17,10 +17,11 @@ export function useRitualReminders(
   contactsById: Map<number, { name: string; timezone?: string | null }>,
 ) {
   const lastScheduledKey = useRef<string>("");
+  const scheduledIds = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     if (Platform.OS === "web") return;
-    if (!rituals || rituals.length === 0) return;
+    if (!rituals) return;
 
     const active = rituals.filter((r) => r.active && r.nextDueAt);
     // Cheap dedupe key — only re-schedule when the set of (id, nextDueAt) changes.
@@ -39,6 +40,15 @@ export function useRitualReminders(
           const req = await Notifications.requestPermissionsAsync();
           if (!req.granted) return;
         }
+        // Cancel any previously scheduled reminders whose ritual is no longer
+        // active (deleted or deactivated) so stale notifications never fire.
+        const activeIds = new Set(active.map((r) => `ritual-${r.id}`));
+        for (const prevId of scheduledIds.current) {
+          if (!activeIds.has(prevId)) {
+            await Notifications.cancelScheduledNotificationAsync(prevId).catch(() => {});
+          }
+        }
+        scheduledIds.current = activeIds;
         for (const r of active) {
           if (cancelled) return;
           const id = `ritual-${r.id}`;
