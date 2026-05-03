@@ -112,6 +112,8 @@ export const contacts = pgTable("contacts", {
   region: text("region"),
   country: text("country"),
   timezone: text("timezone"),
+  latitude: real("latitude"),
+  longitude: real("longitude"),
   address: text("address"),
   howWeMet: text("how_we_met"),
   familyNotes: text("family_notes"),
@@ -517,6 +519,12 @@ export const trips = pgTable("trips", {
   destinationCity: text("destination_city").notNull(),
   destinationRegion: text("destination_region"),
   destinationCountry: text("destination_country"),
+  destinationLatitude: real("destination_latitude"),
+  destinationLongitude: real("destination_longitude"),
+  // Match radius in miles for the candidate-finder. Default 50 keeps a rough
+  // metro/region scope; users can widen for road trips or shrink for dense
+  // city blocks.
+  radiusMi: integer("radius_mi").default(50).notNull(),
   startDate: date("start_date").notNull(),
   endDate: date("end_date").notNull(),
   notes: text("notes"),

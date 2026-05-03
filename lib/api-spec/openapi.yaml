@@ -1864,6 +1864,12 @@ components:
         timezone:
           type: string
           nullable: true
+        latitude:
+          type: number
+          nullable: true
+        longitude:
+          type: number
+          nullable: true
         address:
           type: string
           nullable: true
@@ -3324,6 +3330,14 @@ components:
         destinationCountry:
           type: string
           nullable: true
+        destinationLatitude:
+          type: number
+          nullable: true
+        destinationLongitude:
+          type: number
+          nullable: true
+        radiusMi:
+          type: integer
         startDate:
           type: string
         endDate:
@@ -3334,7 +3348,7 @@ components:
         createdAt:
           type: string
           format: date-time
-      required: [id, userId, destinationCity, startDate, endDate, createdAt]
+      required: [id, userId, destinationCity, radiusMi, startDate, endDate, createdAt]
 
     CreateTripBody:
       type: object
@@ -3345,6 +3359,8 @@ components:
           type: string
         destinationCountry:
           type: string
+        radiusMi:
+          type: integer
         startDate:
           type: string
         endDate:
@@ -3362,6 +3378,8 @@ components:
           type: string
         destinationCountry:
           type: string
+        radiusMi:
+          type: integer
         startDate:
           type: string
         endDate:

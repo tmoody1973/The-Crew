@@ -94,6 +94,7 @@ router.post("/rituals", requireAuth, async (req, res) => {
       dayOfWeek: dayOfWeek ?? null,
       timeOfDay: timeOfDay ?? null,
       intervalDays: intervalDays ?? null,
+      timezone: contact.timezone ?? null,
     },
     new Date(),
   );
@@ -146,13 +147,23 @@ router.patch("/rituals/:id", requireAuth, async (req, res) => {
   if (active !== undefined) patch.active = active;
   if (label !== undefined) patch.label = label;
 
-  if (patch.cadence || patch.intervalDays !== undefined) {
+  if (
+    patch.cadence ||
+    patch.intervalDays !== undefined ||
+    patch.dayOfWeek !== undefined ||
+    patch.timeOfDay !== undefined
+  ) {
+    const [contact] = await db
+      .select()
+      .from(contacts)
+      .where(eq(contacts.id, existing.contactId));
     patch.nextDueAt = recomputeRitualSchedule(
       {
         cadence: (patch.cadence ?? existing.cadence) as RitualCadence,
         dayOfWeek: patch.dayOfWeek ?? existing.dayOfWeek,
         timeOfDay: patch.timeOfDay ?? existing.timeOfDay,
         intervalDays: patch.intervalDays ?? existing.intervalDays,
+        timezone: contact?.timezone ?? null,
       },
       existing.lastFulfilledAt ?? new Date(),
     );

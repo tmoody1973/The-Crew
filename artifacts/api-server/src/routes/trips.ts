@@ -1,8 +1,9 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { trips, contacts } from "@workspace/db/schema";
-import { eq, and, desc, sql } from "drizzle-orm";
+import { eq, and, desc } from "drizzle-orm";
 import { requireAuth, getUserId } from "../lib/auth";
+import { geocodePlace, composePlaceQuery, haversineMiles } from "../lib/geocode";
 
 const router: IRouter = Router();
 
@@ -25,7 +26,7 @@ router.get("/trips", requireAuth, async (req, res) => {
 
 router.post("/trips", requireAuth, async (req, res) => {
   const userId = getUserId(req);
-  const { destinationCity, destinationRegion, destinationCountry, startDate, endDate, notes } =
+  const { destinationCity, destinationRegion, destinationCountry, startDate, endDate, notes, radiusMi } =
     req.body as {
       destinationCity?: string;
       destinationRegion?: string;
@@ -33,6 +34,7 @@ router.post("/trips", requireAuth, async (req, res) => {
       startDate?: string;
       endDate?: string;
       notes?: string;
+      radiusMi?: number;
     };
   const start = safeDate(startDate);
   const end = safeDate(endDate);
@@ -40,6 +42,9 @@ router.post("/trips", requireAuth, async (req, res) => {
     res.status(400).json({ error: "destinationCity, startDate, endDate required (YYYY-MM-DD)" });
     return;
   }
+  const geo = await geocodePlace(
+    composePlaceQuery({ city: destinationCity, region: destinationRegion, country: destinationCountry }),
+  );
   const [created] = await db
     .insert(trips)
     .values({
@@ -47,6 +52,9 @@ router.post("/trips", requireAuth, async (req, res) => {
       destinationCity,
       destinationRegion: destinationRegion ?? null,
       destinationCountry: destinationCountry ?? null,
+      destinationLatitude: geo?.latitude ?? null,
+      destinationLongitude: geo?.longitude ?? null,
+      radiusMi: typeof radiusMi === "number" && radiusMi > 0 ? Math.round(radiusMi) : 50,
       startDate: start,
       endDate: end,
       notes: notes ?? null,
@@ -66,7 +74,7 @@ router.patch("/trips/:id", requireAuth, async (req, res) => {
     res.status(404).json({ error: "Trip not found" });
     return;
   }
-  const { destinationCity, destinationRegion, destinationCountry, startDate, endDate, notes } =
+  const { destinationCity, destinationRegion, destinationCountry, startDate, endDate, notes, radiusMi } =
     req.body as Partial<{
       destinationCity: string;
       destinationRegion: string;
@@ -74,11 +82,28 @@ router.patch("/trips/:id", requireAuth, async (req, res) => {
       startDate: string;
       endDate: string;
       notes: string;
+      radiusMi: number;
     }>;
   const patch: Partial<typeof trips.$inferInsert> = {};
   if (destinationCity !== undefined) patch.destinationCity = destinationCity;
   if (destinationRegion !== undefined) patch.destinationRegion = destinationRegion;
   if (destinationCountry !== undefined) patch.destinationCountry = destinationCountry;
+  if (typeof radiusMi === "number" && radiusMi > 0) patch.radiusMi = Math.round(radiusMi);
+  if (
+    destinationCity !== undefined ||
+    destinationRegion !== undefined ||
+    destinationCountry !== undefined
+  ) {
+    const geo = await geocodePlace(
+      composePlaceQuery({
+        city: destinationCity ?? existing.destinationCity,
+        region: destinationRegion ?? existing.destinationRegion,
+        country: destinationCountry ?? existing.destinationCountry,
+      }),
+    );
+    patch.destinationLatitude = geo?.latitude ?? null;
+    patch.destinationLongitude = geo?.longitude ?? null;
+  }
   if (startDate !== undefined) {
     const d = safeDate(startDate);
     if (!d) {
@@ -132,13 +157,27 @@ router.get("/trips/:id/candidates", requireAuth, async (req, res) => {
   const city = trip.destinationCity.toLowerCase();
   const region = trip.destinationRegion?.toLowerCase() ?? "";
   const country = trip.destinationCountry?.toLowerCase() ?? "";
+  const tripCoords =
+    trip.destinationLatitude != null && trip.destinationLongitude != null
+      ? { latitude: trip.destinationLatitude, longitude: trip.destinationLongitude }
+      : null;
 
   const allContacts = await db
     .select()
     .from(contacts)
     .where(eq(contacts.userId, userId));
 
+  // Two-tier match: prefer geospatial radius when both endpoints are
+  // geocoded, fall back to coarse substring match on city/region/country
+  // for legacy contacts without coords.
   const matched = allContacts.filter((c) => {
+    const contactCoords =
+      c.latitude != null && c.longitude != null
+        ? { latitude: c.latitude, longitude: c.longitude }
+        : null;
+    if (tripCoords && contactCoords) {
+      return haversineMiles(tripCoords, contactCoords) <= trip.radiusMi;
+    }
     const cc = (c.city ?? "").toLowerCase();
     const cr = (c.region ?? "").toLowerCase();
     const cy = (c.country ?? "").toLowerCase();
@@ -148,16 +187,13 @@ router.get("/trips/:id/candidates", requireAuth, async (req, res) => {
     return false;
   });
 
-  // Sort by drift descending (longest since contact first).
+  // Sort by drift descending (longest since the latest interaction first).
   matched.sort((a, b) => {
-    const ax = a.lastHangAt?.getTime() ?? a.lastTouchAt?.getTime() ?? 0;
-    const bx = b.lastHangAt?.getTime() ?? b.lastTouchAt?.getTime() ?? 0;
+    const ax = Math.max(a.lastHangAt?.getTime() ?? 0, a.lastTouchAt?.getTime() ?? 0);
+    const bx = Math.max(b.lastHangAt?.getTime() ?? 0, b.lastTouchAt?.getTime() ?? 0);
     return ax - bx;
   });
   res.json(matched);
 });
-
-// Suppress unused warning
-void sql;
 
 export default router;

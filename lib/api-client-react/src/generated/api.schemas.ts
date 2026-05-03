@@ -152,6 +152,8 @@ export interface Contact {
   region?: string | null;
   country?: string | null;
   timezone?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   address?: string | null;
   howWeMet?: string | null;
   familyNotes?: string | null;
@@ -1224,6 +1226,9 @@ export interface Trip {
   destinationCity: string;
   destinationRegion?: string | null;
   destinationCountry?: string | null;
+  destinationLatitude?: number | null;
+  destinationLongitude?: number | null;
+  radiusMi: number;
   startDate: string;
   endDate: string;
   notes?: string | null;
@@ -1234,6 +1239,7 @@ export interface CreateTripBody {
   destinationCity: string;
   destinationRegion?: string;
   destinationCountry?: string;
+  radiusMi?: number;
   startDate: string;
   endDate: string;
   notes?: string;
@@ -1243,6 +1249,7 @@ export interface UpdateTripBody {
   destinationCity?: string;
   destinationRegion?: string;
   destinationCountry?: string;
+  radiusMi?: number;
   startDate?: string;
   endDate?: string;
   notes?: string;

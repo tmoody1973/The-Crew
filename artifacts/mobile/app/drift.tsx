@@ -5,8 +5,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 
 import { useColors } from "@/hooks/useColors";
-import { listContacts } from "@workspace/api-client-react";
+import { listContacts, listRituals } from "@workspace/api-client-react";
 import type { ContactSummary } from "@/components/ContactCard";
+import { effectiveThreshold, isDriftingFor } from "@/utils/drift";
 import { StatusBar9to41 } from "@/components/StatusBar9to41";
 import { PrintHeader } from "@/components/PrintHeader";
 import { HairlineDivider } from "@/components/HairlineDivider";
@@ -14,13 +15,6 @@ import { DottedDivider } from "@/components/DottedDivider";
 import { MonogramTile } from "@/components/MonogramTile";
 import { Eyebrow } from "@/components/Eyebrow";
 import { SERIF, SERIF_ITALIC, INTER_SB } from "@/constants/fonts";
-
-const TIER_THRESHOLDS: Record<string, number> = {
-  inner_5: 21,
-  sympathy_15: 45,
-  affinity_50: 90,
-  unranked: 180,
-};
 
 const TIER_LABEL: Record<string, string> = {
   inner_5: "INNER 5",
@@ -34,16 +28,17 @@ export default function DriftFeedScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { data, isLoading } = useQuery({ queryKey: ["contacts"], queryFn: () => listContacts() });
+  const { data: rituals } = useQuery({ queryKey: ["rituals"], queryFn: () => listRituals() });
 
   const drifters = useMemo(() => {
     const all = (data ?? []) as ContactSummary[];
     return all
       .filter((c) => {
         if (c.daysSinceLastHang == null) return true;
-        return c.daysSinceLastHang > (TIER_THRESHOLDS[c.tier] ?? 90);
+        return isDriftingFor(c, rituals);
       })
       .sort((a, b) => (b.daysSinceLastHang ?? 9999) - (a.daysSinceLastHang ?? 9999));
-  }, [data]);
+  }, [data, rituals]);
 
   const topPad = Platform.OS === "web" ? 32 : insets.top;
 
@@ -91,7 +86,7 @@ export default function DriftFeedScreen() {
             ItemSeparatorComponent={() => <HairlineDivider />}
             renderItem={({ item }) => {
               const days = item.daysSinceLastHang ?? 999;
-              const threshold = TIER_THRESHOLDS[item.tier] ?? 90;
+              const threshold = effectiveThreshold(item, rituals);
               const overBy = Math.max(0, days - threshold);
               return (
                 <TouchableOpacity

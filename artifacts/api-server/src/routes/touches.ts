@@ -83,7 +83,10 @@ router.post("/touches", requireAuth, async (req, res) => {
       ),
     );
   for (const ritual of matchingRituals) {
-    const next = recomputeRitualSchedule(ritual, occurred);
+    const next = recomputeRitualSchedule(
+      { ...ritual, timezone: contact.timezone ?? null },
+      occurred,
+    );
     await db
       .update(asyncRituals)
       .set({ lastFulfilledAt: occurred, nextDueAt: next })

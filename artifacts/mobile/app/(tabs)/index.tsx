@@ -21,12 +21,13 @@ import * as Contacts from "expo-contacts";
 import { useColors } from "@/hooks/useColors";
 import { ContactCard, type ContactSummary } from "@/components/ContactCard";
 import { useRitualReminders } from "@/hooks/useRitualReminders";
+import { isDriftingFor } from "@/utils/drift";
 import { StatusBar9to41 } from "@/components/StatusBar9to41";
 import { PrintHeader } from "@/components/PrintHeader";
 import { HairlineDivider } from "@/components/HairlineDivider";
 import { DottedDivider } from "@/components/DottedDivider";
 import { Eyebrow } from "@/components/Eyebrow";
-import { SERIF, INTER_SB, INTER_MED } from "@/constants/fonts";
+import { SERIF, INTER_SB } from "@/constants/fonts";
 import {
   listContacts,
   importContacts,
@@ -46,41 +47,6 @@ const FILTER_LABEL: Record<FilterOption, string> = {
   sympathy_15: "SYMPATHY 15",
   affinity_50: "AFFINITY 50",
 };
-
-const TIER_THRESHOLDS: Record<string, number> = {
-  inner_5: 21,
-  sympathy_15: 45,
-  affinity_50: 90,
-  unranked: 180,
-};
-
-// Days of grace for active rituals — softer drift alarm when there's a rhythm
-// already declared. Mirrors `ritualGraceDays` on the server side.
-const RITUAL_GRACE: Record<string, number> = {
-  weekly: 9,
-  biweekly: 17,
-  monthly: 35,
-};
-
-// Drift logic: when a contact has an active ritual, the ritual's cadence
-// (with grace) is the primary signal — drift = ritual is overdue. Without a
-// ritual, fall back to the tier baseline scaled ×2 for diaspora.
-function effectiveThreshold(
-  c: ContactSummary & { locality?: string },
-  rituals: AsyncRitual[],
-): number {
-  const r = rituals.find((x) => x.contactId === c.id && x.active);
-  if (r) {
-    return RITUAL_GRACE[r.cadence] ?? Math.max(7, (r.intervalDays ?? 14) + 2);
-  }
-  const base = TIER_THRESHOLDS[c.tier] ?? 90;
-  return c.locality === "diaspora" ? base * 2 : base;
-}
-
-function isDriftingFor(c: ContactSummary, rituals: AsyncRitual[]): boolean {
-  if (c.daysSinceLastHang == null) return false;
-  return c.daysSinceLastHang > effectiveThreshold(c, rituals);
-}
 
 export default function CrewScreen() {
   const colors = useColors();

@@ -3,6 +3,7 @@ import { db } from "@workspace/db";
 import { contacts, hangLogs } from "@workspace/db/schema";
 import { eq, desc, and } from "drizzle-orm";
 import { requireAuth, getUserId } from "../lib/auth";
+import { geocodePlace, composePlaceQuery } from "../lib/geocode";
 
 const router: IRouter = Router();
 
@@ -62,6 +63,8 @@ router.post("/contacts", requireAuth, async (req, res) => {
     res.status(400).json({ error: "name is required" });
     return;
   }
+  const placeQuery = composePlaceQuery({ city, region, country });
+  const geo = placeQuery ? await geocodePlace(placeQuery) : null;
   const [contact] = await db
     .insert(contacts)
     .values({
@@ -77,6 +80,8 @@ router.post("/contacts", requireAuth, async (req, res) => {
       region,
       country,
       timezone,
+      latitude: geo?.latitude ?? null,
+      longitude: geo?.longitude ?? null,
       address,
       howWeMet,
       familyNotes,
@@ -184,6 +189,19 @@ router.patch("/contacts/:id", requireAuth, async (req, res) => {
     if (body[k] !== undefined) (patch as Record<string, unknown>)[k] = body[k];
   }
   if (body.birthday !== undefined) patch.birthday = body.birthday;
+
+  // Re-geocode when any locality field changed.
+  if (body.city !== undefined || body.region !== undefined || body.country !== undefined) {
+    const geo = await geocodePlace(
+      composePlaceQuery({
+        city: body.city ?? existing.city,
+        region: body.region ?? existing.region,
+        country: body.country ?? existing.country,
+      }),
+    );
+    patch.latitude = geo?.latitude ?? null;
+    patch.longitude = geo?.longitude ?? null;
+  }
 
   const [updated] = await db
     .update(contacts)

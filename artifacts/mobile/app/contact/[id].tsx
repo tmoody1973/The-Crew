@@ -25,7 +25,7 @@ import { MonogramTile } from "@/components/MonogramTile";
 import { HairlineDivider } from "@/components/HairlineDivider";
 import { DottedDivider } from "@/components/DottedDivider";
 import { Eyebrow } from "@/components/Eyebrow";
-import { SERIF, SERIF_ITALIC, INTER_SB, INTER_MED } from "@/constants/fonts";
+import { SERIF, SERIF_ITALIC, INTER_SB } from "@/constants/fonts";
 import {
   getContact,
   deleteContact,
@@ -871,4 +871,3 @@ const styles = StyleSheet.create({
   },
 });
 
-void INTER_MED;
