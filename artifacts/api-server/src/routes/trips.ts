@@ -42,6 +42,10 @@ router.post("/trips", requireAuth, async (req, res) => {
     res.status(400).json({ error: "destinationCity, startDate, endDate required (YYYY-MM-DD)" });
     return;
   }
+  if (end < start) {
+    res.status(400).json({ error: "endDate must be on or after startDate" });
+    return;
+  }
   const geo = await geocodePlace(
     composePlaceQuery({ city: destinationCity, region: destinationRegion, country: destinationCountry }),
   );

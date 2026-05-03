@@ -36,6 +36,10 @@ router.post("/inbound-visits", requireAuth, async (req, res) => {
     res.status(400).json({ error: "contactId, startDate, endDate required (YYYY-MM-DD)" });
     return;
   }
+  if (end < start) {
+    res.status(400).json({ error: "endDate must be on or after startDate" });
+    return;
+  }
   const [contact] = await db
     .select()
     .from(contacts)

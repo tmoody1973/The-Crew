@@ -7,7 +7,7 @@ import {
   TOUCH_TYPE_WEIGHTS,
   TOUCH_TYPE_DEFAULT_MINUTES,
 } from "@workspace/db/schema";
-import { eq, and, desc, sql } from "drizzle-orm";
+import { eq, and, desc, sql, max } from "drizzle-orm";
 import { requireAuth, getUserId } from "../lib/auth";
 import { recomputeRitualSchedule } from "../lib/rituals";
 
@@ -112,14 +112,21 @@ router.delete("/touches/:id", requireAuth, async (req, res) => {
     res.status(403).json({ error: "Not authorized" });
     return;
   }
+  await db.delete(touches).where(eq(touches.id, id));
+  // Recompute lastTouchAt from the remaining touches so drift reflects the
+  // ledger after deletion (could be null if this was the only touch).
+  const [{ value: newLastTouchAt } = { value: null }] = await db
+    .select({ value: max(touches.occurredAt) })
+    .from(touches)
+    .where(eq(touches.contactId, contact.id));
   await db
     .update(contacts)
     .set({
       asyncHallHours: sql`greatest(0, ${contacts.asyncHallHours} - ${touch.hoursAdded})`,
       totalHallHours: sql`greatest(0, ${contacts.totalHallHours} - ${touch.hoursAdded})`,
+      lastTouchAt: newLastTouchAt,
     })
     .where(eq(contacts.id, contact.id));
-  await db.delete(touches).where(eq(touches.id, id));
   res.status(204).send();
 });
 

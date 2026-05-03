@@ -73,6 +73,7 @@ const CADENCE_OPTIONS: Array<{ value: Cadence; label: string }> = [
   { value: "weekly", label: "Weekly" },
   { value: "biweekly", label: "Every 2 wks" },
   { value: "monthly", label: "Monthly" },
+  { value: "custom", label: "Custom" },
 ];
 
 function todayISO(offsetDays = 0): string {
@@ -170,22 +171,38 @@ export default function ContactDetailScreen() {
   });
 
   // ── Ritual mgmt ─────────────────────────────────────────────────────────
-  const [ritualSheet, setRitualSheet] = useState<{ open: boolean; type: TouchType; cadence: Cadence }>(
-    { open: false, type: "phone_call", cadence: "weekly" },
-  );
+  const [ritualSheet, setRitualSheet] = useState<{
+    open: boolean;
+    type: TouchType;
+    cadence: Cadence;
+    intervalDays: string;
+  }>({ open: false, type: "phone_call", cadence: "weekly", intervalDays: "21" });
   const ritualMutation = useMutation({
-    mutationFn: () =>
-      createRitual({
+    mutationFn: () => {
+      if (ritualSheet.cadence === "custom") {
+        const n = parseInt(ritualSheet.intervalDays, 10);
+        if (!Number.isFinite(n) || n < 1) {
+          throw new Error("Interval days must be a positive number");
+        }
+        return createRitual({
+          contactId: cid,
+          type: ritualSheet.type,
+          cadence: "custom",
+          intervalDays: n,
+        });
+      }
+      return createRitual({
         contactId: cid,
         type: ritualSheet.type,
         cadence: ritualSheet.cadence,
-      }),
+      });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["contact-rituals", id] });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setRitualSheet({ open: false, type: "phone_call", cadence: "weekly" });
+      setRitualSheet({ open: false, type: "phone_call", cadence: "weekly", intervalDays: "21" });
     },
-    onError: () => Alert.alert("Could not create ritual"),
+    onError: (e: Error) => Alert.alert("Could not create ritual", e?.message ?? ""),
   });
   const ritualDeleteMutation = useMutation({
     mutationFn: (rid: number) => deleteRitual(rid),
@@ -660,6 +677,27 @@ export default function ContactDetailScreen() {
                 );
               })}
             </View>
+            {ritualSheet.cadence === "custom" && (
+              <>
+                <View style={{ height: 14 }} />
+                <Eyebrow>EVERY (DAYS)</Eyebrow>
+                <View style={{ height: 6 }} />
+                <TextInput
+                  testID="ritual-interval-days"
+                  value={ritualSheet.intervalDays}
+                  onChangeText={(t) =>
+                    setRitualSheet((s) => ({ ...s, intervalDays: t.replace(/[^0-9]/g, "") }))
+                  }
+                  keyboardType="number-pad"
+                  placeholder="21"
+                  placeholderTextColor={colors.stone}
+                  style={[
+                    styles.modalInput,
+                    { borderColor: colors.ink2, color: colors.paper },
+                  ]}
+                />
+              </>
+            )}
             <View style={{ height: 18 }} />
             <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 18 }}>
               <TouchableOpacity onPress={() => setRitualSheet((s) => ({ ...s, open: false }))}>
