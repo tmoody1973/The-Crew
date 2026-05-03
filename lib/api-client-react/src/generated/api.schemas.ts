@@ -51,6 +51,24 @@ export interface UpdateMeBody {
   password?: string;
 }
 
+export interface OkResponse {
+  ok: boolean;
+}
+
+export interface ForgotPasswordBody {
+  email: string;
+}
+
+export interface ResetPasswordBody {
+  token: string;
+  password: string;
+}
+
+export interface PasswordResetValidity {
+  valid: boolean;
+  error?: string;
+}
+
 export interface ActivateProBody {
   expiresAt?: string;
 }
@@ -1786,6 +1804,10 @@ export interface CompleteCrewSessionResult {
   session: CrewSession;
   updatedContacts: CompleteCrewSessionResultUpdatedContactsItem[];
 }
+
+export type ValidatePasswordResetTokenParams = {
+  token: string;
+};
 
 export type SuggestVenuesParams = {
   limit?: number;

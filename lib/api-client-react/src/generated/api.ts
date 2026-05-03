@@ -49,6 +49,7 @@ import type {
   CrewMember,
   CrewSession,
   CrewWithMembers,
+  ForgotPasswordBody,
   GenerateInvitesBody,
   GeneratedHangInvite,
   GeneratedInvite,
@@ -78,6 +79,8 @@ import type {
   LonelinessCheckin,
   LonelinessPreferences,
   NextCrewSession,
+  OkResponse,
+  PasswordResetValidity,
   ProStatus,
   PromoteAudienceContactBody,
   PromoteAudienceContactParams,
@@ -92,6 +95,7 @@ import type {
   RegularsPractice,
   RequestUploadUrlBody,
   RequestUploadUrlResponse,
+  ResetPasswordBody,
   ResolveConflictBody,
   RsvpBody,
   ScheduleCrewSessionBody,
@@ -115,6 +119,7 @@ import type {
   UpdateMessageBody,
   UpdateProspectBody,
   UpdateTripBody,
+  ValidatePasswordResetTokenParams,
   Venue,
   VenueScore,
   VenueSearchResult,
@@ -524,6 +529,289 @@ export const useUpdateMe = <
 > => {
   return useMutation(getUpdateMeMutationOptions(options));
 };
+
+/**
+ * Always returns 200 to avoid leaking whether an email is registered. Rate-limited per email and per IP.
+ * @summary Request a password-reset email
+ */
+export const getRequestPasswordResetUrl = () => {
+  return `/api/auth/password/forgot`;
+};
+
+export const requestPasswordReset = async (
+  forgotPasswordBody: ForgotPasswordBody,
+  options?: RequestInit,
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getRequestPasswordResetUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(forgotPasswordBody),
+  });
+};
+
+export const getRequestPasswordResetMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof requestPasswordReset>>,
+    TError,
+    { data: BodyType<ForgotPasswordBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof requestPasswordReset>>,
+  TError,
+  { data: BodyType<ForgotPasswordBody> },
+  TContext
+> => {
+  const mutationKey = ["requestPasswordReset"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof requestPasswordReset>>,
+    { data: BodyType<ForgotPasswordBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return requestPasswordReset(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RequestPasswordResetMutationResult = NonNullable<
+  Awaited<ReturnType<typeof requestPasswordReset>>
+>;
+export type RequestPasswordResetMutationBody = BodyType<ForgotPasswordBody>;
+export type RequestPasswordResetMutationError = ErrorType<ApiError>;
+
+/**
+ * @summary Request a password-reset email
+ */
+export const useRequestPasswordReset = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof requestPasswordReset>>,
+    TError,
+    { data: BodyType<ForgotPasswordBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof requestPasswordReset>>,
+  TError,
+  { data: BodyType<ForgotPasswordBody> },
+  TContext
+> => {
+  return useMutation(getRequestPasswordResetMutationOptions(options));
+};
+
+/**
+ * @summary Consume a reset token and set a new password
+ */
+export const getResetPasswordUrl = () => {
+  return `/api/auth/password/reset`;
+};
+
+export const resetPassword = async (
+  resetPasswordBody: ResetPasswordBody,
+  options?: RequestInit,
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getResetPasswordUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(resetPasswordBody),
+  });
+};
+
+export const getResetPasswordMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resetPassword>>,
+    TError,
+    { data: BodyType<ResetPasswordBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof resetPassword>>,
+  TError,
+  { data: BodyType<ResetPasswordBody> },
+  TContext
+> => {
+  const mutationKey = ["resetPassword"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof resetPassword>>,
+    { data: BodyType<ResetPasswordBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return resetPassword(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ResetPasswordMutationResult = NonNullable<
+  Awaited<ReturnType<typeof resetPassword>>
+>;
+export type ResetPasswordMutationBody = BodyType<ResetPasswordBody>;
+export type ResetPasswordMutationError = ErrorType<ApiError>;
+
+/**
+ * @summary Consume a reset token and set a new password
+ */
+export const useResetPassword = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resetPassword>>,
+    TError,
+    { data: BodyType<ResetPasswordBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof resetPassword>>,
+  TError,
+  { data: BodyType<ResetPasswordBody> },
+  TContext
+> => {
+  return useMutation(getResetPasswordMutationOptions(options));
+};
+
+/**
+ * @summary Check whether a reset token is currently valid
+ */
+export const getValidatePasswordResetTokenUrl = (
+  params: ValidatePasswordResetTokenParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/auth/password/reset/validate?${stringifiedParams}`
+    : `/api/auth/password/reset/validate`;
+};
+
+export const validatePasswordResetToken = async (
+  params: ValidatePasswordResetTokenParams,
+  options?: RequestInit,
+): Promise<PasswordResetValidity> => {
+  return customFetch<PasswordResetValidity>(
+    getValidatePasswordResetTokenUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getValidatePasswordResetTokenQueryKey = (
+  params?: ValidatePasswordResetTokenParams,
+) => {
+  return [
+    `/api/auth/password/reset/validate`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getValidatePasswordResetTokenQueryOptions = <
+  TData = Awaited<ReturnType<typeof validatePasswordResetToken>>,
+  TError = ErrorType<PasswordResetValidity>,
+>(
+  params: ValidatePasswordResetTokenParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof validatePasswordResetToken>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getValidatePasswordResetTokenQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof validatePasswordResetToken>>
+  > = ({ signal }) =>
+    validatePasswordResetToken(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof validatePasswordResetToken>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ValidatePasswordResetTokenQueryResult = NonNullable<
+  Awaited<ReturnType<typeof validatePasswordResetToken>>
+>;
+export type ValidatePasswordResetTokenQueryError =
+  ErrorType<PasswordResetValidity>;
+
+/**
+ * @summary Check whether a reset token is currently valid
+ */
+
+export function useValidatePasswordResetToken<
+  TData = Awaited<ReturnType<typeof validatePasswordResetToken>>,
+  TError = ErrorType<PasswordResetValidity>,
+>(
+  params: ValidatePasswordResetTokenParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof validatePasswordResetToken>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getValidatePasswordResetTokenQueryOptions(
+    params,
+    options,
+  );
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Activate Pro subscription (called after RevenueCat purchase)

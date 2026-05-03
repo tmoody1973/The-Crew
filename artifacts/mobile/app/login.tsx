@@ -15,6 +15,7 @@ import { useRouter, Stack } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 
+import { requestPasswordReset } from "@workspace/api-client-react";
 import { useColors } from "@/hooks/useColors";
 import { useAppContext } from "@/context/AppContext";
 import { StatusBar9to41 } from "@/components/StatusBar9to41";
@@ -27,7 +28,7 @@ import { THESIS_CARDS } from "./onboarding";
 // Single source of truth for the three thesis cards lives in onboarding.tsx.
 const THESIS = THESIS_CARDS;
 
-type Mode = "landing" | "signin" | "signup";
+type Mode = "landing" | "signin" | "signup" | "forgot";
 
 interface FieldErrors {
   name?: string;
@@ -68,6 +69,33 @@ export default function LoginScreen() {
     setMode("landing");
     setSignupStep(0);
     setErrors({});
+  };
+
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotSent, setForgotSent] = useState(false);
+
+  const handleForgot = async () => {
+    setErrors({});
+    const value = forgotEmail.trim();
+    if (!value || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+      setErrors({ form: "Enter the email you signed up with." });
+      return;
+    }
+    setSubmitting(true);
+    try {
+      // The endpoint always returns 200, so we don't differentiate between
+      // "address not found" and "email sent" — that's the whole point of the
+      // anti-enumeration design.
+      await requestPasswordReset({ email: value });
+      safeHaptic("ok");
+      setForgotSent(true);
+    } catch {
+      // 429 ends up here. Show a soft message; don't reveal anything else.
+      setErrors({ form: "Too many requests. Try again in a bit." });
+      safeHaptic("err");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleSignIn = async () => {
@@ -188,9 +216,11 @@ export default function LoginScreen() {
                 ? undefined
                 : mode === "signin"
                   ? "Sign in"
-                  : signupStep < THESIS.length
-                    ? "Why The Crew"
-                    : "Make your account"
+                  : mode === "forgot"
+                    ? "Reset password"
+                    : signupStep < THESIS.length
+                      ? "Why The Crew"
+                      : "Make your account"
             }
           />
         </View>
@@ -225,6 +255,28 @@ export default function LoginScreen() {
               error={errors.form}
               onBack={goToLanding}
               onSubmit={handleSignIn}
+              onForgot={() => {
+                setForgotEmail(email);
+                setForgotSent(false);
+                setErrors({});
+                setMode("forgot");
+              }}
+            />
+          )}
+
+          {mode === "forgot" && (
+            <ForgotView
+              colors={colors}
+              email={forgotEmail}
+              setEmail={setForgotEmail}
+              submitting={submitting}
+              error={errors.form}
+              sent={forgotSent}
+              onBack={() => {
+                setMode("signin");
+                setErrors({});
+              }}
+              onSubmit={handleForgot}
             />
           )}
 
@@ -362,6 +414,7 @@ function SignInView({
   error?: string;
   onBack: () => void;
   onSubmit: () => void;
+  onForgot: () => void;
 }) {
   return (
     <>
@@ -415,7 +468,104 @@ function SignInView({
             <Text style={[styles.primaryBtnText, { color: colors.paper }]}>SIGN IN →</Text>
           )}
         </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={onForgot}
+          style={styles.secondaryBtn}
+          testID="login-forgot"
+        >
+          <Text style={[styles.secondaryBtnText, { color: colors.terracotta }]}>
+            FORGOT YOUR PASSWORD?
+          </Text>
+        </TouchableOpacity>
       </View>
+    </>
+  );
+}
+
+// ── Forgot password ─────────────────────────────────────────────────────────
+function ForgotView({
+  colors,
+  email,
+  setEmail,
+  submitting,
+  error,
+  sent,
+  onBack,
+  onSubmit,
+}: {
+  colors: ReturnType<typeof useColors>;
+  email: string;
+  setEmail: (v: string) => void;
+  submitting: boolean;
+  error?: string;
+  sent: boolean;
+  onBack: () => void;
+  onSubmit: () => void;
+}) {
+  return (
+    <>
+      <BackLink colors={colors} onPress={onBack} label="← BACK TO SIGN IN" />
+      <View style={{ height: 12 }} />
+      <Text style={[styles.title, { color: colors.paper, fontSize: 44, lineHeight: 46 }]}>
+        Forgot it?
+      </Text>
+      <View style={{ height: 14 }} />
+      <Text style={[styles.tagline, { color: colors.stone }]}>
+        Tell us the email on your account. If we recognize it, we'll send a link to set a new password. The link works once and expires in 30 minutes.
+      </Text>
+      <View style={{ height: 22 }} />
+      <DottedDivider />
+
+      {sent ? (
+        <View style={styles.form}>
+          <Text style={[styles.body, { color: colors.paper }]}>
+            Check your inbox.
+          </Text>
+          <View style={{ height: 8 }} />
+          <Text style={[styles.tagline, { color: colors.stone }]}>
+            If <Text style={{ color: colors.paper }}>{email.trim()}</Text> matches an account, a reset link is on its way. It can take a minute or two — and remember to check spam.
+          </Text>
+          <TouchableOpacity
+            style={[styles.primaryBtn, { borderColor: colors.terracotta, backgroundColor: colors.terracotta, marginTop: 28 }]}
+            onPress={onBack}
+            testID="forgot-done"
+          >
+            <Text style={[styles.primaryBtnText, { color: colors.paper }]}>BACK TO SIGN IN →</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <View style={styles.form}>
+          <Eyebrow>EMAIL</Eyebrow>
+          <TextInput
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="email-address"
+            placeholder="you@example.com"
+            placeholderTextColor={colors.stone}
+            style={[styles.input, { color: colors.paper, borderBottomColor: colors.ink2 }]}
+            onSubmitEditing={onSubmit}
+            testID="forgot-email"
+          />
+
+          {error ? <Text style={[styles.errorText, { color: colors.terracotta }]}>{error}</Text> : null}
+
+          <TouchableOpacity
+            style={[styles.primaryBtn, { borderColor: colors.terracotta, backgroundColor: colors.terracotta, marginTop: 28 }]}
+            onPress={onSubmit}
+            disabled={submitting}
+            testID="forgot-submit"
+          >
+            {submitting ? (
+              <ActivityIndicator color={colors.paper} />
+            ) : (
+              <Text style={[styles.primaryBtnText, { color: colors.paper }]}>SEND RESET LINK →</Text>
+            )}
+          </TouchableOpacity>
+        </View>
+      )}
     </>
   );
 }

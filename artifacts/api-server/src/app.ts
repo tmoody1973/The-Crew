@@ -3,6 +3,7 @@ import cors from "cors";
 import pinoHttp from "pino-http";
 import router from "./routes";
 import publicRsvpRouter from "./routes/publicRsvp";
+import publicResetRouter from "./routes/publicReset";
 import { logger } from "./lib/logger";
 
 const app: Express = express();
@@ -33,6 +34,7 @@ app.use(express.urlencoded({ extended: true }));
 // Public RSVP page lives at the root (NOT under /api) per spec — short
 // shareable URLs of the form `/r/<token>`.
 app.use("/", publicRsvpRouter);
+app.use("/", publicResetRouter);
 app.use("/api", router);
 
 export default app;

@@ -140,6 +140,28 @@ export const insertUserSchema = createInsertSchema(users).omit({
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
 
+// ── Password reset tokens ──────────────────────────────────────────────────
+// Single-use, short-lived tokens for the forgot-password flow.
+// We persist only the SHA-256 hash of the raw token so a leaked DB read
+// can't be used to hijack pending resets. `usedAt` enforces single use;
+// `expiresAt` is checked at lookup time. The optional `requestIp` is
+// recorded for rate-limiting / abuse review.
+export const passwordResetTokens = pgTable("password_reset_tokens", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id")
+    .references(() => users.id)
+    .notNull(),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  requestIp: text("request_ip"),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+export type PasswordResetToken = typeof passwordResetTokens.$inferSelect;
+
 // ── Contacts ───────────────────────────────────────────────────────────────
 export const contacts = pgTable("contacts", {
   id: serial("id").primaryKey(),

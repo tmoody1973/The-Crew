@@ -87,6 +87,42 @@ export const UpdateMeResponse = zod.object({
 });
 
 /**
+ * Always returns 200 to avoid leaking whether an email is registered. Rate-limited per email and per IP.
+ * @summary Request a password-reset email
+ */
+export const RequestPasswordResetBody = zod.object({
+  email: zod.string(),
+});
+
+export const RequestPasswordResetResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * @summary Consume a reset token and set a new password
+ */
+export const ResetPasswordBody = zod.object({
+  token: zod.string(),
+  password: zod.string(),
+});
+
+export const ResetPasswordResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * @summary Check whether a reset token is currently valid
+ */
+export const ValidatePasswordResetTokenQueryParams = zod.object({
+  token: zod.coerce.string(),
+});
+
+export const ValidatePasswordResetTokenResponse = zod.object({
+  valid: zod.boolean(),
+  error: zod.string().optional(),
+});
+
+/**
  * @summary Activate Pro subscription (called after RevenueCat purchase)
  */
 export const ActivateProBody = zod.object({

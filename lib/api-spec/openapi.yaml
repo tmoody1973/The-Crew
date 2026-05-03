@@ -141,6 +141,82 @@ paths:
               schema:
                 $ref: "#/components/schemas/AuthUser"
 
+  /auth/password/forgot:
+    post:
+      operationId: requestPasswordReset
+      tags: [auth]
+      summary: Request a password-reset email
+      description: Always returns 200 to avoid leaking whether an email is registered. Rate-limited per email and per IP.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForgotPasswordBody"
+      responses:
+        "200":
+          description: Request accepted (a reset email was sent if the address matched an account)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+        "429":
+          description: Too many requests from this IP
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /auth/password/reset:
+    post:
+      operationId: resetPassword
+      tags: [auth]
+      summary: Consume a reset token and set a new password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordBody"
+      responses:
+        "200":
+          description: Password updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+        "400":
+          description: Invalid token or weak password
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /auth/password/reset/validate:
+    get:
+      operationId: validatePasswordResetToken
+      tags: [auth]
+      summary: Check whether a reset token is currently valid
+      parameters:
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Validity result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordResetValidity"
+        "400":
+          description: Missing token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordResetValidity"
+
   /auth/pro/activate:
     post:
       operationId: activatePro
@@ -2122,6 +2198,38 @@ components:
           type: string
         password:
           type: string
+
+    OkResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+      required: [ok]
+
+    ForgotPasswordBody:
+      type: object
+      properties:
+        email:
+          type: string
+      required: [email]
+
+    ResetPasswordBody:
+      type: object
+      properties:
+        token:
+          type: string
+        password:
+          type: string
+      required: [token, password]
+
+    PasswordResetValidity:
+      type: object
+      properties:
+        valid:
+          type: boolean
+        error:
+          type: string
+      required: [valid]
 
     ActivateProBody:
       type: object
