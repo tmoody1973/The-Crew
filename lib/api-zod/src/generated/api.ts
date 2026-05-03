@@ -2061,6 +2061,10 @@ export const ListTripCandidatesResponseItem = zod.object({
   lastHangAt: zod.coerce.date().nullish(),
   lastTouchAt: zod.coerce.date().nullish(),
   daysSinceLastHang: zod.number().nullish(),
+  needsRebookHangIds: zod
+    .array(zod.number())
+    .optional()
+    .describe("IDs of cancelled hangs with this contact awaiting rebook."),
   createdAt: zod.coerce.date(),
 });
 export const ListTripCandidatesResponse = zod.array(

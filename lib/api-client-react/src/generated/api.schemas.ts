@@ -1732,7 +1732,6 @@ export interface CompleteCrewSessionResult {
   updatedContacts: CompleteCrewSessionResultUpdatedContactsItem[];
 }
 
-
 export type SuggestVenuesParams = {
   limit?: number;
   category?: string;

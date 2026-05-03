@@ -60,15 +60,6 @@ async function fetchNeedsRebookByContact(userId: number): Promise<Map<number, nu
   return map;
 }
 
-// Maps cadence enum → approximate days so the drift threshold on the mobile
-// client can tighten for contacts who belong to a standing crew.
-const CADENCE_DAYS: Record<string, number> = {
-  weekly: 7,
-  biweekly: 14,
-  monthly: 30,
-  ad_hoc: 0,
-};
-
 // Returns a Map<contactId, minCadenceDays> across all active (non-paused) crew
 // memberships for the given user's contacts.  Only cadences > 0 are included.
 async function fetchCrewCadenceDaysByContact(userId: number): Promise<Map<number, number>> {
