@@ -1599,6 +1599,49 @@ export interface CrewWithMembers {
   hostPolicy: CrewWithMembersHostPolicy;
   members: CrewMember[];
   createdAt: string;
+  /** Count of crew messages newer than the user's last read at. */
+  unreadMessageCount?: number;
+}
+
+export interface CrewMessageReadReceipt {
+  contactId: number;
+  contactName: string;
+  readAt: string;
+}
+
+export interface CrewMessage {
+  id: number;
+  crewId: number;
+  userId: number;
+  authorContactId?: number | null;
+  authorContactName?: string | null;
+  body: string;
+  createdAt: string;
+  seenBy: CrewMessageReadReceipt[];
+}
+
+export interface SetCrewMessageSeenBody {
+  contactId: number;
+  seen: boolean;
+}
+
+export interface SetCrewMessageSeenResult {
+  messageId: number;
+  seenBy: CrewMessageReadReceipt[];
+}
+
+export interface CrewMessagesResult {
+  messages: CrewMessage[];
+  lastReadAt?: string | null;
+}
+
+export interface PostCrewMessageBody {
+  body: string;
+  authorContactId?: number | null;
+}
+
+export interface MarkCrewThreadReadResult {
+  lastReadAt: string;
 }
 
 export type CrewSessionStatus =

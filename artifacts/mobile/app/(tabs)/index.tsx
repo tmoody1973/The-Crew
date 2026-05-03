@@ -19,6 +19,7 @@ import * as Haptics from "expo-haptics";
 import * as Contacts from "expo-contacts";
 
 import { useColors } from "@/hooks/useColors";
+import { useCrewMessageNotifications } from "@/hooks/useCrewMessageNotifications";
 import { ContactCard, type ContactSummary } from "@/components/ContactCard";
 import { isDriftingFor } from "@/utils/drift";
 import { StatusBar9to41 } from "@/components/StatusBar9to41";
@@ -100,6 +101,7 @@ export default function CrewScreen() {
     queryFn: () => listCrews(),
   });
   const crews = (crewsData ?? []) as CrewWithMembers[];
+  useCrewMessageNotifications(crews);
 
   const { user, refreshUser } = useAppContext();
   const { data: lonelinessData, isFetched: lonelinessFetched } = useQuery({
@@ -357,21 +359,40 @@ export default function CrewScreen() {
         >
           <Text style={[styles.crewChipText, { color: colors.terracotta }]}>+ CREW</Text>
         </TouchableOpacity>
-        {crews.map((crew) => (
-          <TouchableOpacity
-            key={crew.id}
-            style={[styles.crewChip, { borderColor: colors.ink2 }]}
-            onPress={() => router.push(`/crew/${crew.id}`)}
-            hitSlop={4}
-          >
-            <Text style={[styles.crewChipText, { color: colors.stone }]} numberOfLines={1}>
-              {crew.name.toUpperCase()}
-            </Text>
-            <Text style={[styles.crewChipCount, { color: colors.stone }]}>
-              {crew.members.filter((m) => !m.pausedAt).length}
-            </Text>
-          </TouchableOpacity>
-        ))}
+        {crews.map((crew) => {
+          const unread = crew.unreadMessageCount ?? 0;
+          return (
+            <TouchableOpacity
+              key={crew.id}
+              style={[
+                styles.crewChip,
+                { borderColor: unread > 0 ? colors.terracotta : colors.ink2 },
+              ]}
+              onPress={() => router.push(`/crew/${crew.id}`)}
+              hitSlop={4}
+            >
+              <Text
+                style={[
+                  styles.crewChipText,
+                  { color: unread > 0 ? colors.paper : colors.stone },
+                ]}
+                numberOfLines={1}
+              >
+                {crew.name.toUpperCase()}
+              </Text>
+              <Text style={[styles.crewChipCount, { color: colors.stone }]}>
+                {crew.members.filter((m) => !m.pausedAt).length}
+              </Text>
+              {unread > 0 ? (
+                <View style={[styles.crewChipUnread, { backgroundColor: colors.terracotta }]}>
+                  <Text style={[styles.crewChipUnreadText, { color: colors.paper }]}>
+                    {unread > 9 ? "9+" : unread}
+                  </Text>
+                </View>
+              ) : null}
+            </TouchableOpacity>
+          );
+        })}
       </ScrollView>
 
       <View style={styles.searchRow}>
@@ -575,6 +596,16 @@ const styles = StyleSheet.create({
   },
   crewChipText: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.4, maxWidth: 120 },
   crewChipCount: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 0.8 },
+  crewChipUnread: {
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    paddingHorizontal: 4,
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: 2,
+  },
+  crewChipUnreadText: { fontSize: 9, fontFamily: INTER_SB, letterSpacing: 0.4 },
   sectionHeader: {
     paddingHorizontal: 22,
     paddingTop: 18,

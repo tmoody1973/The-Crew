@@ -2295,6 +2295,10 @@ export const ListCrewsResponseItem = zod.object({
     }),
   ),
   createdAt: zod.coerce.date(),
+  unreadMessageCount: zod
+    .number()
+    .optional()
+    .describe("Count of crew messages newer than the user's last read at."),
 });
 export const ListCrewsResponse = zod.array(ListCrewsResponseItem);
 
@@ -2458,6 +2462,10 @@ export const UpdateCrewResponse = zod.object({
     }),
   ),
   createdAt: zod.coerce.date(),
+  unreadMessageCount: zod
+    .number()
+    .optional()
+    .describe("Count of crew messages newer than the user's last read at."),
 });
 
 /**
@@ -2557,6 +2565,82 @@ export const ScheduleCrewSessionBody = zod.object({
   hostContactId: zod.number().nullish(),
   scheduledFor: zod.coerce.date(),
   durationMinutes: zod.number().optional(),
+});
+
+/**
+ * @summary List the shared message thread for a crew
+ */
+export const ListCrewMessagesParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ListCrewMessagesResponse = zod.object({
+  messages: zod.array(
+    zod.object({
+      id: zod.number(),
+      crewId: zod.number(),
+      userId: zod.number(),
+      authorContactId: zod.number().nullish(),
+      authorContactName: zod.string().nullish(),
+      body: zod.string(),
+      createdAt: zod.coerce.date(),
+      seenBy: zod.array(
+        zod.object({
+          contactId: zod.number(),
+          contactName: zod.string(),
+          readAt: zod.coerce.date(),
+        }),
+      ),
+    }),
+  ),
+  lastReadAt: zod.coerce.date().nullish(),
+});
+
+/**
+ * @summary Post a message to the crew thread (optionally attributed to a member)
+ */
+export const PostCrewMessageParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const PostCrewMessageBody = zod.object({
+  body: zod.string(),
+  authorContactId: zod.number().nullish(),
+});
+
+/**
+ * @summary Toggle a per-member read receipt for a single crew message
+ */
+export const SetCrewMessageSeenParams = zod.object({
+  id: zod.coerce.number(),
+  messageId: zod.coerce.number(),
+});
+
+export const SetCrewMessageSeenBody = zod.object({
+  contactId: zod.number(),
+  seen: zod.boolean(),
+});
+
+export const SetCrewMessageSeenResponse = zod.object({
+  messageId: zod.number(),
+  seenBy: zod.array(
+    zod.object({
+      contactId: zod.number(),
+      contactName: zod.string(),
+      readAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Mark the crew thread as read for the current user
+ */
+export const MarkCrewThreadReadParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const MarkCrewThreadReadResponse = zod.object({
+  lastReadAt: zod.coerce.date(),
 });
 
 /**

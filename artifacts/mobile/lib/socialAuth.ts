@@ -45,26 +45,42 @@ export async function appleSignIn(): Promise<AppleSignInResult | null> {
 // the same bundle works across iOS / Android / Web without rebuilding. If
 // none are configured the hook still loads but `promptAsync` returns null
 // and the caller surfaces a clear "not configured" message.
-export function useGoogleAuth(): {
+export interface UseGoogleAuth {
   ready: boolean;
   configured: boolean;
   promptAsync: () => Promise<{ idToken: string } | null>;
-} {
+}
+
+// `expo-auth-session/providers/google` throws synchronously inside its hook
+// when the platform's client ID is missing (e.g. on web with no
+// EXPO_PUBLIC_GOOGLE_AUTH_WEB_CLIENT_ID), which crashes the whole app at
+// the root error boundary. Decide once at module load whether the hook is
+// safe to call so we can swap in a no-op implementation otherwise. This
+// keeps the hook call site stable (Rules of Hooks) without forcing the
+// caller to hard-code platform branches.
+const PLATFORM_GOOGLE_CLIENT_ID =
+  Platform.OS === "web"
+    ? process.env.EXPO_PUBLIC_GOOGLE_AUTH_WEB_CLIENT_ID
+    : Platform.OS === "ios"
+      ? process.env.EXPO_PUBLIC_GOOGLE_AUTH_IOS_CLIENT_ID
+      : process.env.EXPO_PUBLIC_GOOGLE_AUTH_ANDROID_CLIENT_ID;
+
+const ANY_GOOGLE_CLIENT_ID_CONFIGURED = Boolean(
+  process.env.EXPO_PUBLIC_GOOGLE_AUTH_WEB_CLIENT_ID ||
+    process.env.EXPO_PUBLIC_GOOGLE_AUTH_IOS_CLIENT_ID ||
+    process.env.EXPO_PUBLIC_GOOGLE_AUTH_ANDROID_CLIENT_ID,
+);
+
+function useGoogleAuthConfigured(): UseGoogleAuth {
   const [request, response, prompt] = Google.useIdTokenAuthRequest({
     clientId: process.env.EXPO_PUBLIC_GOOGLE_AUTH_WEB_CLIENT_ID,
     iosClientId: process.env.EXPO_PUBLIC_GOOGLE_AUTH_IOS_CLIENT_ID,
     androidClientId: process.env.EXPO_PUBLIC_GOOGLE_AUTH_ANDROID_CLIENT_ID,
   });
 
-  const configured = Boolean(
-    process.env.EXPO_PUBLIC_GOOGLE_AUTH_WEB_CLIENT_ID ||
-      process.env.EXPO_PUBLIC_GOOGLE_AUTH_IOS_CLIENT_ID ||
-      process.env.EXPO_PUBLIC_GOOGLE_AUTH_ANDROID_CLIENT_ID,
-  );
-
   return {
     ready: Boolean(request),
-    configured,
+    configured: true,
     promptAsync: async () => {
       const result = await prompt();
       if (result?.type !== "success") return null;
@@ -81,3 +97,15 @@ export function useGoogleAuth(): {
     },
   };
 }
+
+function useGoogleAuthUnconfigured(): UseGoogleAuth {
+  return {
+    ready: false,
+    configured: ANY_GOOGLE_CLIENT_ID_CONFIGURED,
+    promptAsync: async () => null,
+  };
+}
+
+export const useGoogleAuth: () => UseGoogleAuth = PLATFORM_GOOGLE_CLIENT_ID
+  ? useGoogleAuthConfigured
+  : useGoogleAuthUnconfigured;

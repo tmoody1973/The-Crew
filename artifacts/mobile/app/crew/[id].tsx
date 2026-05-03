@@ -25,9 +25,14 @@ import {
   deleteCrew,
   addCrewMember,
   listContacts,
+  listCrewMessages,
+  postCrewMessage,
+  markCrewThreadRead,
+  setCrewMessageSeen,
   type CrewDetail,
   type CrewMember,
   type CrewSession,
+  type CrewMessage,
   type Contact,
 } from "@workspace/api-client-react";
 import { MonogramTile } from "@/components/MonogramTile";
@@ -90,6 +95,9 @@ export default function CrewDetailScreen() {
   const [attendees, setAttendees] = useState<number[]>([]);
   const [recapNote, setRecapNote] = useState("");
   const [showAddMember, setShowAddMember] = useState(false);
+  const [messageDraft, setMessageDraft] = useState("");
+  const [draftAuthorContactId, setDraftAuthorContactId] = useState<number | null>(null);
+  const [showAuthorPicker, setShowAuthorPicker] = useState(false);
 
   const {
     data: crew,
@@ -153,6 +161,62 @@ export default function CrewDetailScreen() {
     mutationFn: ({ memberId, paused }: { memberId: number; paused: boolean }) =>
       updateCrewMember(parseInt(id), memberId, { paused }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["crew", id] }),
+  });
+
+  const messagesQuery = useQuery({
+    queryKey: ["crew-messages", id],
+    queryFn: () => listCrewMessages(parseInt(id)),
+    enabled: !!id,
+  });
+
+  const markReadM = useMutation({
+    mutationFn: () => markCrewThreadRead(parseInt(id)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["crews"] });
+    },
+  });
+
+  // Mark the thread read whenever the screen is focused and there are
+  // messages to acknowledge. This clears the home-screen badge.
+  useFocusEffect(
+    useCallback(() => {
+      if ((messagesQuery.data?.messages?.length ?? 0) > 0) {
+        markReadM.mutate();
+      }
+      // Refresh whenever we land on the screen so a friend's relayed
+      // "running late" arrives without a manual pull.
+      messagesQuery.refetch();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [messagesQuery.data?.messages?.length, id]),
+  );
+
+  const setSeenM = useMutation({
+    mutationFn: ({
+      messageId,
+      contactId,
+      seen,
+    }: {
+      messageId: number;
+      contactId: number;
+      seen: boolean;
+    }) => setCrewMessageSeen(parseInt(id), messageId, { contactId, seen }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["crew-messages", id] });
+    },
+  });
+
+  const postMessageM = useMutation({
+    mutationFn: (body: { body: string; authorContactId?: number | null }) =>
+      postCrewMessage(parseInt(id), body),
+    onSuccess: () => {
+      setMessageDraft("");
+      setDraftAuthorContactId(null);
+      setShowAuthorPicker(false);
+      queryClient.invalidateQueries({ queryKey: ["crew-messages", id] });
+      queryClient.invalidateQueries({ queryKey: ["crews"] });
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    },
+    onError: () => Alert.alert("Couldn't post", "Try again in a moment."),
   });
 
   const addMemberM = useMutation({
@@ -407,6 +471,214 @@ export default function CrewDetailScreen() {
             </View>
           ) : null}
 
+          {/* Crew thread (chat) */}
+          <View style={styles.section}>
+            <Eyebrow>THREAD</Eyebrow>
+            <View style={{ height: 8 }} />
+            {(() => {
+              const messages = messagesQuery.data?.messages ?? [];
+              const lastReadAt = messagesQuery.data?.lastReadAt
+                ? new Date(messagesQuery.data.lastReadAt).getTime()
+                : 0;
+              if (messages.length === 0) {
+                return (
+                  <Text style={[styles.emptyText, { color: colors.stone }]}>
+                    No messages yet — first one breaks the seal.
+                  </Text>
+                );
+              }
+              return messages.map((m: CrewMessage, idx: number) => {
+                const isUnread = new Date(m.createdAt).getTime() > lastReadAt;
+                const authorLabel = m.authorContactName
+                  ? m.authorContactName.toUpperCase()
+                  : "ME";
+                return (
+                  <React.Fragment key={m.id}>
+                    {idx > 0 ? <HairlineDivider /> : null}
+                    <View style={styles.messageRow}>
+                      <MonogramTile name={m.authorContactName ?? "Me"} size={28} accent={isUnread} />
+                      <View style={{ flex: 1 }}>
+                        <View style={styles.messageHeader}>
+                          <Text
+                            style={[
+                              styles.messageAuthor,
+                              { color: isUnread ? colors.terracotta : colors.stone },
+                            ]}
+                          >
+                            {authorLabel}
+                          </Text>
+                          <Text style={[styles.messageTime, { color: colors.stone }]}>
+                            {formatDateTime(m.createdAt)}
+                          </Text>
+                        </View>
+                        <Text style={[styles.messageBody, { color: colors.paper }]}>
+                          {m.body}
+                        </Text>
+                        {/* Per-message read receipts: tap a member's chip to
+                            toggle whether they've "seen" this message — useful
+                            after the owner relays a reply via text/IRL. */}
+                        <View style={styles.seenRow}>
+                          <Text style={[styles.seenLabel, { color: colors.stone }]}>
+                            SEEN
+                          </Text>
+                          {activeMembers.map((mem) => {
+                            const seen = (m.seenBy ?? []).some(
+                              (s) => s.contactId === mem.contactId,
+                            );
+                            return (
+                              <TouchableOpacity
+                                key={mem.id}
+                                onPress={() =>
+                                  setSeenM.mutate({
+                                    messageId: m.id,
+                                    contactId: mem.contactId,
+                                    seen: !seen,
+                                  })
+                                }
+                                disabled={setSeenM.isPending}
+                                style={[
+                                  styles.seenChip,
+                                  {
+                                    borderColor: seen ? colors.terracotta : colors.ink2,
+                                    backgroundColor: seen
+                                      ? colors.terracotta
+                                      : "transparent",
+                                  },
+                                ]}
+                                testID={`crew-message-seen-${m.id}-${mem.contactId}`}
+                              >
+                                <Text
+                                  style={[
+                                    styles.seenChipText,
+                                    {
+                                      color: seen ? colors.paper : colors.stone,
+                                    },
+                                  ]}
+                                >
+                                  {mem.contactName.split(" ")[0].toUpperCase()}
+                                </Text>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </View>
+                      </View>
+                    </View>
+                  </React.Fragment>
+                );
+              });
+            })()}
+            <View style={{ height: 12 }} />
+            {showAuthorPicker ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 6, paddingBottom: 8 }}
+              >
+                <TouchableOpacity
+                  style={[
+                    styles.authorChip,
+                    {
+                      borderColor:
+                        draftAuthorContactId === null ? colors.terracotta : colors.ink2,
+                    },
+                  ]}
+                  onPress={() => setDraftAuthorContactId(null)}
+                >
+                  <Text
+                    style={[
+                      styles.authorChipText,
+                      {
+                        color:
+                          draftAuthorContactId === null ? colors.terracotta : colors.stone,
+                      },
+                    ]}
+                  >
+                    ME
+                  </Text>
+                </TouchableOpacity>
+                {activeMembers.map((m) => {
+                  const sel = draftAuthorContactId === m.contactId;
+                  return (
+                    <TouchableOpacity
+                      key={m.id}
+                      style={[
+                        styles.authorChip,
+                        { borderColor: sel ? colors.terracotta : colors.ink2 },
+                      ]}
+                      onPress={() => setDraftAuthorContactId(m.contactId)}
+                    >
+                      <Text
+                        style={[
+                          styles.authorChipText,
+                          { color: sel ? colors.terracotta : colors.stone },
+                        ]}
+                      >
+                        {m.contactName.toUpperCase()}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            ) : null}
+            <View style={styles.composerRow}>
+              <TextInput
+                value={messageDraft}
+                onChangeText={setMessageDraft}
+                placeholder={
+                  draftAuthorContactId
+                    ? `Relay from ${
+                        activeMembers.find((m) => m.contactId === draftAuthorContactId)
+                          ?.contactName ?? "member"
+                      }…`
+                    : "Post to the crew…"
+                }
+                placeholderTextColor={colors.stone}
+                style={[styles.composerInput, { color: colors.paper, borderColor: colors.ink2 }]}
+                multiline
+                maxLength={1000}
+                testID="crew-message-input"
+              />
+              <View style={styles.composerActions}>
+                <TouchableOpacity
+                  onPress={() => setShowAuthorPicker((s) => !s)}
+                  hitSlop={6}
+                  testID="crew-message-attribution-toggle"
+                >
+                  <Text style={[styles.composerMeta, { color: colors.stone }]}>
+                    {showAuthorPicker ? "HIDE ATTRIBUTION" : "ATTRIBUTE TO MEMBER"}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() =>
+                    postMessageM.mutate({
+                      body: messageDraft,
+                      authorContactId: draftAuthorContactId,
+                    })
+                  }
+                  disabled={postMessageM.isPending || !messageDraft.trim()}
+                  testID="crew-message-send"
+                >
+                  {postMessageM.isPending ? (
+                    <ActivityIndicator color={colors.terracotta} size="small" />
+                  ) : (
+                    <Text
+                      style={[
+                        styles.composerSend,
+                        {
+                          color: messageDraft.trim() ? colors.terracotta : colors.stone,
+                        },
+                      ]}
+                    >
+                      POST →
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+
+          <HairlineDivider />
+
           {/* Recent sessions */}
           <View style={styles.section}>
             <Eyebrow>SESSIONS</Eyebrow>
@@ -600,4 +872,45 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   completeBtnText: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.6 },
+  messageRow: { flexDirection: "row", alignItems: "flex-start", paddingVertical: 10, gap: 10 },
+  messageHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
+  messageAuthor: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.4 },
+  messageTime: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 0.6 },
+  messageBody: { fontSize: 14, fontFamily: SERIF, lineHeight: 20, marginTop: 3 },
+  authorChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderWidth: 1,
+  },
+  authorChipText: { fontSize: 9, fontFamily: INTER_SB, letterSpacing: 1.2 },
+  composerRow: { gap: 8 },
+  composerInput: {
+    fontFamily: SERIF,
+    fontSize: 15,
+    borderWidth: 1,
+    padding: 10,
+    minHeight: 48,
+    maxHeight: 140,
+  },
+  composerActions: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  composerMeta: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.4 },
+  composerSend: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.6 },
+  seenRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 4,
+    marginTop: 6,
+  },
+  seenLabel: { fontSize: 9, fontFamily: INTER_SB, letterSpacing: 1.2, marginRight: 2 },
+  seenChip: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderWidth: 1,
+  },
+  seenChipText: { fontSize: 9, fontFamily: INTER_SB, letterSpacing: 1 },
 });

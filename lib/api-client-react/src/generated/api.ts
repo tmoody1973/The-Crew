@@ -47,6 +47,8 @@ import type {
   CreateTripBody,
   CrewDetail,
   CrewMember,
+  CrewMessage,
+  CrewMessagesResult,
   CrewSession,
   CrewWithMembers,
   ForgotPasswordBody,
@@ -78,9 +80,11 @@ import type {
   LoginResponse,
   LonelinessCheckin,
   LonelinessPreferences,
+  MarkCrewThreadReadResult,
   NextCrewSession,
   OkResponse,
   PasswordResetValidity,
+  PostCrewMessageBody,
   ProStatus,
   PromoteAudienceContactBody,
   PromoteAudienceContactParams,
@@ -102,6 +106,8 @@ import type {
   ScheduleCrewSessionResult,
   ScoreVenueBody,
   SearchVenuesParams,
+  SetCrewMessageSeenBody,
+  SetCrewMessageSeenResult,
   SignupBody,
   SocialSignInBody,
   SuggestVenuesParams,
@@ -8762,6 +8768,355 @@ export const useScheduleCrewSession = <
   TContext
 > => {
   return useMutation(getScheduleCrewSessionMutationOptions(options));
+};
+
+/**
+ * @summary List the shared message thread for a crew
+ */
+export const getListCrewMessagesUrl = (id: number) => {
+  return `/api/crews/${id}/messages`;
+};
+
+export const listCrewMessages = async (
+  id: number,
+  options?: RequestInit,
+): Promise<CrewMessagesResult> => {
+  return customFetch<CrewMessagesResult>(getListCrewMessagesUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListCrewMessagesQueryKey = (id: number) => {
+  return [`/api/crews/${id}/messages`] as const;
+};
+
+export const getListCrewMessagesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listCrewMessages>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listCrewMessages>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListCrewMessagesQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listCrewMessages>>
+  > = ({ signal }) => listCrewMessages(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listCrewMessages>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListCrewMessagesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listCrewMessages>>
+>;
+export type ListCrewMessagesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List the shared message thread for a crew
+ */
+
+export function useListCrewMessages<
+  TData = Awaited<ReturnType<typeof listCrewMessages>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listCrewMessages>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListCrewMessagesQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Post a message to the crew thread (optionally attributed to a member)
+ */
+export const getPostCrewMessageUrl = (id: number) => {
+  return `/api/crews/${id}/messages`;
+};
+
+export const postCrewMessage = async (
+  id: number,
+  postCrewMessageBody: PostCrewMessageBody,
+  options?: RequestInit,
+): Promise<CrewMessage> => {
+  return customFetch<CrewMessage>(getPostCrewMessageUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(postCrewMessageBody),
+  });
+};
+
+export const getPostCrewMessageMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof postCrewMessage>>,
+    TError,
+    { id: number; data: BodyType<PostCrewMessageBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof postCrewMessage>>,
+  TError,
+  { id: number; data: BodyType<PostCrewMessageBody> },
+  TContext
+> => {
+  const mutationKey = ["postCrewMessage"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof postCrewMessage>>,
+    { id: number; data: BodyType<PostCrewMessageBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return postCrewMessage(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PostCrewMessageMutationResult = NonNullable<
+  Awaited<ReturnType<typeof postCrewMessage>>
+>;
+export type PostCrewMessageMutationBody = BodyType<PostCrewMessageBody>;
+export type PostCrewMessageMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Post a message to the crew thread (optionally attributed to a member)
+ */
+export const usePostCrewMessage = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof postCrewMessage>>,
+    TError,
+    { id: number; data: BodyType<PostCrewMessageBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof postCrewMessage>>,
+  TError,
+  { id: number; data: BodyType<PostCrewMessageBody> },
+  TContext
+> => {
+  return useMutation(getPostCrewMessageMutationOptions(options));
+};
+
+/**
+ * @summary Toggle a per-member read receipt for a single crew message
+ */
+export const getSetCrewMessageSeenUrl = (id: number, messageId: number) => {
+  return `/api/crews/${id}/messages/${messageId}/seen`;
+};
+
+export const setCrewMessageSeen = async (
+  id: number,
+  messageId: number,
+  setCrewMessageSeenBody: SetCrewMessageSeenBody,
+  options?: RequestInit,
+): Promise<SetCrewMessageSeenResult> => {
+  return customFetch<SetCrewMessageSeenResult>(
+    getSetCrewMessageSeenUrl(id, messageId),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(setCrewMessageSeenBody),
+    },
+  );
+};
+
+export const getSetCrewMessageSeenMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setCrewMessageSeen>>,
+    TError,
+    { id: number; messageId: number; data: BodyType<SetCrewMessageSeenBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setCrewMessageSeen>>,
+  TError,
+  { id: number; messageId: number; data: BodyType<SetCrewMessageSeenBody> },
+  TContext
+> => {
+  const mutationKey = ["setCrewMessageSeen"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setCrewMessageSeen>>,
+    { id: number; messageId: number; data: BodyType<SetCrewMessageSeenBody> }
+  > = (props) => {
+    const { id, messageId, data } = props ?? {};
+
+    return setCrewMessageSeen(id, messageId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetCrewMessageSeenMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setCrewMessageSeen>>
+>;
+export type SetCrewMessageSeenMutationBody = BodyType<SetCrewMessageSeenBody>;
+export type SetCrewMessageSeenMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Toggle a per-member read receipt for a single crew message
+ */
+export const useSetCrewMessageSeen = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setCrewMessageSeen>>,
+    TError,
+    { id: number; messageId: number; data: BodyType<SetCrewMessageSeenBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setCrewMessageSeen>>,
+  TError,
+  { id: number; messageId: number; data: BodyType<SetCrewMessageSeenBody> },
+  TContext
+> => {
+  return useMutation(getSetCrewMessageSeenMutationOptions(options));
+};
+
+/**
+ * @summary Mark the crew thread as read for the current user
+ */
+export const getMarkCrewThreadReadUrl = (id: number) => {
+  return `/api/crews/${id}/messages/read`;
+};
+
+export const markCrewThreadRead = async (
+  id: number,
+  options?: RequestInit,
+): Promise<MarkCrewThreadReadResult> => {
+  return customFetch<MarkCrewThreadReadResult>(getMarkCrewThreadReadUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getMarkCrewThreadReadMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof markCrewThreadRead>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof markCrewThreadRead>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["markCrewThreadRead"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof markCrewThreadRead>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return markCrewThreadRead(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type MarkCrewThreadReadMutationResult = NonNullable<
+  Awaited<ReturnType<typeof markCrewThreadRead>>
+>;
+
+export type MarkCrewThreadReadMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Mark the crew thread as read for the current user
+ */
+export const useMarkCrewThreadRead = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof markCrewThreadRead>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof markCrewThreadRead>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getMarkCrewThreadReadMutationOptions(options));
 };
 
 /**

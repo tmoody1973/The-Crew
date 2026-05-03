@@ -410,6 +410,73 @@ export const insertCrewSessionSchema = createInsertSchema(crewSessions).omit({
 export type CrewSession = typeof crewSessions.$inferSelect;
 export type InsertCrewSession = z.infer<typeof insertCrewSessionSchema>;
 
+// ── Crew Messages ──────────────────────────────────────────────────────────
+// One shared thread per standing crew. The signed-in user posts; messages
+// can optionally be attributed to a member contact (e.g. relaying what a
+// crew member texted from outside the app: "Bob said: running late").
+// `crewThreadReads` records the per-user lastReadAt so we can show an
+// unread badge on the crew chip without re-counting on every render.
+export const crewMessages = pgTable("crew_messages", {
+  id: serial("id").primaryKey(),
+  crewId: integer("crew_id")
+    .references(() => crewStandings.id)
+    .notNull(),
+  // Author user — currently always the signed-in owner. Kept explicit so
+  // multi-user crews are a non-breaking schema migration later.
+  userId: integer("user_id")
+    .references(() => users.id)
+    .notNull(),
+  // Optional contact attribution: null means "from me", otherwise the
+  // message is shown as if posted by that crew member.
+  authorContactId: integer("author_contact_id").references(() => contacts.id),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+export const insertCrewMessageSchema = createInsertSchema(crewMessages).omit({
+  id: true,
+  createdAt: true,
+});
+export type CrewMessage = typeof crewMessages.$inferSelect;
+export type InsertCrewMessage = z.infer<typeof insertCrewMessageSchema>;
+
+export const crewThreadReads = pgTable("crew_thread_reads", {
+  id: serial("id").primaryKey(),
+  crewId: integer("crew_id")
+    .references(() => crewStandings.id)
+    .notNull(),
+  userId: integer("user_id")
+    .references(() => users.id)
+    .notNull(),
+  lastReadAt: timestamp("last_read_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+export type CrewThreadRead = typeof crewThreadReads.$inferSelect;
+
+// Per-message, per-member read receipts. Lets the UI show "seen by Alice,
+// Bob" under each message. The poster (author user) is implicitly seen;
+// when authorContactId is set, that contact is auto-marked seen on insert.
+// Owner explicitly marks other members as seen as they reply via
+// out-of-band channels ("Bob texted back, he's in").
+export const crewMessageReads = pgTable("crew_message_reads", {
+  id: serial("id").primaryKey(),
+  messageId: integer("message_id")
+    .references(() => crewMessages.id)
+    .notNull(),
+  contactId: integer("contact_id")
+    .references(() => contacts.id)
+    .notNull(),
+  readAt: timestamp("read_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+export type CrewMessageRead = typeof crewMessageReads.$inferSelect;
+
 // ── Grow Track ─────────────────────────────────────────────────────────────
 export const prospectSourceEnum = pgEnum("prospect_source", [
   "bridge",

@@ -5,11 +5,14 @@ import {
   crewStandings,
   crewMembers,
   crewSessions,
+  crewMessages,
+  crewMessageReads,
+  crewThreadReads,
   hangs,
   invitations,
   hangLogs,
 } from "@workspace/db/schema";
-import { eq, and, desc, inArray } from "drizzle-orm";
+import { eq, and, desc, inArray, gt, sql } from "drizzle-orm";
 import { requireAuth, getUserId } from "../lib/auth";
 
 const router: IRouter = Router();
@@ -110,6 +113,29 @@ function computeNextSession(
   };
 }
 
+async function unreadCount(crewId: number, userId: number): Promise<number> {
+  const [readRow] = await db
+    .select()
+    .from(crewThreadReads)
+    .where(
+      and(
+        eq(crewThreadReads.crewId, crewId),
+        eq(crewThreadReads.userId, userId),
+      ),
+    );
+  const lastReadAt = readRow?.lastReadAt ?? new Date(0);
+  const [{ count }] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(crewMessages)
+    .where(
+      and(
+        eq(crewMessages.crewId, crewId),
+        gt(crewMessages.createdAt, lastReadAt),
+      ),
+    );
+  return Number(count ?? 0);
+}
+
 // GET /crews
 router.get("/crews", requireAuth, async (req, res) => {
   const userId = getUserId(req);
@@ -122,6 +148,7 @@ router.get("/crews", requireAuth, async (req, res) => {
     crews.map(async (crew) => ({
       ...crew,
       members: await enrichMembers(crew.id),
+      unreadMessageCount: await unreadCount(crew.id, userId),
     })),
   );
   res.json(result);
@@ -267,6 +294,22 @@ router.delete("/crews/:id", requireAuth, async (req, res) => {
     res.status(404).json({ error: "Crew not found" });
     return;
   }
+  const crewMsgIds = await db
+    .select({ id: crewMessages.id })
+    .from(crewMessages)
+    .where(eq(crewMessages.crewId, id));
+  if (crewMsgIds.length) {
+    await db
+      .delete(crewMessageReads)
+      .where(
+        inArray(
+          crewMessageReads.messageId,
+          crewMsgIds.map((m) => m.id),
+        ),
+      );
+  }
+  await db.delete(crewMessages).where(eq(crewMessages.crewId, id));
+  await db.delete(crewThreadReads).where(eq(crewThreadReads.crewId, id));
   await db.delete(crewSessions).where(eq(crewSessions.crewId, id));
   await db.delete(crewMembers).where(eq(crewMembers.crewId, id));
   await db.delete(crewStandings).where(eq(crewStandings.id, id));
@@ -591,6 +634,294 @@ router.post("/crews/:id/sessions/:sessionId/complete", requireAuth, async (req, 
     session: { ...updatedSession, hostContactName: hostContact?.name ?? null },
     updatedContacts,
   });
+});
+
+// ── Crew thread (chat) ──────────────────────────────────────────────────
+// One shared message feed per crew. Owner posts; messages can optionally
+// be attributed to a member contact. Read state is per-user via
+// `crewThreadReads.lastReadAt`.
+
+// GET /crews/:id/messages
+router.get("/crews/:id/messages", requireAuth, async (req, res) => {
+  const userId = getUserId(req);
+  const id = parseInt(String(req.params.id));
+  const crew = await ownedCrew(userId, id);
+  if (!crew) {
+    res.status(404).json({ error: "Crew not found" });
+    return;
+  }
+  const rows = await db
+    .select({
+      id: crewMessages.id,
+      crewId: crewMessages.crewId,
+      userId: crewMessages.userId,
+      authorContactId: crewMessages.authorContactId,
+      authorContactName: contacts.name,
+      body: crewMessages.body,
+      createdAt: crewMessages.createdAt,
+    })
+    .from(crewMessages)
+    .leftJoin(contacts, eq(contacts.id, crewMessages.authorContactId))
+    .where(eq(crewMessages.crewId, id))
+    .orderBy(crewMessages.createdAt);
+
+  // Per-message read receipts: which member contacts have been marked as
+  // having seen each message.
+  const messageIds = rows.map((r) => r.id);
+  const seenRows = messageIds.length
+    ? await db
+        .select({
+          messageId: crewMessageReads.messageId,
+          contactId: crewMessageReads.contactId,
+          contactName: contacts.name,
+          readAt: crewMessageReads.readAt,
+        })
+        .from(crewMessageReads)
+        .innerJoin(contacts, eq(contacts.id, crewMessageReads.contactId))
+        .where(inArray(crewMessageReads.messageId, messageIds))
+    : [];
+  const seenByMessage = new Map<
+    number,
+    Array<{ contactId: number; contactName: string; readAt: Date }>
+  >();
+  for (const s of seenRows) {
+    const list = seenByMessage.get(s.messageId) ?? [];
+    list.push({ contactId: s.contactId, contactName: s.contactName, readAt: s.readAt });
+    seenByMessage.set(s.messageId, list);
+  }
+  const messages = rows.map((r) => ({
+    ...r,
+    seenBy: seenByMessage.get(r.id) ?? [],
+  }));
+
+  const [readRow] = await db
+    .select()
+    .from(crewThreadReads)
+    .where(
+      and(
+        eq(crewThreadReads.crewId, id),
+        eq(crewThreadReads.userId, userId),
+      ),
+    );
+  const lastReadAt = readRow?.lastReadAt ?? null;
+
+  res.json({ messages, lastReadAt });
+});
+
+// POST /crews/:id/messages
+router.post("/crews/:id/messages", requireAuth, async (req, res) => {
+  const userId = getUserId(req);
+  const id = parseInt(String(req.params.id));
+  const crew = await ownedCrew(userId, id);
+  if (!crew) {
+    res.status(404).json({ error: "Crew not found" });
+    return;
+  }
+  const { body, authorContactId } = req.body as {
+    body: string;
+    authorContactId?: number | null;
+  };
+  const trimmed = (body ?? "").trim();
+  if (!trimmed) {
+    res.status(400).json({ error: "body is required" });
+    return;
+  }
+  if (trimmed.length > 1000) {
+    res.status(400).json({ error: "body must be 1000 characters or fewer" });
+    return;
+  }
+
+  // If a contact attribution is supplied, verify it actually belongs to a
+  // member of this crew so we don't leak unrelated names into the thread.
+  if (authorContactId) {
+    const [member] = await db
+      .select()
+      .from(crewMembers)
+      .where(
+        and(
+          eq(crewMembers.crewId, id),
+          eq(crewMembers.contactId, authorContactId),
+        ),
+      );
+    if (!member) {
+      res.status(400).json({ error: "authorContactId is not a member of this crew" });
+      return;
+    }
+  }
+
+  const [msg] = await db
+    .insert(crewMessages)
+    .values({
+      crewId: id,
+      userId,
+      authorContactId: authorContactId ?? null,
+      body: trimmed,
+    })
+    .returning();
+
+  // If this is a relayed message attributed to a specific member, that
+  // member has obviously "seen" it (they sent it). Mark that read receipt.
+  if (authorContactId) {
+    await db
+      .insert(crewMessageReads)
+      .values({ messageId: msg.id, contactId: authorContactId });
+  }
+
+  // Auto-mark-read for the poster — they obviously saw their own message.
+  const now = new Date();
+  const [existingRead] = await db
+    .select()
+    .from(crewThreadReads)
+    .where(
+      and(
+        eq(crewThreadReads.crewId, id),
+        eq(crewThreadReads.userId, userId),
+      ),
+    );
+  if (existingRead) {
+    await db
+      .update(crewThreadReads)
+      .set({ lastReadAt: now })
+      .where(eq(crewThreadReads.id, existingRead.id));
+  } else {
+    await db
+      .insert(crewThreadReads)
+      .values({ crewId: id, userId, lastReadAt: now });
+  }
+
+  const authorName = authorContactId
+    ? (
+        await db
+          .select({ name: contacts.name })
+          .from(contacts)
+          .where(eq(contacts.id, authorContactId))
+      )[0]?.name ?? null
+    : null;
+
+  const seenBy = authorContactId
+    ? [
+        {
+          contactId: authorContactId,
+          contactName: authorName ?? "",
+          readAt: now,
+        },
+      ]
+    : [];
+
+  res.status(201).json({ ...msg, authorContactName: authorName, seenBy });
+});
+
+// POST /crews/:id/messages/:messageId/seen
+// Toggle a per-member read receipt for one message. Body: { contactId,
+// seen } where seen=true upserts a read row, seen=false removes it.
+router.post(
+  "/crews/:id/messages/:messageId/seen",
+  requireAuth,
+  async (req, res) => {
+    const userId = getUserId(req);
+    const id = parseInt(String(req.params.id));
+    const messageId = parseInt(String(req.params.messageId));
+    const crew = await ownedCrew(userId, id);
+    if (!crew) {
+      res.status(404).json({ error: "Crew not found" });
+      return;
+    }
+    const { contactId, seen } = req.body as {
+      contactId: number;
+      seen: boolean;
+    };
+    if (!contactId || typeof seen !== "boolean") {
+      res.status(400).json({ error: "contactId and seen are required" });
+      return;
+    }
+    // Verify the message belongs to this crew (and so transitively to the
+    // user's crew) and the contact is a member.
+    const [msg] = await db
+      .select()
+      .from(crewMessages)
+      .where(and(eq(crewMessages.id, messageId), eq(crewMessages.crewId, id)));
+    if (!msg) {
+      res.status(404).json({ error: "Message not found" });
+      return;
+    }
+    const [member] = await db
+      .select()
+      .from(crewMembers)
+      .where(
+        and(eq(crewMembers.crewId, id), eq(crewMembers.contactId, contactId)),
+      );
+    if (!member) {
+      res.status(400).json({ error: "contactId is not a member of this crew" });
+      return;
+    }
+    if (seen) {
+      const [existing] = await db
+        .select()
+        .from(crewMessageReads)
+        .where(
+          and(
+            eq(crewMessageReads.messageId, messageId),
+            eq(crewMessageReads.contactId, contactId),
+          ),
+        );
+      if (!existing) {
+        await db
+          .insert(crewMessageReads)
+          .values({ messageId, contactId });
+      }
+    } else {
+      await db
+        .delete(crewMessageReads)
+        .where(
+          and(
+            eq(crewMessageReads.messageId, messageId),
+            eq(crewMessageReads.contactId, contactId),
+          ),
+        );
+    }
+    const seenRows = await db
+      .select({
+        contactId: crewMessageReads.contactId,
+        contactName: contacts.name,
+        readAt: crewMessageReads.readAt,
+      })
+      .from(crewMessageReads)
+      .innerJoin(contacts, eq(contacts.id, crewMessageReads.contactId))
+      .where(eq(crewMessageReads.messageId, messageId));
+    res.json({ messageId, seenBy: seenRows });
+  },
+);
+
+// POST /crews/:id/messages/read
+router.post("/crews/:id/messages/read", requireAuth, async (req, res) => {
+  const userId = getUserId(req);
+  const id = parseInt(String(req.params.id));
+  const crew = await ownedCrew(userId, id);
+  if (!crew) {
+    res.status(404).json({ error: "Crew not found" });
+    return;
+  }
+  const now = new Date();
+  const [existing] = await db
+    .select()
+    .from(crewThreadReads)
+    .where(
+      and(
+        eq(crewThreadReads.crewId, id),
+        eq(crewThreadReads.userId, userId),
+      ),
+    );
+  if (existing) {
+    await db
+      .update(crewThreadReads)
+      .set({ lastReadAt: now })
+      .where(eq(crewThreadReads.id, existing.id));
+  } else {
+    await db
+      .insert(crewThreadReads)
+      .values({ crewId: id, userId, lastReadAt: now });
+  }
+  res.json({ lastReadAt: now });
 });
 
 export default router;

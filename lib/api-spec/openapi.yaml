@@ -2138,6 +2138,97 @@ paths:
               schema:
                 $ref: "#/components/schemas/ScheduleCrewSessionResult"
 
+  /crews/{id}/messages:
+    get:
+      operationId: listCrewMessages
+      tags: [crews]
+      summary: List the shared message thread for a crew
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Crew messages with the user's last-read timestamp
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CrewMessagesResult"
+    post:
+      operationId: postCrewMessage
+      tags: [crews]
+      summary: Post a message to the crew thread (optionally attributed to a member)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PostCrewMessageBody"
+      responses:
+        "201":
+          description: Created message
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CrewMessage"
+
+  /crews/{id}/messages/{messageId}/seen:
+    post:
+      operationId: setCrewMessageSeen
+      tags: [crews]
+      summary: Toggle a per-member read receipt for a single crew message
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: messageId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetCrewMessageSeenBody"
+      responses:
+        "200":
+          description: Updated read receipts for the message
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetCrewMessageSeenResult"
+
+  /crews/{id}/messages/read:
+    post:
+      operationId: markCrewThreadRead
+      tags: [crews]
+      summary: Mark the crew thread as read for the current user
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Updated read state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarkCrewThreadReadResult"
+
   /crews/{id}/sessions/{sessionId}/complete:
     post:
       operationId: completeCrewSession
@@ -4250,7 +4341,99 @@ components:
         createdAt:
           type: string
           format: date-time
+        unreadMessageCount:
+          type: integer
+          description: Count of crew messages newer than the user's last read at.
       required: [id, userId, name, cadence, hostPolicy, members, createdAt]
+
+    CrewMessageReadReceipt:
+      type: object
+      properties:
+        contactId:
+          type: integer
+        contactName:
+          type: string
+        readAt:
+          type: string
+          format: date-time
+      required: [contactId, contactName, readAt]
+
+    CrewMessage:
+      type: object
+      properties:
+        id:
+          type: integer
+        crewId:
+          type: integer
+        userId:
+          type: integer
+        authorContactId:
+          type: integer
+          nullable: true
+        authorContactName:
+          type: string
+          nullable: true
+        body:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        seenBy:
+          type: array
+          items:
+            $ref: "#/components/schemas/CrewMessageReadReceipt"
+      required: [id, crewId, userId, body, createdAt, seenBy]
+
+    SetCrewMessageSeenBody:
+      type: object
+      properties:
+        contactId:
+          type: integer
+        seen:
+          type: boolean
+      required: [contactId, seen]
+
+    SetCrewMessageSeenResult:
+      type: object
+      properties:
+        messageId:
+          type: integer
+        seenBy:
+          type: array
+          items:
+            $ref: "#/components/schemas/CrewMessageReadReceipt"
+      required: [messageId, seenBy]
+
+    CrewMessagesResult:
+      type: object
+      properties:
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/CrewMessage"
+        lastReadAt:
+          type: string
+          format: date-time
+          nullable: true
+      required: [messages]
+
+    PostCrewMessageBody:
+      type: object
+      properties:
+        body:
+          type: string
+        authorContactId:
+          type: integer
+          nullable: true
+      required: [body]
+
+    MarkCrewThreadReadResult:
+      type: object
+      properties:
+        lastReadAt:
+          type: string
+          format: date-time
+      required: [lastReadAt]
 
     CrewSession:
       type: object
