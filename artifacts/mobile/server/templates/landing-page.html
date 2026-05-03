@@ -286,6 +286,56 @@
         border-color: var(--terracotta-soft);
       }
 
+      .section {
+        margin: 56px auto 0;
+        max-width: 640px;
+        padding: 0 8px;
+      }
+      .section-eyebrow {
+        font-family: var(--sans);
+        font-weight: 600;
+        font-size: 11px;
+        letter-spacing: 1.6px;
+        text-transform: uppercase;
+        color: var(--terracotta);
+        margin: 0 0 14px;
+        text-align: center;
+      }
+      .section-title {
+        font-family: var(--serif);
+        font-weight: 600;
+        font-size: 30px;
+        line-height: 1.2;
+        margin: 0 0 28px;
+        color: var(--ink);
+        text-align: center;
+        letter-spacing: -0.005em;
+      }
+      .section-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+      }
+      .section-item {
+        font-family: var(--serif);
+        font-size: 17px;
+        color: var(--ink2);
+        line-height: 1.55;
+      }
+      .section-item-title {
+        font-family: var(--serif);
+        font-weight: 600;
+        font-size: 18px;
+        color: var(--ink);
+        margin: 0 0 4px;
+      }
+      .section-item p {
+        margin: 0;
+      }
+
       .blurb {
         margin: 48px auto 0;
         max-width: 560px;
@@ -414,6 +464,15 @@
           width: 220px;
           height: 220px;
         }
+        .section {
+          margin-top: 72px;
+        }
+        .section-title {
+          font-size: 36px;
+        }
+        .section-item {
+          font-size: 18px;
+        }
       }
     </style>
   </head>
@@ -501,6 +560,53 @@
           </div>
         </div>
 
+        <section class="section" id="features">
+          <p class="section-eyebrow">What it does</p>
+          <h2 class="section-title">A quieter way to keep up</h2>
+          <ul class="section-list">
+            <li class="section-item">
+              <p class="section-item-title">A profile for each person</p>
+              <p>
+                Notes for how you met, who their kids are, and the small things
+                you don't want to forget. The app also notices when someone has
+                quietly slipped out of touch.
+              </p>
+            </li>
+            <li class="section-item">
+              <p class="section-item-title">One-on-one invites, not group chats</p>
+              <p>
+                Pick the people, the place, and the time. The app drafts a
+                short, personal message for each friend so no one has to perform
+                in a chat with strangers.
+              </p>
+            </li>
+            <li class="section-item">
+              <p class="section-item-title">No group thread to die in</p>
+              <p>
+                Each friend gets their own invite and their own private reply.
+                You see who's in on a simple dashboard instead of scrolling
+                through fifty messages.
+              </p>
+            </li>
+            <li class="section-item">
+              <p class="section-item-title">A recap after you hang out</p>
+              <p>
+                Log the time you spent together and watch each friendship inch
+                toward the next milestone — fifty hours, ninety hours, two
+                hundred hours.
+              </p>
+            </li>
+            <li class="section-item">
+              <p class="section-item-title">Plays nicely with what's on your phone</p>
+              <p>
+                It can pull from your contacts, drop the plan onto your
+                calendar, and send the invite through iMessage — so it fits
+                into the way you already text the people you love.
+              </p>
+            </li>
+          </ul>
+        </section>
+
         <section class="blurb">
           <div class="rule"></div>
           <p>
@@ -508,6 +614,48 @@
             handful of people you actually want to keep close. This link is a
             developer preview — thanks for taking a look.
           </p>
+        </section>
+
+        <section class="section" id="science">
+          <p class="section-eyebrow">Why we built it this way</p>
+          <h2 class="section-title">The science behind it</h2>
+          <ul class="section-list">
+            <li class="section-item">
+              <p class="section-item-title">Friendship takes hours, and they're countable</p>
+              <p>
+                Researcher Jeffrey Hall found that adult friendships move
+                forward at roughly fifty hours together to feel like a casual
+                friend, ninety to feel like a real friend, and two hundred to
+                feel close. The app keeps that running total for you.
+              </p>
+            </li>
+            <li class="section-item">
+              <p class="section-item-title">You only have room for so many people</p>
+              <p>
+                Anthropologist Robin Dunbar's work shows we tend to keep about
+                five people closest, fifteen in a wider circle of good friends,
+                and around fifty we genuinely care about. The app organizes
+                your people into those same rings.
+              </p>
+            </li>
+            <li class="section-item">
+              <p class="section-item-title">Loneliness is a real health issue</p>
+              <p>
+                In 2023 the U.S. Surgeon General called loneliness an epidemic
+                and said the toll on the body is comparable to smoking fifteen
+                cigarettes a day. Staying in touch isn't a nice-to-have.
+              </p>
+            </li>
+            <li class="section-item">
+              <p class="section-item-title">A short check-in for how you're doing</p>
+              <p>
+                When you start, the app asks the three short questions used by
+                researchers at UCLA to gauge connection — do you feel left out,
+                isolated, in want of company. It's a quiet baseline, just for
+                you.
+              </p>
+            </li>
+          </ul>
         </section>
 
         <div class="share">
