@@ -2229,6 +2229,31 @@ paths:
               schema:
                 $ref: "#/components/schemas/MarkCrewThreadReadResult"
 
+  /crews/{id}/aggregates:
+    get:
+      operationId: getCrewAggregates
+      tags: [crews]
+      summary: Pattern-over-time aggregates — 12-month sparkline and per-member attendance
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Sparkline + per-member attendance summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CrewAggregates"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
   /crews/{id}/sessions/{sessionId}/complete:
     post:
       operationId: completeCrewSession
@@ -4637,6 +4662,75 @@ components:
         durationMinutes:
           type: integer
       required: [attendeeContactIds]
+
+    CrewSparklineBucket:
+      type: object
+      properties:
+        month:
+          type: string
+          description: ISO month identifier (YYYY-MM) for the bucket.
+        sessionsHeld:
+          type: integer
+          description: Count of completed sessions in this month.
+        target:
+          type: number
+          description: Cadence-derived monthly target (e.g. weekly = ~4.3).
+      required: [month, sessionsHeld, target]
+
+    CrewMemberAttendance:
+      type: object
+      properties:
+        memberId:
+          type: integer
+        contactId:
+          type: integer
+        contactName:
+          type: string
+        eligibleSessions:
+          type: integer
+          description: Completed sessions in the trailing 12-month window held since the member joined (and while not paused).
+        attendedSessions:
+          type: integer
+        attendanceRate:
+          type: number
+          description: attendedSessions / eligibleSessions over the trailing 12-month window, 0..1. Null when no eligible sessions.
+          nullable: true
+        lastAttendedAt:
+          type: string
+          format: date-time
+          nullable: true
+        lowAttendance:
+          type: boolean
+          description: True when attendanceRate < 0.5 over the trailing 12-month window with at least 3 eligible sessions — surfaces a gentle 1:1 nudge.
+      required: [memberId, contactId, contactName, eligibleSessions, attendedSessions, lowAttendance]
+
+    CrewAggregates:
+      type: object
+      properties:
+        crewId:
+          type: integer
+        cadence:
+          type: string
+          enum: [weekly, biweekly, monthly, ad_hoc]
+        monthlyTarget:
+          type: number
+          description: Sessions per month implied by the crew's cadence (0 for ad_hoc).
+        sparkline:
+          type: array
+          description: 12 monthly buckets, oldest first, ending with the current month.
+          items:
+            $ref: "#/components/schemas/CrewSparklineBucket"
+        currentStreakMonths:
+          type: integer
+          description: Consecutive months (ending with the most recent completed month) where sessionsHeld >= target. 0 for ad_hoc crews.
+        totalCompletedSessions:
+          type: integer
+          description: Lifetime completed session count for the crew.
+        memberAttendance:
+          type: array
+          items:
+            $ref: "#/components/schemas/CrewMemberAttendance"
+      required: [crewId, cadence, monthlyTarget, sparkline, currentStreakMonths, totalCompletedSessions, memberAttendance]
 
     CompleteCrewSessionResult:
       type: object

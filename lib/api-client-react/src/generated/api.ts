@@ -45,6 +45,7 @@ import type {
   CreateRegularsPracticeBody,
   CreateTouchBody,
   CreateTripBody,
+  CrewAggregates,
   CrewDetail,
   CrewMember,
   CrewMessage,
@@ -9118,6 +9119,93 @@ export const useMarkCrewThreadRead = <
 > => {
   return useMutation(getMarkCrewThreadReadMutationOptions(options));
 };
+
+/**
+ * @summary Pattern-over-time aggregates — 12-month sparkline and per-member attendance
+ */
+export const getGetCrewAggregatesUrl = (id: number) => {
+  return `/api/crews/${id}/aggregates`;
+};
+
+export const getCrewAggregates = async (
+  id: number,
+  options?: RequestInit,
+): Promise<CrewAggregates> => {
+  return customFetch<CrewAggregates>(getGetCrewAggregatesUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetCrewAggregatesQueryKey = (id: number) => {
+  return [`/api/crews/${id}/aggregates`] as const;
+};
+
+export const getGetCrewAggregatesQueryOptions = <
+  TData = Awaited<ReturnType<typeof getCrewAggregates>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getCrewAggregates>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetCrewAggregatesQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getCrewAggregates>>
+  > = ({ signal }) => getCrewAggregates(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getCrewAggregates>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetCrewAggregatesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getCrewAggregates>>
+>;
+export type GetCrewAggregatesQueryError = ErrorType<ApiError>;
+
+/**
+ * @summary Pattern-over-time aggregates — 12-month sparkline and per-member attendance
+ */
+
+export function useGetCrewAggregates<
+  TData = Awaited<ReturnType<typeof getCrewAggregates>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getCrewAggregates>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetCrewAggregatesQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Mark a crew session complete with per-member attendance and apply Hall Hours

@@ -18,6 +18,7 @@ import * as Haptics from "expo-haptics";
 import { useColors } from "@/hooks/useColors";
 import {
   getCrew,
+  getCrewAggregates,
   getHang,
   scheduleCrewSession,
   completeCrewSession,
@@ -35,6 +36,8 @@ import {
   type CrewMember,
   type CrewSession,
   type CrewMessage,
+  type CrewAggregates,
+  type CrewMemberAttendance,
   type Contact,
 } from "@workspace/api-client-react";
 import { MonogramTile } from "@/components/MonogramTile";
@@ -74,6 +77,20 @@ function formatDate(d: string | Date | null | undefined): string {
   }).toUpperCase();
 }
 
+function formatRelativeDate(d: string | Date | null | undefined): string {
+  if (!d) return "NEVER";
+  const then = new Date(d).getTime();
+  const days = Math.floor((Date.now() - then) / (24 * 60 * 60 * 1000));
+  if (days <= 0) return "TODAY";
+  if (days === 1) return "1 DAY AGO";
+  if (days < 30) return `${days} DAYS AGO`;
+  const months = Math.floor(days / 30);
+  if (months === 1) return "1 MO AGO";
+  if (months < 12) return `${months} MOS AGO`;
+  const years = Math.floor(days / 365);
+  return years === 1 ? "1 YR AGO" : `${years} YRS AGO`;
+}
+
 function formatDateTime(d: string | Date | null | undefined): string {
   if (!d) return "TBD";
   const date = new Date(d);
@@ -83,6 +100,104 @@ function formatDateTime(d: string | Date | null | undefined): string {
     date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).toLowerCase()
   );
 }
+
+// Sparse, low-key sparkline for the crew detail page. Mirrors the
+// HallHoursRuler aesthetic — a thin baseline with 12 monthly bars and a
+// dotted line marking the cadence target. Bars at/over target use the
+// terracotta accent; under-target bars stay stone so the eye reads the
+// quiet months without judging them.
+function CrewSparkline({ aggregates }: { aggregates: CrewAggregates }) {
+  const colors = useColors();
+  const buckets = aggregates.sparkline;
+  const target = aggregates.monthlyTarget;
+  const max = Math.max(target, ...buckets.map((b) => b.sessionsHeld), 1);
+  const trackHeight = 40;
+  return (
+    <View>
+      <View style={[sparkStyles.track, { height: trackHeight, borderBottomColor: colors.ink2 }]}>
+        {target > 0 ? (
+          <View
+            style={[
+              sparkStyles.targetLine,
+              {
+                bottom: (target / max) * trackHeight,
+                borderTopColor: colors.stone,
+              },
+            ]}
+          />
+        ) : null}
+        <View style={sparkStyles.barsRow}>
+          {buckets.map((b, i) => {
+            const pct = b.sessionsHeld / max;
+            const meets = target > 0 && b.sessionsHeld >= Math.floor(target);
+            return (
+              <View key={b.month} style={sparkStyles.barCell}>
+                <View
+                  style={[
+                    sparkStyles.bar,
+                    {
+                      height: Math.max(pct * trackHeight, b.sessionsHeld > 0 ? 2 : 0),
+                      backgroundColor: meets
+                        ? colors.terracotta
+                        : b.sessionsHeld > 0
+                          ? colors.stone
+                          : "transparent",
+                    },
+                  ]}
+                />
+              </View>
+            );
+          })}
+        </View>
+      </View>
+      <View style={sparkStyles.labelRow}>
+        {buckets.map((b, i) => {
+          // Only label every 3rd month to keep it readable on narrow screens.
+          const show = i % 3 === 0 || i === buckets.length - 1;
+          return (
+            <View key={b.month} style={sparkStyles.labelCell}>
+              {show ? (
+                <Text style={[sparkStyles.label, { color: colors.stone }]}>
+                  {b.month.slice(5)}
+                </Text>
+              ) : null}
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+const sparkStyles = StyleSheet.create({
+  track: {
+    position: "relative",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  targetLine: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    height: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderStyle: "dashed",
+  },
+  barsRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    height: "100%",
+    gap: 4,
+  },
+  barCell: { flex: 1, alignItems: "stretch", justifyContent: "flex-end" },
+  bar: { width: "100%" },
+  labelRow: {
+    flexDirection: "row",
+    marginTop: 4,
+    gap: 4,
+  },
+  labelCell: { flex: 1, alignItems: "flex-start" },
+  label: { fontSize: 9, fontFamily: INTER_SB, letterSpacing: 0.6 },
+});
 
 export default function CrewDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -112,10 +227,20 @@ export default function CrewDetailScreen() {
     enabled: !!id,
   });
 
+  const {
+    data: aggregates,
+    refetch: refetchAggregates,
+  } = useQuery({
+    queryKey: ["crew-aggregates", id],
+    queryFn: () => getCrewAggregates(parseInt(id)),
+    enabled: !!id,
+  });
+
   useFocusEffect(
     useCallback(() => {
       refetch();
-    }, [refetch]),
+      refetchAggregates();
+    }, [refetch, refetchAggregates]),
   );
 
   const { data: contactsData } = useQuery({
@@ -141,6 +266,7 @@ export default function CrewDetailScreen() {
       completeCrewSession(parseInt(id), activeSessionId!, body),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["crew", id] });
+      queryClient.invalidateQueries({ queryKey: ["crew-aggregates", id] });
       queryClient.invalidateQueries({ queryKey: ["contacts"] });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setShowAttendance(false);
@@ -155,6 +281,7 @@ export default function CrewDetailScreen() {
     mutationFn: (memberId: number) => removeCrewMember(parseInt(id), memberId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["crew", id] });
+      queryClient.invalidateQueries({ queryKey: ["crew-aggregates", id] });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     },
   });
@@ -162,7 +289,10 @@ export default function CrewDetailScreen() {
   const pauseMemberM = useMutation({
     mutationFn: ({ memberId, paused }: { memberId: number; paused: boolean }) =>
       updateCrewMember(parseInt(id), memberId, { paused }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["crew", id] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["crew", id] });
+      queryClient.invalidateQueries({ queryKey: ["crew-aggregates", id] });
+    },
   });
 
   const messagesQuery = useQuery({
@@ -226,6 +356,7 @@ export default function CrewDetailScreen() {
       addCrewMember(parseInt(id), { contactId }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["crew", id] });
+      queryClient.invalidateQueries({ queryKey: ["crew-aggregates", id] });
       setShowAddMember(false);
     },
   });
@@ -422,7 +553,16 @@ export default function CrewDetailScreen() {
         <ScrollView
           contentContainerStyle={{ paddingBottom: insets.bottom + 100 }}
           showsVerticalScrollIndicator={false}
-          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={colors.terracotta} />}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefetching}
+              onRefresh={() => {
+                refetch();
+                refetchAggregates();
+              }}
+              tintColor={colors.terracotta}
+            />
+          }
         >
           {/* Next session card */}
           <View style={[styles.nextCard, { borderColor: colors.terracotta, backgroundColor: colors.ink2 }]}>
@@ -542,6 +682,37 @@ export default function CrewDetailScreen() {
 
           <HairlineDivider />
 
+          {/* Pattern over time — 12-month sparkline of sessions held vs the
+              cadence target. Tracked, not gamified: no leaderboard, no
+              shaming. Just a quiet read on whether the crew is fading. */}
+          {aggregates ? (
+            <View style={styles.section}>
+              <View style={styles.sectionHeader}>
+                <Eyebrow>PATTERN — LAST 12 MONTHS</Eyebrow>
+                {aggregates.currentStreakMonths > 0 ? (
+                  <Text style={[styles.sectionAction, { color: colors.terracotta }]}>
+                    {aggregates.currentStreakMonths}-MO STREAK
+                  </Text>
+                ) : null}
+              </View>
+              <View style={{ height: 10 }} />
+              <CrewSparkline aggregates={aggregates} />
+              <View style={{ height: 8 }} />
+              <Text style={[styles.patternMeta, { color: colors.stone }]}>
+                {aggregates.totalCompletedSessions} TOTAL SESSIONS
+                {aggregates.monthlyTarget > 0
+                  ? ` · TARGET ${
+                      aggregates.monthlyTarget >= 1
+                        ? Math.round(aggregates.monthlyTarget)
+                        : aggregates.monthlyTarget.toFixed(1)
+                    }/MO`
+                  : " · NO CADENCE TARGET"}
+              </Text>
+            </View>
+          ) : null}
+
+          {aggregates ? <HairlineDivider /> : null}
+
           {/* Members */}
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
@@ -602,6 +773,79 @@ export default function CrewDetailScreen() {
           </View>
 
           <HairlineDivider />
+
+          {/* Per-member attendance — last attended date and a hairline
+              attendance ratio. A 1:1 nudge appears for anyone drifting
+              under 50% over the trailing window (≥3 eligible sessions),
+              so a single missed session never trips the prompt. */}
+          {aggregates && aggregates.memberAttendance.length > 0 ? (
+            <>
+              <View style={styles.section}>
+                <Eyebrow>ATTENDANCE</Eyebrow>
+                <View style={{ height: 8 }} />
+                {aggregates.memberAttendance.map(
+                  (a: CrewMemberAttendance, idx: number) => {
+                    const ratePct =
+                      a.attendanceRate != null
+                        ? Math.round(a.attendanceRate * 100)
+                        : null;
+                    return (
+                      <React.Fragment key={a.memberId}>
+                        {idx > 0 ? <HairlineDivider /> : null}
+                        <View style={styles.attendanceRow}>
+                          <MonogramTile
+                            name={a.contactName}
+                            size={32}
+                            accent={a.lowAttendance}
+                          />
+                          <View style={{ flex: 1 }}>
+                            <Text style={[styles.memberName, { color: colors.paper }]}>
+                              {a.contactName}
+                            </Text>
+                            <Text style={[styles.memberMeta, { color: colors.stone }]}>
+                              LAST {formatRelativeDate(a.lastAttendedAt)}
+                              {a.eligibleSessions > 0
+                                ? ` · ${a.attendedSessions}/${a.eligibleSessions}`
+                                : ""}
+                            </Text>
+                            {a.lowAttendance ? (
+                              <Text
+                                style={[
+                                  styles.attendanceNudge,
+                                  { color: colors.terracotta },
+                                ]}
+                              >
+                                Drifting — maybe a 1:1 check-in?
+                              </Text>
+                            ) : null}
+                          </View>
+                          {ratePct != null ? (
+                            <Text
+                              style={[
+                                styles.attendancePct,
+                                {
+                                  color: a.lowAttendance
+                                    ? colors.terracotta
+                                    : colors.paper,
+                                },
+                              ]}
+                            >
+                              {ratePct}%
+                            </Text>
+                          ) : (
+                            <Text style={[styles.attendancePct, { color: colors.stone }]}>
+                              —
+                            </Text>
+                          )}
+                        </View>
+                      </React.Fragment>
+                    );
+                  },
+                )}
+              </View>
+              <HairlineDivider />
+            </>
+          ) : null}
 
           {/* Add member picker */}
           {showAddMember ? (
@@ -1015,6 +1259,14 @@ const styles = StyleSheet.create({
   sectionHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   sectionAction: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.6 },
   memberRow: { flexDirection: "row", alignItems: "center", paddingVertical: 12, gap: 12 },
+  patternMeta: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.4 },
+  attendanceRow: { flexDirection: "row", alignItems: "center", paddingVertical: 12, gap: 12 },
+  attendancePct: { fontSize: 16, fontFamily: SERIF, letterSpacing: -0.2 },
+  attendanceNudge: {
+    fontSize: 12,
+    fontFamily: SERIF_ITALIC,
+    marginTop: 4,
+  },
   memberName: { fontSize: 16, fontFamily: SERIF },
   memberMeta: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.4, marginTop: 2 },
   removeGlyph: { fontSize: 22, fontFamily: SERIF, lineHeight: 24 },

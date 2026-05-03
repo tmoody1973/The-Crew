@@ -2644,6 +2644,73 @@ export const MarkCrewThreadReadResponse = zod.object({
 });
 
 /**
+ * @summary Pattern-over-time aggregates — 12-month sparkline and per-member attendance
+ */
+export const GetCrewAggregatesParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetCrewAggregatesResponse = zod.object({
+  crewId: zod.number(),
+  cadence: zod.enum(["weekly", "biweekly", "monthly", "ad_hoc"]),
+  monthlyTarget: zod
+    .number()
+    .describe(
+      "Sessions per month implied by the crew's cadence (0 for ad_hoc).",
+    ),
+  sparkline: zod
+    .array(
+      zod.object({
+        month: zod
+          .string()
+          .describe("ISO month identifier (YYYY-MM) for the bucket."),
+        sessionsHeld: zod
+          .number()
+          .describe("Count of completed sessions in this month."),
+        target: zod
+          .number()
+          .describe("Cadence-derived monthly target (e.g. weekly = ~4.3)."),
+      }),
+    )
+    .describe(
+      "12 monthly buckets, oldest first, ending with the current month.",
+    ),
+  currentStreakMonths: zod
+    .number()
+    .describe(
+      "Consecutive months (ending with the most recent completed month) where sessionsHeld >= target. 0 for ad_hoc crews.",
+    ),
+  totalCompletedSessions: zod
+    .number()
+    .describe("Lifetime completed session count for the crew."),
+  memberAttendance: zod.array(
+    zod.object({
+      memberId: zod.number(),
+      contactId: zod.number(),
+      contactName: zod.string(),
+      eligibleSessions: zod
+        .number()
+        .describe(
+          "Completed sessions in the trailing 12-month window held since the member joined (and while not paused).",
+        ),
+      attendedSessions: zod.number(),
+      attendanceRate: zod
+        .number()
+        .nullish()
+        .describe(
+          "attendedSessions \/ eligibleSessions over the trailing 12-month window, 0..1. Null when no eligible sessions.",
+        ),
+      lastAttendedAt: zod.coerce.date().nullish(),
+      lowAttendance: zod
+        .boolean()
+        .describe(
+          "True when attendanceRate < 0.5 over the trailing 12-month window with at least 3 eligible sessions — surfaces a gentle 1:1 nudge.",
+        ),
+    }),
+  ),
+});
+
+/**
  * @summary Mark a crew session complete with per-member attendance and apply Hall Hours
  */
 export const CompleteCrewSessionParams = zod.object({

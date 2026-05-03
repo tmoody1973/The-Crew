@@ -1844,6 +1844,53 @@ export interface CompleteCrewSessionBody {
   durationMinutes?: number;
 }
 
+export interface CrewSparklineBucket {
+  /** ISO month identifier (YYYY-MM) for the bucket. */
+  month: string;
+  /** Count of completed sessions in this month. */
+  sessionsHeld: number;
+  /** Cadence-derived monthly target (e.g. weekly = ~4.3). */
+  target: number;
+}
+
+export interface CrewMemberAttendance {
+  memberId: number;
+  contactId: number;
+  contactName: string;
+  /** Completed sessions in the trailing 12-month window held since the member joined (and while not paused). */
+  eligibleSessions: number;
+  attendedSessions: number;
+  /** attendedSessions / eligibleSessions over the trailing 12-month window, 0..1. Null when no eligible sessions. */
+  attendanceRate?: number | null;
+  lastAttendedAt?: string | null;
+  /** True when attendanceRate < 0.5 over the trailing 12-month window with at least 3 eligible sessions — surfaces a gentle 1:1 nudge. */
+  lowAttendance: boolean;
+}
+
+export type CrewAggregatesCadence =
+  (typeof CrewAggregatesCadence)[keyof typeof CrewAggregatesCadence];
+
+export const CrewAggregatesCadence = {
+  weekly: "weekly",
+  biweekly: "biweekly",
+  monthly: "monthly",
+  ad_hoc: "ad_hoc",
+} as const;
+
+export interface CrewAggregates {
+  crewId: number;
+  cadence: CrewAggregatesCadence;
+  /** Sessions per month implied by the crew's cadence (0 for ad_hoc). */
+  monthlyTarget: number;
+  /** 12 monthly buckets, oldest first, ending with the current month. */
+  sparkline: CrewSparklineBucket[];
+  /** Consecutive months (ending with the most recent completed month) where sessionsHeld >= target. 0 for ad_hoc crews. */
+  currentStreakMonths: number;
+  /** Lifetime completed session count for the crew. */
+  totalCompletedSessions: number;
+  memberAttendance: CrewMemberAttendance[];
+}
+
 export type CompleteCrewSessionResultUpdatedContactsItem = {
   contactId: number;
   contactName: string;

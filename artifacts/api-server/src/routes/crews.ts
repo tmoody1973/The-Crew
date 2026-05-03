@@ -715,6 +715,138 @@ router.post("/crews/:id/sessions/:sessionId/skip", requireAuth, async (req, res)
   res.json({ session: updatedSession });
 });
 
+// GET /crews/:id/aggregates — pattern over time (12-month sparkline +
+// per-member attendance) used by the crew detail screen to surface a
+// gentle, non-gamified read on how the crew is actually doing. Streak
+// here means "consecutive months at or above the cadence target", not a
+// scoreboard.
+router.get("/crews/:id/aggregates", requireAuth, async (req, res) => {
+  const userId = getUserId(req);
+  const id = parseInt(String(req.params.id));
+  const crew = await ownedCrew(userId, id);
+  if (!crew) {
+    res.status(404).json({ error: "Crew not found" });
+    return;
+  }
+
+  // Pull lifetime completed sessions and the current member roster.
+  const allSessions = await db
+    .select({
+      id: crewSessions.id,
+      scheduledFor: crewSessions.scheduledFor,
+      createdAt: crewSessions.createdAt,
+      status: crewSessions.status,
+      attendeeContactIds: crewSessions.attendeeContactIds,
+    })
+    .from(crewSessions)
+    .where(eq(crewSessions.crewId, id));
+  const completed = allSessions.filter((s) => s.status === "completed");
+  const members = await enrichMembers(crew.id);
+
+  // Cadence → monthly target. Average days per month ≈ 30.4375.
+  const cadenceDays = CADENCE_DAYS[crew.cadence] ?? 0;
+  const monthlyTarget = cadenceDays > 0 ? 30.4375 / cadenceDays : 0;
+
+  // Build 12 month buckets, oldest first, ending with the current month.
+  const now = new Date();
+  const buckets: Array<{ month: string; sessionsHeld: number; target: number }> = [];
+  const monthKey = (d: Date) =>
+    `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+  for (let i = 11; i >= 0; i--) {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+    buckets.push({
+      month: monthKey(d),
+      sessionsHeld: 0,
+      target: Math.round(monthlyTarget * 100) / 100,
+    });
+  }
+  const bucketIdx = new Map(buckets.map((b, i) => [b.month, i]));
+  for (const s of completed) {
+    const when = s.scheduledFor ?? s.createdAt;
+    const key = monthKey(new Date(when));
+    const idx = bucketIdx.get(key);
+    if (idx != null) buckets[idx].sessionsHeld += 1;
+  }
+
+  // Streak = consecutive trailing months meeting target. We exclude the
+  // current (in-progress) month so an early-month dip doesn't break the
+  // streak. ad_hoc crews have no target, so their streak is 0.
+  let currentStreakMonths = 0;
+  if (monthlyTarget > 0 && buckets.length >= 2) {
+    for (let i = buckets.length - 2; i >= 0; i--) {
+      if (buckets[i].sessionsHeld >= Math.floor(monthlyTarget)) {
+        currentStreakMonths += 1;
+      } else {
+        break;
+      }
+    }
+  }
+
+  // Per-member attendance: a session is "eligible" for a member if it
+  // happened inside the trailing 12-month window, on or after they
+  // joined the crew, and before they were paused. The trailing window
+  // matches the sparkline so the nudge reads against the same picture
+  // the user is looking at — old history doesn't keep a member flagged
+  // (or shielded) forever. `lastAttendedAt` looks across all history so
+  // "LAST 2 YRS AGO" still reads correctly when relevant.
+  const trailingWindowStart = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1),
+  ).getTime();
+  const memberAttendance = members.map((m) => {
+    const joinedAt = new Date(m.createdAt).getTime();
+    const pausedAt = m.pausedAt ? new Date(m.pausedAt).getTime() : null;
+    let eligible = 0;
+    let attended = 0;
+    let lastAttendedAt: Date | null = null;
+    for (const s of completed) {
+      const whenSrc = s.scheduledFor ?? s.createdAt;
+      const when = new Date(whenSrc).getTime();
+      const ids = s.attendeeContactIds ?? [];
+      // Track lifetime last-attended date (display-only), independent of
+      // the trailing window used for the rate.
+      if (ids.includes(m.contactId)) {
+        const d = new Date(whenSrc);
+        if (!lastAttendedAt || d > lastAttendedAt) lastAttendedAt = d;
+      }
+      if (when < trailingWindowStart) continue;
+      if (when < joinedAt) continue;
+      if (pausedAt != null && when > pausedAt) continue;
+      eligible += 1;
+      if (ids.includes(m.contactId)) {
+        attended += 1;
+      }
+    }
+    const attendanceRate = eligible > 0 ? attended / eligible : null;
+    // Need at least 3 eligible sessions before we suggest a 1:1 — a brand
+    // new member missing their first session shouldn't trip the prompt.
+    const lowAttendance =
+      eligible >= 3 && attendanceRate != null && attendanceRate < 0.5;
+    return {
+      memberId: m.id,
+      contactId: m.contactId,
+      contactName: m.contactName,
+      eligibleSessions: eligible,
+      attendedSessions: attended,
+      attendanceRate:
+        attendanceRate != null
+          ? Math.round(attendanceRate * 1000) / 1000
+          : null,
+      lastAttendedAt: lastAttendedAt ? (lastAttendedAt as Date).toISOString() : null,
+      lowAttendance,
+    };
+  });
+
+  res.json({
+    crewId: crew.id,
+    cadence: crew.cadence,
+    monthlyTarget: Math.round(monthlyTarget * 100) / 100,
+    sparkline: buckets,
+    currentStreakMonths,
+    totalCompletedSessions: completed.length,
+    memberAttendance,
+  });
+});
+
 // ── Crew thread (chat) ──────────────────────────────────────────────────
 // One shared message feed per crew. Owner posts; messages can optionally
 // be attributed to a member contact. Read state is per-user via
