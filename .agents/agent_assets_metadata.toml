@@ -1,8 +1,31 @@
 uploads = []
-outputs = []
 
 [[generated]]
 id = "cSdoCK2jDHj7jD3cIuWfH"
 uri = "file://artifacts/mobile/assets/images/icon.png"
 type = "image"
 title = "generated_image"
+
+[[generated]]
+id = "PjOvbW6YoHydyrG5_Bj1s"
+uri = "file://attached_assets/cover_candidates/concept_a_table.png"
+type = "image"
+title = "two friends warm table"
+
+[[generated]]
+id = "vEQHX9x9NbDrFJ0RVdgmm"
+uri = "file://attached_assets/cover_candidates/concept_b_silhouettes.png"
+type = "image"
+title = "silhouettes dusk street"
+
+[[generated]]
+id = "PSgvViBaIJqNFsa2Q7T4K"
+uri = "file://attached_assets/cover_candidates/concept_c_phone.png"
+type = "image"
+title = "phone warm bokeh"
+
+[[outputs]]
+id = "EC2hg6qzY1FesD0eyZGyW"
+uri = "file://attached_assets/the-crew-cover.png"
+type = "image"
+title = "The Crew — Hackathon Cover (1920x1080)"
