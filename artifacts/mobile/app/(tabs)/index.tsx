@@ -361,12 +361,19 @@ export default function CrewScreen() {
           hitSlop={6}
           testID="crew-create-btn"
         >
-          <Text style={[styles.crewCreateChipText, { color: colors.paper }]}>
+          <Text
+            style={[styles.crewCreateChipText, { color: colors.paper }]}
+            numberOfLines={1}
+            allowFontScaling={false}
+          >
             + NEW CREW
           </Text>
         </TouchableOpacity>
         {crews.length === 0 ? (
-          <Text style={[styles.crewEmptyHelper, { color: colors.stone }]} numberOfLines={2}>
+          <Text
+            style={[styles.crewEmptyHelper, { color: colors.stone }]}
+            numberOfLines={2}
+          >
             Group close contacts{"\n"}into a crew.
           </Text>
         ) : null}
@@ -598,14 +605,17 @@ const styles = StyleSheet.create({
   crewCreateChip: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 9,
     borderWidth: 1,
+    flexShrink: 0,
   },
   crewCreateChipText: {
     fontSize: 12,
     fontFamily: INTER_SB,
-    letterSpacing: 1.6,
+    letterSpacing: 1.4,
+    includeFontPadding: false,
   },
   crewEmptyHelper: {
     fontSize: 11,
@@ -614,6 +624,7 @@ const styles = StyleSheet.create({
     lineHeight: 14,
     maxWidth: 160,
     marginLeft: 4,
+    flexShrink: 0,
   },
   crewChip: {
     flexDirection: "row",
