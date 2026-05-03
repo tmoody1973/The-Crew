@@ -13,6 +13,8 @@ export interface ContactSummary {
   totalHallHours: number;
   daysSinceLastHang?: number | null;
   obsessions?: string[] | null;
+  needsRebookHangIds?: number[] | null;
+  crewCadenceDays?: number | null;
 }
 
 interface ContactCardProps {
@@ -47,6 +49,8 @@ export function ContactCard({ contact, onPress, drifting, inTown }: ContactCardP
   const colors = useColors();
   const drift = drifting ? "danger" : getDriftStatus(contact.tier, contact.daysSinceLastHang);
   const isDanger = drift === "danger";
+  const needsRebookCount = contact.needsRebookHangIds?.length ?? 0;
+  const needsRebook = needsRebookCount > 0;
 
   return (
     <TouchableOpacity
@@ -55,7 +59,7 @@ export function ContactCard({ contact, onPress, drifting, inTown }: ContactCardP
       activeOpacity={0.6}
       testID={`contact-card-${contact.id}`}
     >
-      <MonogramTile name={contact.name} size={40} accent={isDanger} />
+      <MonogramTile name={contact.name} size={40} accent={isDanger || needsRebook} />
 
       <View style={styles.info}>
         <Text style={[styles.name, { color: colors.paper }]} numberOfLines={1}>
@@ -89,6 +93,20 @@ export function ContactCard({ contact, onPress, drifting, inTown }: ContactCardP
               </Text>
             </>
           ) : null}
+          {needsRebook ? (
+            <>
+              <Text style={[styles.meta, { color: colors.stone }]}>·</Text>
+              <View
+                style={[styles.rebookBadge, { borderColor: colors.terracotta }]}
+                testID={`needs-rebook-${contact.id}`}
+              >
+                <Text style={[styles.rebookText, { color: colors.terracotta }]}>
+                  ↺ NEEDS REBOOK
+                  {needsRebookCount > 1 ? ` ×${needsRebookCount}` : ""}
+                </Text>
+              </View>
+            </>
+          ) : null}
         </View>
       </View>
 
@@ -109,5 +127,11 @@ const styles = StyleSheet.create({
   name: { fontSize: 19, fontFamily: SERIF, letterSpacing: -0.2 },
   metaRow: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
   meta: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.4 },
+  rebookBadge: {
+    borderWidth: 1,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  rebookText: { fontSize: 9, fontFamily: INTER_SB, letterSpacing: 1.2 },
   chevron: { fontSize: 24, fontFamily: SERIF, lineHeight: 24 },
 });

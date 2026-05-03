@@ -122,6 +122,10 @@ export const ListContactsResponseItem = zod.object({
   lastHangAt: zod.coerce.date().nullish(),
   lastTouchAt: zod.coerce.date().nullish(),
   daysSinceLastHang: zod.number().nullish(),
+  needsRebookHangIds: zod
+    .array(zod.number())
+    .optional()
+    .describe("IDs of cancelled hangs with this contact awaiting rebook."),
   createdAt: zod.coerce.date(),
 });
 export const ListContactsResponse = zod.array(ListContactsResponseItem);
@@ -185,6 +189,10 @@ export const GetContactResponse = zod.object({
   lastHangAt: zod.coerce.date().nullish(),
   lastTouchAt: zod.coerce.date().nullish(),
   daysSinceLastHang: zod.number().nullish(),
+  needsRebookHangIds: zod
+    .array(zod.number())
+    .optional()
+    .describe("IDs of cancelled hangs with this contact awaiting rebook."),
   createdAt: zod.coerce.date(),
 });
 
@@ -243,6 +251,10 @@ export const UpdateContactResponse = zod.object({
   lastHangAt: zod.coerce.date().nullish(),
   lastTouchAt: zod.coerce.date().nullish(),
   daysSinceLastHang: zod.number().nullish(),
+  needsRebookHangIds: zod
+    .array(zod.number())
+    .optional()
+    .describe("IDs of cancelled hangs with this contact awaiting rebook."),
   createdAt: zod.coerce.date(),
 });
 
@@ -304,7 +316,27 @@ export const ListHangsResponseItem = zod.object({
   scheduledAt: zod.coerce.date().nullish(),
   durationMinutes: zod.number().nullish(),
   vibe: zod.enum(["chill", "activity", "catch_up", "celebration"]).nullish(),
+  activityType: zod
+    .enum([
+      "show",
+      "walk",
+      "meal",
+      "hobby",
+      "errand",
+      "game",
+      "work_side_by_side",
+      "build",
+      "talk",
+    ])
+    .nullish(),
+  activityTitle: zod.string().nullish(),
   status: zod.enum(["draft", "sent", "confirmed", "completed", "cancelled"]),
+  cancelledAt: zod.coerce.date().nullish(),
+  cancelledBy: zod.enum(["host", "attendee"]).nullish(),
+  cancelReason: zod.string().nullish(),
+  needsRebook: zod.boolean().optional(),
+  rebookSnoozedUntil: zod.coerce.date().nullish(),
+  rebookHangId: zod.number().nullish(),
   recapPhotoUrl: zod.string().nullish(),
   recapNote: zod.string().nullish(),
   recapVoiceMemoUrl: zod.string().nullish(),
@@ -358,6 +390,12 @@ export const ListHangsResponseItem = zod.object({
         lastHangAt: zod.coerce.date().nullish(),
         lastTouchAt: zod.coerce.date().nullish(),
         daysSinceLastHang: zod.number().nullish(),
+        needsRebookHangIds: zod
+          .array(zod.number())
+          .optional()
+          .describe(
+            "IDs of cancelled hangs with this contact awaiting rebook.",
+          ),
         createdAt: zod.coerce.date(),
       }),
     }),
@@ -377,6 +415,20 @@ export const CreateHangBody = zod.object({
   scheduledAt: zod.coerce.date().optional(),
   durationMinutes: zod.number().optional(),
   vibe: zod.enum(["chill", "activity", "catch_up", "celebration"]).optional(),
+  activityType: zod
+    .enum([
+      "show",
+      "walk",
+      "meal",
+      "hobby",
+      "errand",
+      "game",
+      "work_side_by_side",
+      "build",
+      "talk",
+    ])
+    .optional(),
+  activityTitle: zod.string().optional(),
 });
 
 /**
@@ -403,7 +455,27 @@ export const GetHangResponse = zod.object({
   scheduledAt: zod.coerce.date().nullish(),
   durationMinutes: zod.number().nullish(),
   vibe: zod.enum(["chill", "activity", "catch_up", "celebration"]).nullish(),
+  activityType: zod
+    .enum([
+      "show",
+      "walk",
+      "meal",
+      "hobby",
+      "errand",
+      "game",
+      "work_side_by_side",
+      "build",
+      "talk",
+    ])
+    .nullish(),
+  activityTitle: zod.string().nullish(),
   status: zod.enum(["draft", "sent", "confirmed", "completed", "cancelled"]),
+  cancelledAt: zod.coerce.date().nullish(),
+  cancelledBy: zod.enum(["host", "attendee"]).nullish(),
+  cancelReason: zod.string().nullish(),
+  needsRebook: zod.boolean().optional(),
+  rebookSnoozedUntil: zod.coerce.date().nullish(),
+  rebookHangId: zod.number().nullish(),
   recapPhotoUrl: zod.string().nullish(),
   recapNote: zod.string().nullish(),
   recapVoiceMemoUrl: zod.string().nullish(),
@@ -457,6 +529,12 @@ export const GetHangResponse = zod.object({
         lastHangAt: zod.coerce.date().nullish(),
         lastTouchAt: zod.coerce.date().nullish(),
         daysSinceLastHang: zod.number().nullish(),
+        needsRebookHangIds: zod
+          .array(zod.number())
+          .optional()
+          .describe(
+            "IDs of cancelled hangs with this contact awaiting rebook.",
+          ),
         createdAt: zod.coerce.date(),
       }),
     }),
@@ -478,6 +556,20 @@ export const UpdateHangBody = zod.object({
   scheduledAt: zod.coerce.date().optional(),
   durationMinutes: zod.number().optional(),
   vibe: zod.enum(["chill", "activity", "catch_up", "celebration"]).optional(),
+  activityType: zod
+    .enum([
+      "show",
+      "walk",
+      "meal",
+      "hobby",
+      "errand",
+      "game",
+      "work_side_by_side",
+      "build",
+      "talk",
+    ])
+    .optional(),
+  activityTitle: zod.string().optional(),
   status: zod
     .enum(["draft", "sent", "confirmed", "completed", "cancelled"])
     .optional(),
@@ -493,7 +585,27 @@ export const UpdateHangResponse = zod.object({
   scheduledAt: zod.coerce.date().nullish(),
   durationMinutes: zod.number().nullish(),
   vibe: zod.enum(["chill", "activity", "catch_up", "celebration"]).nullish(),
+  activityType: zod
+    .enum([
+      "show",
+      "walk",
+      "meal",
+      "hobby",
+      "errand",
+      "game",
+      "work_side_by_side",
+      "build",
+      "talk",
+    ])
+    .nullish(),
+  activityTitle: zod.string().nullish(),
   status: zod.enum(["draft", "sent", "confirmed", "completed", "cancelled"]),
+  cancelledAt: zod.coerce.date().nullish(),
+  cancelledBy: zod.enum(["host", "attendee"]).nullish(),
+  cancelReason: zod.string().nullish(),
+  needsRebook: zod.boolean().optional(),
+  rebookSnoozedUntil: zod.coerce.date().nullish(),
+  rebookHangId: zod.number().nullish(),
   recapPhotoUrl: zod.string().nullish(),
   recapNote: zod.string().nullish(),
   recapVoiceMemoUrl: zod.string().nullish(),
@@ -527,6 +639,119 @@ export const GetHangIcsParams = zod.object({
 });
 
 /**
+ * @summary Soft-cancel a hang and mark it as needing rebook
+ */
+export const CancelHangParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const CancelHangBody = zod.object({
+  cancelledBy: zod.enum(["host", "attendee"]),
+  reason: zod.string().optional(),
+});
+
+export const CancelHangResponse = zod.object({
+  id: zod.number(),
+  hostUserId: zod.number(),
+  placeName: zod.string().nullish(),
+  placeAddress: zod.string().nullish(),
+  placeId: zod.string().nullish(),
+  placeKind: zod.enum(["suggested", "searched", "home", "custom"]).nullish(),
+  scheduledAt: zod.coerce.date().nullish(),
+  durationMinutes: zod.number().nullish(),
+  vibe: zod.enum(["chill", "activity", "catch_up", "celebration"]).nullish(),
+  activityType: zod
+    .enum([
+      "show",
+      "walk",
+      "meal",
+      "hobby",
+      "errand",
+      "game",
+      "work_side_by_side",
+      "build",
+      "talk",
+    ])
+    .nullish(),
+  activityTitle: zod.string().nullish(),
+  status: zod.enum(["draft", "sent", "confirmed", "completed", "cancelled"]),
+  cancelledAt: zod.coerce.date().nullish(),
+  cancelledBy: zod.enum(["host", "attendee"]).nullish(),
+  cancelReason: zod.string().nullish(),
+  needsRebook: zod.boolean().optional(),
+  rebookSnoozedUntil: zod.coerce.date().nullish(),
+  rebookHangId: zod.number().nullish(),
+  recapPhotoUrl: zod.string().nullish(),
+  recapNote: zod.string().nullish(),
+  recapVoiceMemoUrl: zod.string().nullish(),
+  recappedAt: zod.coerce.date().nullish(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Take a recovery action on a cancelled hang
+ */
+export const RecoverHangParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const RecoverHangBody = zod.object({
+  action: zod.enum([
+    "draft_message",
+    "reschedule",
+    "downgrade_async",
+    "snooze",
+    "dismiss",
+  ]),
+  snoozeWeeks: zod.number().optional(),
+  scheduledAt: zod.coerce.date().optional(),
+});
+
+export const RecoverHangResponse = zod.object({
+  action: zod.string(),
+  draftedMessage: zod.string().nullish(),
+  newHangId: zod.number().nullish(),
+  snoozedUntil: zod.coerce.date().nullish(),
+  hang: zod.object({
+    id: zod.number(),
+    hostUserId: zod.number(),
+    placeName: zod.string().nullish(),
+    placeAddress: zod.string().nullish(),
+    placeId: zod.string().nullish(),
+    placeKind: zod.enum(["suggested", "searched", "home", "custom"]).nullish(),
+    scheduledAt: zod.coerce.date().nullish(),
+    durationMinutes: zod.number().nullish(),
+    vibe: zod.enum(["chill", "activity", "catch_up", "celebration"]).nullish(),
+    activityType: zod
+      .enum([
+        "show",
+        "walk",
+        "meal",
+        "hobby",
+        "errand",
+        "game",
+        "work_side_by_side",
+        "build",
+        "talk",
+      ])
+      .nullish(),
+    activityTitle: zod.string().nullish(),
+    status: zod.enum(["draft", "sent", "confirmed", "completed", "cancelled"]),
+    cancelledAt: zod.coerce.date().nullish(),
+    cancelledBy: zod.enum(["host", "attendee"]).nullish(),
+    cancelReason: zod.string().nullish(),
+    needsRebook: zod.boolean().optional(),
+    rebookSnoozedUntil: zod.coerce.date().nullish(),
+    rebookHangId: zod.number().nullish(),
+    recapPhotoUrl: zod.string().nullish(),
+    recapNote: zod.string().nullish(),
+    recapVoiceMemoUrl: zod.string().nullish(),
+    recappedAt: zod.coerce.date().nullish(),
+    createdAt: zod.coerce.date(),
+  }),
+});
+
+/**
  * @summary Submit hang recap and log Hall hours
  */
 export const SubmitHangRecapParams = zod.object({
@@ -551,7 +776,27 @@ export const SubmitHangRecapResponse = zod.object({
     scheduledAt: zod.coerce.date().nullish(),
     durationMinutes: zod.number().nullish(),
     vibe: zod.enum(["chill", "activity", "catch_up", "celebration"]).nullish(),
+    activityType: zod
+      .enum([
+        "show",
+        "walk",
+        "meal",
+        "hobby",
+        "errand",
+        "game",
+        "work_side_by_side",
+        "build",
+        "talk",
+      ])
+      .nullish(),
+    activityTitle: zod.string().nullish(),
     status: zod.enum(["draft", "sent", "confirmed", "completed", "cancelled"]),
+    cancelledAt: zod.coerce.date().nullish(),
+    cancelledBy: zod.enum(["host", "attendee"]).nullish(),
+    cancelReason: zod.string().nullish(),
+    needsRebook: zod.boolean().optional(),
+    rebookSnoozedUntil: zod.coerce.date().nullish(),
+    rebookHangId: zod.number().nullish(),
     recapPhotoUrl: zod.string().nullish(),
     recapNote: zod.string().nullish(),
     recapVoiceMemoUrl: zod.string().nullish(),
@@ -590,7 +835,27 @@ export const AttachHangVoiceMemoResponse = zod.object({
   scheduledAt: zod.coerce.date().nullish(),
   durationMinutes: zod.number().nullish(),
   vibe: zod.enum(["chill", "activity", "catch_up", "celebration"]).nullish(),
+  activityType: zod
+    .enum([
+      "show",
+      "walk",
+      "meal",
+      "hobby",
+      "errand",
+      "game",
+      "work_side_by_side",
+      "build",
+      "talk",
+    ])
+    .nullish(),
+  activityTitle: zod.string().nullish(),
   status: zod.enum(["draft", "sent", "confirmed", "completed", "cancelled"]),
+  cancelledAt: zod.coerce.date().nullish(),
+  cancelledBy: zod.enum(["host", "attendee"]).nullish(),
+  cancelReason: zod.string().nullish(),
+  needsRebook: zod.boolean().optional(),
+  rebookSnoozedUntil: zod.coerce.date().nullish(),
+  rebookHangId: zod.number().nullish(),
   recapPhotoUrl: zod.string().nullish(),
   recapNote: zod.string().nullish(),
   recapVoiceMemoUrl: zod.string().nullish(),
@@ -1203,6 +1468,10 @@ export const PromoteProspectResponse = zod.object({
     lastHangAt: zod.coerce.date().nullish(),
     lastTouchAt: zod.coerce.date().nullish(),
     daysSinceLastHang: zod.number().nullish(),
+    needsRebookHangIds: zod
+      .array(zod.number())
+      .optional()
+      .describe("IDs of cancelled hangs with this contact awaiting rebook."),
     createdAt: zod.coerce.date(),
   }),
 });
@@ -1537,6 +1806,10 @@ export const PromoteAudienceContactResponse = zod.union([
       lastHangAt: zod.coerce.date().nullish(),
       lastTouchAt: zod.coerce.date().nullish(),
       daysSinceLastHang: zod.number().nullish(),
+      needsRebookHangIds: zod
+        .array(zod.number())
+        .optional()
+        .describe("IDs of cancelled hangs with this contact awaiting rebook."),
       createdAt: zod.coerce.date(),
     }),
   }),
@@ -1827,6 +2100,345 @@ export const ListGoogleContactsResponse = zod.object({
       name: zod.string(),
       email: zod.string().nullish(),
       phone: zod.string().nullish(),
+    }),
+  ),
+});
+
+/**
+ * @summary List all standing crews for the current user
+ */
+export const ListCrewsResponseItem = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  name: zod.string(),
+  cadence: zod.enum(["weekly", "biweekly", "monthly", "ad_hoc"]),
+  defaultActivityType: zod
+    .enum([
+      "show",
+      "walk",
+      "meal",
+      "hobby",
+      "errand",
+      "game",
+      "work_side_by_side",
+      "build",
+      "talk",
+    ])
+    .nullish(),
+  defaultActivityTitle: zod.string().nullish(),
+  defaultVenueName: zod.string().nullish(),
+  defaultVenueAddress: zod.string().nullish(),
+  defaultPlaceId: zod.string().nullish(),
+  hostPolicy: zod.enum(["rotating", "fixed", "none"]),
+  members: zod.array(
+    zod.object({
+      id: zod.number(),
+      crewId: zod.number(),
+      contactId: zod.number(),
+      contactName: zod.string(),
+      isHostEligible: zod.boolean(),
+      hostOrder: zod.number(),
+      pausedAt: zod.coerce.date().nullish(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+  createdAt: zod.coerce.date(),
+});
+export const ListCrewsResponse = zod.array(ListCrewsResponseItem);
+
+/**
+ * @summary Create a new standing crew
+ */
+export const CreateCrewBody = zod.object({
+  name: zod.string(),
+  cadence: zod.enum(["weekly", "biweekly", "monthly", "ad_hoc"]).optional(),
+  defaultActivityType: zod
+    .enum([
+      "show",
+      "walk",
+      "meal",
+      "hobby",
+      "errand",
+      "game",
+      "work_side_by_side",
+      "build",
+      "talk",
+    ])
+    .optional(),
+  defaultActivityTitle: zod.string().optional(),
+  defaultVenueName: zod.string().optional(),
+  defaultVenueAddress: zod.string().optional(),
+  defaultPlaceId: zod.string().optional(),
+  hostPolicy: zod.enum(["rotating", "fixed", "none"]).optional(),
+  contactIds: zod.array(zod.number()).optional(),
+});
+
+/**
+ * @summary Get a crew with members and recent sessions
+ */
+export const GetCrewParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetCrewResponse = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  name: zod.string(),
+  cadence: zod.enum(["weekly", "biweekly", "monthly", "ad_hoc"]),
+  defaultActivityType: zod
+    .enum([
+      "show",
+      "walk",
+      "meal",
+      "hobby",
+      "errand",
+      "game",
+      "work_side_by_side",
+      "build",
+      "talk",
+    ])
+    .nullish(),
+  defaultActivityTitle: zod.string().nullish(),
+  defaultVenueName: zod.string().nullish(),
+  defaultVenueAddress: zod.string().nullish(),
+  defaultPlaceId: zod.string().nullish(),
+  hostPolicy: zod.enum(["rotating", "fixed", "none"]),
+  members: zod.array(
+    zod.object({
+      id: zod.number(),
+      crewId: zod.number(),
+      contactId: zod.number(),
+      contactName: zod.string(),
+      isHostEligible: zod.boolean(),
+      hostOrder: zod.number(),
+      pausedAt: zod.coerce.date().nullish(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+  sessions: zod.array(
+    zod.object({
+      id: zod.number(),
+      crewId: zod.number(),
+      hangId: zod.number().nullish(),
+      hostContactId: zod.number().nullish(),
+      hostContactName: zod.string().nullish(),
+      scheduledFor: zod.coerce.date().nullish(),
+      status: zod.enum(["suggested", "scheduled", "completed", "skipped"]),
+      note: zod.string().nullish(),
+      attendeeContactIds: zod.array(zod.number()).nullish(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+  nextSession: zod
+    .object({
+      suggestedDate: zod.coerce.date().nullish(),
+      proposedHostContactId: zod.number().nullish(),
+      proposedHostContactName: zod.string().nullish(),
+      cadenceDays: zod.number(),
+    })
+    .nullish(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Update crew settings
+ */
+export const UpdateCrewParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateCrewBody = zod.object({
+  name: zod.string().optional(),
+  cadence: zod.enum(["weekly", "biweekly", "monthly", "ad_hoc"]).optional(),
+  defaultActivityType: zod
+    .enum([
+      "show",
+      "walk",
+      "meal",
+      "hobby",
+      "errand",
+      "game",
+      "work_side_by_side",
+      "build",
+      "talk",
+    ])
+    .optional(),
+  defaultActivityTitle: zod.string().optional(),
+  defaultVenueName: zod.string().optional(),
+  defaultVenueAddress: zod.string().optional(),
+  defaultPlaceId: zod.string().optional(),
+  hostPolicy: zod.enum(["rotating", "fixed", "none"]).optional(),
+});
+
+export const UpdateCrewResponse = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  name: zod.string(),
+  cadence: zod.enum(["weekly", "biweekly", "monthly", "ad_hoc"]),
+  defaultActivityType: zod
+    .enum([
+      "show",
+      "walk",
+      "meal",
+      "hobby",
+      "errand",
+      "game",
+      "work_side_by_side",
+      "build",
+      "talk",
+    ])
+    .nullish(),
+  defaultActivityTitle: zod.string().nullish(),
+  defaultVenueName: zod.string().nullish(),
+  defaultVenueAddress: zod.string().nullish(),
+  defaultPlaceId: zod.string().nullish(),
+  hostPolicy: zod.enum(["rotating", "fixed", "none"]),
+  members: zod.array(
+    zod.object({
+      id: zod.number(),
+      crewId: zod.number(),
+      contactId: zod.number(),
+      contactName: zod.string(),
+      isHostEligible: zod.boolean(),
+      hostOrder: zod.number(),
+      pausedAt: zod.coerce.date().nullish(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Delete a standing crew
+ */
+export const DeleteCrewParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * @summary Add a contact to a crew
+ */
+export const AddCrewMemberParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const AddCrewMemberBody = zod.object({
+  contactId: zod.number(),
+  isHostEligible: zod.boolean().optional(),
+});
+
+/**
+ * @summary Update a crew member (host eligibility, pause/unpause)
+ */
+export const UpdateCrewMemberParams = zod.object({
+  id: zod.coerce.number(),
+  memberId: zod.coerce.number(),
+});
+
+export const UpdateCrewMemberBody = zod.object({
+  isHostEligible: zod.boolean().optional(),
+  paused: zod.boolean().optional(),
+});
+
+export const UpdateCrewMemberResponse = zod.object({
+  id: zod.number(),
+  crewId: zod.number(),
+  contactId: zod.number(),
+  contactName: zod.string(),
+  isHostEligible: zod.boolean(),
+  hostOrder: zod.number(),
+  pausedAt: zod.coerce.date().nullish(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Remove a member from the crew (quiet exit — no notification)
+ */
+export const RemoveCrewMemberParams = zod.object({
+  id: zod.coerce.number(),
+  memberId: zod.coerce.number(),
+});
+
+/**
+ * @summary Get the suggested next session date and proposed host for a crew
+ */
+export const GetNextCrewSessionParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetNextCrewSessionResponse = zod.object({
+  suggestedDate: zod.coerce.date().nullish(),
+  proposedHostContactId: zod.number().nullish(),
+  proposedHostContactName: zod.string().nullish(),
+  cadenceDays: zod.number(),
+});
+
+/**
+ * @summary List sessions for a crew
+ */
+export const ListCrewSessionsParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ListCrewSessionsResponseItem = zod.object({
+  id: zod.number(),
+  crewId: zod.number(),
+  hangId: zod.number().nullish(),
+  hostContactId: zod.number().nullish(),
+  hostContactName: zod.string().nullish(),
+  scheduledFor: zod.coerce.date().nullish(),
+  status: zod.enum(["suggested", "scheduled", "completed", "skipped"]),
+  note: zod.string().nullish(),
+  attendeeContactIds: zod.array(zod.number()).nullish(),
+  createdAt: zod.coerce.date(),
+});
+export const ListCrewSessionsResponse = zod.array(ListCrewSessionsResponseItem);
+
+/**
+ * @summary Schedule the next crew session — creates a hang and links it to the crew
+ */
+export const ScheduleCrewSessionParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ScheduleCrewSessionBody = zod.object({
+  hostContactId: zod.number().nullish(),
+  scheduledFor: zod.coerce.date(),
+  durationMinutes: zod.number().optional(),
+});
+
+/**
+ * @summary Mark a crew session complete with per-member attendance and apply Hall Hours
+ */
+export const CompleteCrewSessionParams = zod.object({
+  id: zod.coerce.number(),
+  sessionId: zod.coerce.number(),
+});
+
+export const CompleteCrewSessionBody = zod.object({
+  attendeeContactIds: zod.array(zod.number()),
+  note: zod.string().optional(),
+  durationMinutes: zod.number().optional(),
+});
+
+export const CompleteCrewSessionResponse = zod.object({
+  session: zod.object({
+    id: zod.number(),
+    crewId: zod.number(),
+    hangId: zod.number().nullish(),
+    hostContactId: zod.number().nullish(),
+    hostContactName: zod.string().nullish(),
+    scheduledFor: zod.coerce.date().nullish(),
+    status: zod.enum(["suggested", "scheduled", "completed", "skipped"]),
+    note: zod.string().nullish(),
+    attendeeContactIds: zod.array(zod.number()).nullish(),
+    createdAt: zod.coerce.date(),
+  }),
+  updatedContacts: zod.array(
+    zod.object({
+      contactId: zod.number(),
+      contactName: zod.string(),
+      hoursAdded: zod.number(),
     }),
   ),
 });

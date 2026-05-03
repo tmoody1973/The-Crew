@@ -1,0 +1,603 @@
+import React, { useState, useCallback } from "react";
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  Alert,
+  ActivityIndicator,
+  TextInput,
+  RefreshControl,
+  Platform,
+} from "react-native";
+import { useLocalSearchParams, useRouter, Stack, useFocusEffect } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import * as Haptics from "expo-haptics";
+import { useColors } from "@/hooks/useColors";
+import {
+  getCrew,
+  scheduleCrewSession,
+  completeCrewSession,
+  removeCrewMember,
+  updateCrewMember,
+  deleteCrew,
+  addCrewMember,
+  listContacts,
+  type CrewDetail,
+  type CrewMember,
+  type CrewSession,
+  type Contact,
+} from "@workspace/api-client-react";
+import { MonogramTile } from "@/components/MonogramTile";
+import { HairlineDivider } from "@/components/HairlineDivider";
+import { DottedDivider } from "@/components/DottedDivider";
+import { Eyebrow } from "@/components/Eyebrow";
+import { PrintHeader } from "@/components/PrintHeader";
+import { StatusBar9to41 } from "@/components/StatusBar9to41";
+import { SERIF, SERIF_ITALIC, INTER_SB, INTER_MED } from "@/constants/fonts";
+
+const CADENCE_LABEL: Record<string, string> = {
+  weekly: "WEEKLY",
+  biweekly: "BIWEEKLY",
+  monthly: "MONTHLY",
+  ad_hoc: "AD HOC",
+};
+
+const HOST_POLICY_LABEL: Record<string, string> = {
+  rotating: "ROTATING HOST",
+  fixed: "FIXED HOST",
+  none: "NO HOST",
+};
+
+const SESSION_STATUS_GLYPH: Record<string, string> = {
+  suggested: "◇",
+  scheduled: "→",
+  completed: "◆",
+  skipped: "✕",
+};
+
+function formatDate(d: string | Date | null | undefined): string {
+  if (!d) return "TBD";
+  return new Date(d).toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  }).toUpperCase();
+}
+
+function formatDateTime(d: string | Date | null | undefined): string {
+  if (!d) return "TBD";
+  const date = new Date(d);
+  return (
+    date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).toUpperCase() +
+    " · " +
+    date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).toLowerCase()
+  );
+}
+
+export default function CrewDetailScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const colors = useColors();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const queryClient = useQueryClient();
+  const topPad = Platform.OS === "web" ? 32 : insets.top;
+
+  const [showAttendance, setShowAttendance] = useState(false);
+  const [activeSessionId, setActiveSessionId] = useState<number | null>(null);
+  const [attendees, setAttendees] = useState<number[]>([]);
+  const [recapNote, setRecapNote] = useState("");
+  const [showAddMember, setShowAddMember] = useState(false);
+
+  const {
+    data: crew,
+    isLoading,
+    refetch,
+    isRefetching,
+  } = useQuery({
+    queryKey: ["crew", id],
+    queryFn: () => getCrew(parseInt(id)),
+    enabled: !!id,
+  });
+
+  useFocusEffect(
+    useCallback(() => {
+      refetch();
+    }, [refetch]),
+  );
+
+  const { data: contactsData } = useQuery({
+    queryKey: ["contacts"],
+    queryFn: () => listContacts(),
+    enabled: showAddMember,
+  });
+
+  const scheduleM = useMutation({
+    mutationFn: (body: { scheduledFor: string; hostContactId?: number }) =>
+      scheduleCrewSession(parseInt(id), body),
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ["crew", id] });
+      queryClient.invalidateQueries({ queryKey: ["hangs"] });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      router.push(`/hang/${result.hangId}`);
+    },
+    onError: () => Alert.alert("Error", "Could not schedule session"),
+  });
+
+  const completeM = useMutation({
+    mutationFn: (body: { attendeeContactIds: number[]; note?: string }) =>
+      completeCrewSession(parseInt(id), activeSessionId!, body),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["crew", id] });
+      queryClient.invalidateQueries({ queryKey: ["contacts"] });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setShowAttendance(false);
+      setActiveSessionId(null);
+      setAttendees([]);
+      setRecapNote("");
+    },
+    onError: () => Alert.alert("Error", "Could not complete session"),
+  });
+
+  const removeMemberM = useMutation({
+    mutationFn: (memberId: number) => removeCrewMember(parseInt(id), memberId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["crew", id] });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    },
+  });
+
+  const pauseMemberM = useMutation({
+    mutationFn: ({ memberId, paused }: { memberId: number; paused: boolean }) =>
+      updateCrewMember(parseInt(id), memberId, { paused }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["crew", id] }),
+  });
+
+  const addMemberM = useMutation({
+    mutationFn: (contactId: number) =>
+      addCrewMember(parseInt(id), { contactId }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["crew", id] });
+      setShowAddMember(false);
+    },
+  });
+
+  const deleteCrewM = useMutation({
+    mutationFn: () => deleteCrew(parseInt(id)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["crews"] });
+      router.back();
+    },
+  });
+
+  const handleScheduleNext = useCallback(async () => {
+    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    const next = crew?.nextSession;
+    const suggestedDate = next?.suggestedDate ? new Date(next.suggestedDate) : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+    Alert.alert(
+      "Schedule next session",
+      `Suggested: ${formatDate(suggestedDate)}\nProposed host: ${next?.proposedHostContactName ?? "none"}`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Schedule",
+          onPress: () => {
+            scheduleM.mutate({
+              scheduledFor: suggestedDate.toISOString(),
+              hostContactId: next?.proposedHostContactId ?? undefined,
+            });
+          },
+        },
+      ],
+    );
+  }, [crew, scheduleM]);
+
+  const handleOpenAttendance = useCallback(
+    async (session: CrewSession) => {
+      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      setActiveSessionId(session.id);
+      const memberIds = (crew?.members ?? [])
+        .filter((m) => !m.pausedAt)
+        .map((m) => m.contactId);
+      setAttendees(memberIds);
+      setShowAttendance(true);
+    },
+    [crew],
+  );
+
+  const handleRemoveMember = useCallback(
+    async (member: CrewMember) => {
+      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      Alert.alert(
+        `Remove ${member.contactName}?`,
+        "They'll be quietly removed from the host queue and future sessions. No notification is sent.",
+        [
+          { text: "Cancel", style: "cancel" },
+          {
+            text: "Remove",
+            style: "destructive",
+            onPress: () => removeMemberM.mutate(member.id),
+          },
+        ],
+      );
+    },
+    [removeMemberM],
+  );
+
+  const handleDeleteCrew = useCallback(async () => {
+    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    Alert.alert(
+      "Delete crew?",
+      "This removes the crew and all its session history. This cannot be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Delete", style: "destructive", onPress: () => deleteCrewM.mutate() },
+      ],
+    );
+  }, [deleteCrewM]);
+
+  if (isLoading) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.ink }]}>
+        <ActivityIndicator color={colors.terracotta} style={{ marginTop: 80 }} />
+      </View>
+    );
+  }
+
+  if (!crew) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.ink, alignItems: "center", justifyContent: "center" }]}>
+        <Text style={{ color: colors.stone, fontFamily: SERIF }}>Crew not found.</Text>
+      </View>
+    );
+  }
+
+  const activeMembers = crew.members.filter((m) => !m.pausedAt);
+  const pausedMembers = crew.members.filter((m) => !!m.pausedAt);
+  const recentSessions = (crew.sessions ?? []).slice(0, 8);
+  const nextHostName = crew.nextSession?.proposedHostContactName;
+  const nextDate = crew.nextSession?.suggestedDate;
+
+  const existingMemberContactIds = new Set(crew.members.map((m) => m.contactId));
+  const addableCandidates = ((contactsData ?? []) as Contact[]).filter(
+    (c) => !existingMemberContactIds.has(c.id),
+  );
+
+  return (
+    <>
+      <Stack.Screen options={{ headerShown: false }} />
+      <View style={[styles.container, { backgroundColor: colors.ink }]}>
+        <View style={{ paddingTop: topPad }}>
+          <StatusBar9to41 />
+        </View>
+
+        <PrintHeader
+          title={crew.name}
+          eyebrow={`${CADENCE_LABEL[crew.cadence] ?? crew.cadence} · ${HOST_POLICY_LABEL[crew.hostPolicy] ?? crew.hostPolicy}`}
+          meta={`${activeMembers.length} members · ${(crew.sessions ?? []).filter((s) => s.status === "completed").length} sessions`}
+          right={
+            <TouchableOpacity onPress={() => router.back()} hitSlop={8}>
+              <Text style={[styles.backGlyph, { color: colors.stone }]}>←</Text>
+            </TouchableOpacity>
+          }
+        />
+
+        <ScrollView
+          contentContainerStyle={{ paddingBottom: insets.bottom + 100 }}
+          showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={colors.terracotta} />}
+        >
+          {/* Next session card */}
+          <View style={[styles.nextCard, { borderColor: colors.terracotta, backgroundColor: colors.ink2 }]}>
+            <Eyebrow color={colors.terracotta}>NEXT SESSION</Eyebrow>
+            <View style={{ height: 6 }} />
+            <Text style={[styles.nextDate, { color: colors.paper }]}>
+              {nextDate ? formatDate(nextDate) : "Not scheduled"}
+            </Text>
+            {nextHostName ? (
+              <Text style={[styles.nextHost, { color: colors.stone }]}>HOST: {nextHostName.toUpperCase()}</Text>
+            ) : null}
+            <View style={{ height: 14 }} />
+            <TouchableOpacity
+              style={[styles.scheduleBtn, { borderColor: colors.terracotta }]}
+              onPress={handleScheduleNext}
+              disabled={scheduleM.isPending}
+            >
+              {scheduleM.isPending ? (
+                <ActivityIndicator color={colors.terracotta} />
+              ) : (
+                <Text style={[styles.scheduleBtnText, { color: colors.terracotta }]}>SCHEDULE SESSION →</Text>
+              )}
+            </TouchableOpacity>
+          </View>
+
+          <HairlineDivider />
+
+          {/* Members */}
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Eyebrow>MEMBERS ({activeMembers.length})</Eyebrow>
+              <TouchableOpacity onPress={() => setShowAddMember(true)} hitSlop={8}>
+                <Text style={[styles.sectionAction, { color: colors.terracotta }]}>+ ADD</Text>
+              </TouchableOpacity>
+            </View>
+            <View style={{ height: 6 }} />
+            {activeMembers.map((m, idx) => (
+              <React.Fragment key={m.id}>
+                {idx > 0 ? <HairlineDivider /> : null}
+                <View style={styles.memberRow}>
+                  <MonogramTile name={m.contactName} size={36} accent={false} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.memberName, { color: colors.paper }]}>{m.contactName}</Text>
+                    {m.isHostEligible ? (
+                      <Text style={[styles.memberMeta, { color: colors.stone }]}>HOST ELIGIBLE · #{m.hostOrder + 1} IN QUEUE</Text>
+                    ) : (
+                      <Text style={[styles.memberMeta, { color: colors.stone }]}>NOT IN HOST ROTATION</Text>
+                    )}
+                  </View>
+                  <TouchableOpacity
+                    onPress={() => handleRemoveMember(m)}
+                    hitSlop={8}
+                    style={{ paddingLeft: 8 }}
+                  >
+                    <Text style={[styles.removeGlyph, { color: colors.stone }]}>×</Text>
+                  </TouchableOpacity>
+                </View>
+              </React.Fragment>
+            ))}
+            {pausedMembers.length > 0 ? (
+              <>
+                <View style={{ height: 14 }} />
+                <Eyebrow color={colors.stone}>PAUSED ({pausedMembers.length})</Eyebrow>
+                <View style={{ height: 6 }} />
+                {pausedMembers.map((m, idx) => (
+                  <React.Fragment key={m.id}>
+                    {idx > 0 ? <HairlineDivider /> : null}
+                    <View style={styles.memberRow}>
+                      <MonogramTile name={m.contactName} size={36} accent={false} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.memberName, { color: colors.stone }]}>{m.contactName}</Text>
+                        <Text style={[styles.memberMeta, { color: colors.stone }]}>PAUSED</Text>
+                      </View>
+                      <TouchableOpacity
+                        onPress={() => pauseMemberM.mutate({ memberId: m.id, paused: false })}
+                        hitSlop={8}
+                      >
+                        <Text style={[styles.memberMeta, { color: colors.terracotta }]}>RESTORE</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </React.Fragment>
+                ))}
+              </>
+            ) : null}
+          </View>
+
+          <HairlineDivider />
+
+          {/* Add member picker */}
+          {showAddMember ? (
+            <View style={styles.section}>
+              <Eyebrow color={colors.stone}>ADD MEMBER</Eyebrow>
+              <View style={{ height: 8 }} />
+              {addableCandidates.length === 0 ? (
+                <Text style={[styles.emptyText, { color: colors.stone }]}>No contacts to add.</Text>
+              ) : (
+                addableCandidates.slice(0, 20).map((c, idx) => (
+                  <React.Fragment key={c.id}>
+                    {idx > 0 ? <HairlineDivider /> : null}
+                    <TouchableOpacity
+                      style={styles.memberRow}
+                      onPress={() => addMemberM.mutate(c.id)}
+                      disabled={addMemberM.isPending}
+                    >
+                      <MonogramTile name={c.name} size={32} accent={false} />
+                      <Text style={[styles.memberName, { color: colors.paper }]}>{c.name}</Text>
+                      <Text style={[styles.memberMeta, { color: colors.terracotta }]}>ADD +</Text>
+                    </TouchableOpacity>
+                  </React.Fragment>
+                ))
+              )}
+              <View style={{ height: 10 }} />
+              <TouchableOpacity onPress={() => setShowAddMember(false)}>
+                <Text style={[styles.memberMeta, { color: colors.stone }]}>CANCEL</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
+
+          {/* Recent sessions */}
+          <View style={styles.section}>
+            <Eyebrow>SESSIONS</Eyebrow>
+            <View style={{ height: 8 }} />
+            {recentSessions.length === 0 ? (
+              <Text style={[styles.emptyText, { color: colors.stone }]}>No sessions yet.</Text>
+            ) : (
+              recentSessions.map((s, idx) => {
+                const glyph = SESSION_STATUS_GLYPH[s.status] ?? "◇";
+                const isScheduled = s.status === "scheduled";
+                return (
+                  <React.Fragment key={s.id}>
+                    {idx > 0 ? <HairlineDivider /> : null}
+                    <View style={styles.sessionRow}>
+                      <Text style={[styles.sessionGlyph, { color: s.status === "completed" ? colors.terracotta : colors.stone }]}>
+                        {glyph}
+                      </Text>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.sessionDate, { color: s.status === "completed" ? colors.paper : colors.stone }]}>
+                          {formatDateTime(s.scheduledFor)}
+                        </Text>
+                        {s.hostContactName ? (
+                          <Text style={[styles.sessionMeta, { color: colors.stone }]}>HOST: {s.hostContactName.toUpperCase()}</Text>
+                        ) : null}
+                        {s.note ? (
+                          <Text style={[styles.sessionNote, { color: colors.stone }]} numberOfLines={1}>{s.note}</Text>
+                        ) : null}
+                        {s.attendeeContactIds && s.attendeeContactIds.length > 0 ? (
+                          <Text style={[styles.sessionMeta, { color: colors.stone }]}>
+                            {s.attendeeContactIds.length} ATTENDED
+                          </Text>
+                        ) : null}
+                      </View>
+                      {isScheduled ? (
+                        <TouchableOpacity
+                          onPress={() => handleOpenAttendance(s)}
+                          style={[styles.recapBtn, { borderColor: colors.terracotta }]}
+                        >
+                          <Text style={[styles.recapBtnText, { color: colors.terracotta }]}>RECAP</Text>
+                        </TouchableOpacity>
+                      ) : null}
+                    </View>
+                  </React.Fragment>
+                );
+              })
+            )}
+          </View>
+
+          <HairlineDivider />
+
+          {/* Danger zone */}
+          <View style={styles.section}>
+            <TouchableOpacity onPress={handleDeleteCrew}>
+              <Text style={[styles.memberMeta, { color: colors.stone }]}>DELETE CREW</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+
+        {/* Attendance modal */}
+        {showAttendance ? (
+          <View style={[styles.attendanceSheet, { backgroundColor: colors.ink, borderTopColor: colors.ink2 }]}>
+            <View style={{ paddingHorizontal: 22, paddingTop: 16, paddingBottom: 12 }}>
+              <Eyebrow color={colors.terracotta}>SESSION RECAP — WHO SHOWED UP?</Eyebrow>
+              <View style={{ height: 12 }} />
+              {activeMembers.map((m, idx) => {
+                const checked = attendees.includes(m.contactId);
+                return (
+                  <React.Fragment key={m.id}>
+                    {idx > 0 ? <HairlineDivider /> : null}
+                    <TouchableOpacity
+                      style={styles.attendeeRow}
+                      onPress={() =>
+                        setAttendees((prev) =>
+                          checked ? prev.filter((id) => id !== m.contactId) : [...prev, m.contactId],
+                        )
+                      }
+                    >
+                      <MonogramTile name={m.contactName} size={32} accent={checked} />
+                      <Text style={[styles.memberName, { color: checked ? colors.paper : colors.stone }]}>{m.contactName}</Text>
+                      <Text style={[styles.checkMark, { color: checked ? colors.terracotta : colors.stone }]}>
+                        {checked ? "◆" : "◇"}
+                      </Text>
+                    </TouchableOpacity>
+                  </React.Fragment>
+                );
+              })}
+              <View style={{ height: 14 }} />
+              <TextInput
+                value={recapNote}
+                onChangeText={setRecapNote}
+                placeholder="Session note (optional)…"
+                placeholderTextColor={colors.stone}
+                style={[styles.noteInput, { color: colors.paper, borderColor: colors.ink2 }]}
+                multiline
+              />
+              <View style={{ height: 14 }} />
+              <View style={{ flexDirection: "row", gap: 12 }}>
+                <TouchableOpacity
+                  style={[styles.cancelBtn, { borderColor: colors.stone }]}
+                  onPress={() => {
+                    setShowAttendance(false);
+                    setActiveSessionId(null);
+                  }}
+                >
+                  <Text style={[styles.cancelBtnText, { color: colors.stone }]}>CANCEL</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.completeBtn, { backgroundColor: colors.terracotta }]}
+                  onPress={() =>
+                    completeM.mutate({
+                      attendeeContactIds: attendees,
+                      note: recapNote.trim() || undefined,
+                    })
+                  }
+                  disabled={completeM.isPending || attendees.length === 0}
+                >
+                  {completeM.isPending ? (
+                    <ActivityIndicator color={colors.paper} />
+                  ) : (
+                    <Text style={[styles.completeBtnText, { color: colors.paper }]}>COMPLETE SESSION →</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        ) : null}
+      </View>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  backGlyph: { fontSize: 24, fontFamily: SERIF },
+  nextCard: {
+    margin: 22,
+    padding: 18,
+    borderWidth: 1,
+  },
+  nextDate: { fontSize: 22, fontFamily: SERIF, letterSpacing: -0.3 },
+  nextHost: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.6, marginTop: 4 },
+  scheduleBtn: {
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderWidth: 1,
+    alignItems: "center",
+  },
+  scheduleBtnText: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.8 },
+  section: { paddingHorizontal: 22, paddingVertical: 18 },
+  sectionHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  sectionAction: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.6 },
+  memberRow: { flexDirection: "row", alignItems: "center", paddingVertical: 12, gap: 12 },
+  memberName: { fontSize: 16, fontFamily: SERIF },
+  memberMeta: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.4, marginTop: 2 },
+  removeGlyph: { fontSize: 22, fontFamily: SERIF, lineHeight: 24 },
+  sessionRow: { flexDirection: "row", alignItems: "flex-start", paddingVertical: 12, gap: 12 },
+  sessionGlyph: { fontSize: 16, fontFamily: SERIF, lineHeight: 22, width: 18 },
+  sessionDate: { fontSize: 14, fontFamily: INTER_SB, letterSpacing: 0.5 },
+  sessionMeta: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.4, marginTop: 2 },
+  sessionNote: { fontSize: 13, fontFamily: SERIF, fontStyle: "italic", marginTop: 3 },
+  recapBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderWidth: 1,
+  },
+  recapBtnText: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.4 },
+  emptyText: { fontSize: 14, fontFamily: SERIF, fontStyle: "italic" },
+  attendanceSheet: {
+    borderTopWidth: 1,
+    maxHeight: "60%",
+  },
+  attendeeRow: { flexDirection: "row", alignItems: "center", paddingVertical: 10, gap: 12 },
+  checkMark: { fontSize: 18, fontFamily: SERIF },
+  noteInput: {
+    fontFamily: SERIF,
+    fontSize: 15,
+    borderWidth: 1,
+    padding: 10,
+    minHeight: 60,
+  },
+  cancelBtn: {
+    flex: 1,
+    paddingVertical: 14,
+    borderWidth: 1,
+    alignItems: "center",
+  },
+  cancelBtnText: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.6 },
+  completeBtn: {
+    flex: 2,
+    paddingVertical: 14,
+    alignItems: "center",
+  },
+  completeBtnText: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.6 },
+});

@@ -95,6 +95,8 @@ function RootLayoutNav() {
       <Stack.Screen name="grow/regulars" options={{ presentation: "card" }} />
       <Stack.Screen name="grow/regular/[id]" options={{}} />
       <Stack.Screen name="grow/audience" options={{ presentation: "card" }} />
+      <Stack.Screen name="crew/new" options={{ presentation: "modal" }} />
+      <Stack.Screen name="crew/[id]" options={{ headerShown: false }} />
     </Stack>
   );
 }

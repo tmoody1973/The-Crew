@@ -26,14 +26,16 @@ import { PrintHeader } from "@/components/PrintHeader";
 import { HairlineDivider } from "@/components/HairlineDivider";
 import { DottedDivider } from "@/components/DottedDivider";
 import { Eyebrow } from "@/components/Eyebrow";
-import { SERIF, INTER_SB } from "@/constants/fonts";
+import { SERIF, INTER_SB, INTER_MED } from "@/constants/fonts";
 import {
   listContacts,
   importContacts,
   listRituals,
   listInboundVisits,
+  listCrews,
   type AsyncRitual,
   type InboundVisit,
+  type CrewWithMembers,
 } from "@workspace/api-client-react";
 
 const FILTER_OPTIONS = ["all", "drift", "inner_5", "sympathy_15", "affinity_50"] as const;
@@ -46,6 +48,25 @@ const FILTER_LABEL: Record<FilterOption, string> = {
   sympathy_15: "SYMPATHY 15",
   affinity_50: "AFFINITY 50",
 };
+
+const TIER_THRESHOLDS: Record<string, number> = {
+  inner_5: 21,
+  sympathy_15: 45,
+  affinity_50: 90,
+  unranked: 180,
+};
+
+function isDrifting(c: ContactSummary): boolean {
+  if (c.daysSinceLastHang == null) return false;
+  const tierThreshold = TIER_THRESHOLDS[c.tier] ?? 90;
+  // If the contact is in a standing crew, their drift threshold is the crew
+  // cadence window — whichever is tighter between their tier and the crew.
+  const threshold =
+    c.crewCadenceDays != null && c.crewCadenceDays > 0
+      ? Math.min(tierThreshold, c.crewCadenceDays)
+      : tierThreshold;
+  return c.daysSinceLastHang > threshold;
+}
 
 export default function CrewScreen() {
   const colors = useColors();
@@ -69,6 +90,12 @@ export default function CrewScreen() {
     queryKey: ["inbound-visits"],
     queryFn: () => listInboundVisits(),
   });
+
+  const { data: crewsData } = useQuery({
+    queryKey: ["crews"],
+    queryFn: () => listCrews(),
+  });
+  const crews = (crewsData ?? []) as CrewWithMembers[];
 
   const importMutation = useMutation({
     mutationFn: (body: Parameters<typeof importContacts>[0]) => importContacts(body),
@@ -253,6 +280,36 @@ export default function CrewScreen() {
         </TouchableOpacity>
       </View>
 
+      {/* Standing Crews bar — shows crew count and quick access to each crew */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.crewsBar}
+      >
+        <TouchableOpacity
+          style={[styles.crewChip, { borderColor: colors.terracotta }]}
+          onPress={() => router.push("/crew/new")}
+          hitSlop={4}
+        >
+          <Text style={[styles.crewChipText, { color: colors.terracotta }]}>+ CREW</Text>
+        </TouchableOpacity>
+        {crews.map((crew) => (
+          <TouchableOpacity
+            key={crew.id}
+            style={[styles.crewChip, { borderColor: colors.ink2 }]}
+            onPress={() => router.push(`/crew/${crew.id}`)}
+            hitSlop={4}
+          >
+            <Text style={[styles.crewChipText, { color: colors.stone }]} numberOfLines={1}>
+              {crew.name.toUpperCase()}
+            </Text>
+            <Text style={[styles.crewChipCount, { color: colors.stone }]}>
+              {crew.members.filter((m) => !m.pausedAt).length}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+
       <View style={styles.searchRow}>
         <Text style={[styles.searchPrefix, { color: colors.stone }]}>FIND.</Text>
         <TextInput
@@ -396,6 +453,23 @@ const styles = StyleSheet.create({
     paddingTop: 12,
   },
   shortcut: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.6 },
+  crewsBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 22,
+    paddingVertical: 10,
+    gap: 8,
+  },
+  crewChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderWidth: 1,
+    gap: 6,
+  },
+  crewChipText: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.4, maxWidth: 120 },
+  crewChipCount: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 0.8 },
   sectionHeader: {
     paddingHorizontal: 22,
     paddingTop: 18,

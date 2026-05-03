@@ -46,6 +46,7 @@ import {
   updateInvitationMessage,
   updateInvitation,
   deleteHang,
+  cancelHang,
   updateHang,
   getHangIcs,
   resolveConflict,
@@ -62,6 +63,7 @@ const STATUS_GLYPH: Record<string, { glyph: string; label: string; tone: "ok" | 
   no: { glyph: "◇", label: "NO", tone: "no" },
   maybe: { glyph: "⋯", label: "MAYBE", tone: "pending" },
   proposed_other: { glyph: "↺", label: "ALT", tone: "alt" },
+  cancelled: { glyph: "✕", label: "CANCELLED", tone: "no" },
 };
 
 type Channel = "sms" | "email" | "whatsapp" | "gmail" | "copy";
@@ -379,6 +381,22 @@ export default function HangDetailScreen() {
       queryClient.invalidateQueries({ queryKey: ["hangs"] });
       router.back();
     },
+    onError: () => Alert.alert("Error", "Could not delete hang."),
+  });
+
+  // Soft-cancel: flips status to "cancelled" and surfaces the Recover screen
+  // so the user has a no-fault path forward instead of just deleting the row
+  // and pretending the plan never existed.
+  const cancelHangMutation = useMutation({
+    mutationFn: (cancelledBy: "host" | "attendee") =>
+      cancelHang(parseInt(id), { cancelledBy }),
+    onSuccess: () => {
+      void forgetAppleCalendarMapping(parseInt(id));
+      queryClient.invalidateQueries({ queryKey: ["hangs"] });
+      queryClient.invalidateQueries({ queryKey: ["hang", id] });
+      queryClient.invalidateQueries({ queryKey: ["contacts"] });
+      router.replace(`/hang/${id}/recover` as Href);
+    },
     onError: () => Alert.alert("Error", "Could not cancel hang."),
   });
 
@@ -573,10 +591,25 @@ export default function HangDetailScreen() {
   }, [hang]);
 
   const handleCancelHang = () => {
-    Alert.alert("Cancel hang?", "This removes the hang and all its invites.", [
-      { text: "Keep", style: "cancel" },
-      { text: "Cancel hang", style: "destructive", onPress: () => deleteHangMutation.mutate() },
-    ]);
+    if (hang?.status === "cancelled") {
+      router.push(`/hang/${id}/recover` as Href);
+      return;
+    }
+    Alert.alert(
+      "Cancel hang?",
+      "We'll mark it cancelled and walk you through a no-fault rebook. The plan stays in your history — drift won't grow because of this.",
+      [
+        { text: "Keep it", style: "cancel" },
+        {
+          text: "I had to bail",
+          onPress: () => cancelHangMutation.mutate("host"),
+        },
+        {
+          text: "They couldn't make it",
+          onPress: () => cancelHangMutation.mutate("attendee"),
+        },
+      ],
+    );
   };
 
   const handleAcceptAlternate = (invitationId: number, contactName: string, alternate: string) => {
@@ -609,6 +642,11 @@ export default function HangDetailScreen() {
   const pendingAlternates = invitations.filter((i) => i.status === "proposed_other");
   const isCompleted = hang.status === "completed";
   const isConfirmed = hang.status === "confirmed";
+  const isCancelled = hang.status === "cancelled";
+  // Cancelled hangs must not be recap-able: a recap would set lastHangAt and
+  // increment hall hours, which would silently undo the whole "cancellation
+  // doesn't count as a recent touch" guarantee. Hide RECAP for cancelled too.
+  const canRecap = !isCompleted && !isCancelled;
 
   const formatDate = (d: string | null | undefined) => {
     if (!d) return "DATE TBD";
@@ -632,10 +670,19 @@ export default function HangDetailScreen() {
           headerTintColor: colors.paper,
           headerTitleStyle: { fontFamily: SERIF, fontSize: 17 },
           headerRight: () =>
-            !isCompleted ? (
+            canRecap ? (
               <TouchableOpacity onPress={() => router.push(`/hang/${id}/recap`)}>
                 <Text style={{ color: colors.terracotta, fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.6 }}>
                   RECAP →
+                </Text>
+              </TouchableOpacity>
+            ) : isCancelled ? (
+              <TouchableOpacity
+                onPress={() => router.push(`/hang/${id}/recover` as Href)}
+                testID="header-recover-btn"
+              >
+                <Text style={{ color: colors.terracotta, fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.6 }}>
+                  RECOVER →
                 </Text>
               </TouchableOpacity>
             ) : null,
@@ -706,7 +753,70 @@ export default function HangDetailScreen() {
               onPress={handleCancelHang}
               testID="cancel-hang-btn"
             >
-              <Text style={[styles.smallBtnText, { color: colors.terracotta }]}>✕ CANCEL</Text>
+              <Text style={[styles.smallBtnText, { color: colors.terracotta }]}>
+                {hang.status === "cancelled" ? "↺ RECOVER" : "✕ CANCEL"}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {hang.status === "cancelled" && (
+          <View
+            style={{
+              marginHorizontal: 22,
+              marginTop: 10,
+              paddingVertical: 14,
+              paddingHorizontal: 14,
+              borderWidth: 1,
+              borderColor: colors.terracotta,
+            }}
+            testID="cancel-banner"
+          >
+            <Text
+              style={{
+                fontSize: 10,
+                fontFamily: INTER_SB,
+                letterSpacing: 1.4,
+                color: colors.terracotta,
+              }}
+            >
+              CANCELLED · {hang.cancelledBy === "host" ? "YOU BAILED" : "THEY COULDN'T MAKE IT"}
+            </Text>
+            <Text
+              style={{
+                fontSize: 14,
+                fontFamily: SERIF,
+                fontStyle: "italic",
+                color: colors.paper,
+                marginTop: 6,
+                lineHeight: 19,
+              }}
+            >
+              No fault, no aggravated drift. Tap Recover for a no-apology rebook draft, a
+              reschedule, or a softer ritual to keep momentum.
+            </Text>
+            <TouchableOpacity
+              onPress={() => router.push(`/hang/${id}/recover` as Href)}
+              style={{
+                marginTop: 12,
+                alignSelf: "flex-start",
+                borderWidth: 1,
+                borderColor: colors.terracotta,
+                paddingHorizontal: 14,
+                paddingVertical: 10,
+              }}
+              testID="open-recover-btn"
+            >
+              <Text
+                style={{
+                  fontSize: 11,
+                  fontFamily: INTER_SB,
+                  letterSpacing: 1.6,
+                  color: colors.terracotta,
+                }}
+              >
+                ↺ OPEN RECOVER
+              </Text>
             </TouchableOpacity>
           </View>
         )}

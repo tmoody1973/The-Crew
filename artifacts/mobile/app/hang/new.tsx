@@ -33,11 +33,12 @@ import { DottedDivider } from "@/components/DottedDivider";
 import { Eyebrow } from "@/components/Eyebrow";
 import { SERIF, SERIF_ITALIC, INTER_SB, INTER_MED } from "@/constants/fonts";
 
-const STEPS = ["crew", "place", "time", "review"] as const;
+const STEPS = ["crew", "activity", "place", "time", "review"] as const;
 type Step = (typeof STEPS)[number];
 
 const STEP_LABELS: Record<Step, string> = {
   crew: "CREW",
+  activity: "ACTIVITY",
   place: "PLACE",
   time: "TIME",
   review: "REVIEW",
@@ -53,6 +54,61 @@ const VIBE_OPTIONS: ReadonlyArray<{ value: Vibe; label: string }> = [
 ];
 
 const DURATION_OPTIONS = [60, 90, 120, 180];
+
+// Activity-anchored hangs: shoulder-to-shoulder framings come first; "talk"
+// is intentionally LAST so it isn't the visual default when scanning the grid.
+type ActivityType =
+  | "show"
+  | "walk"
+  | "meal"
+  | "hobby"
+  | "errand"
+  | "game"
+  | "work_side_by_side"
+  | "build"
+  | "talk";
+
+const ACTIVITY_OPTIONS: ReadonlyArray<{
+  value: ActivityType;
+  label: string;
+  hint: string;
+  // Tags used to bias venue suggestions for this activity. Must overlap with
+  // tags in artifacts/api-server/src/data/milwaukee-venues.ts.
+  venueTags: string[];
+}> = [
+  { value: "show", label: "Show", hint: "live music · gig · gallery", venueTags: ["live-music", "gallery", "music"] },
+  { value: "walk", label: "Walk", hint: "park · trail · river", venueTags: ["park", "trail", "outdoors", "lakefront"] },
+  { value: "meal", label: "Meal", hint: "food · drinks · share a table", venueTags: ["restaurant", "cocktails", "lingerable", "coffee"] },
+  { value: "hobby", label: "Hobby session", hint: "the thing you both nerd out on", venueTags: ["work-friendly", "lingerable"] },
+  { value: "errand", label: "Errand together", hint: "groceries · hardware · pickup", venueTags: ["multi-vendor", "neighborhood"] },
+  { value: "game", label: "Game", hint: "pickup · trivia · cards · bowling", venueTags: ["sports", "games"] },
+  { value: "work_side_by_side", label: "Co-work", hint: "side-by-side, headphones in", venueTags: ["work-friendly", "coffee", "lingerable"] },
+  { value: "build", label: "Build / make", hint: "project · workshop · garage time", venueTags: ["work-friendly", "community"] },
+  { value: "talk", label: "Just talk", hint: "no agenda — keep it real", venueTags: ["quiet", "lingerable", "no-sports-tv"] },
+];
+
+// Map common obsession keywords to a likely activity. Used to pre-select a
+// suggested activity in the wizard based on the people you invited — the user
+// can still tap any other tile, this just saves them a beat when there's a
+// clear winner.
+const OBSESSION_TO_ACTIVITY: Array<{ match: RegExp; activity: ActivityType }> = [
+  { match: /(vinyl|record|concert|gig|band|music|jazz|dj)/i, activity: "show" },
+  { match: /(hike|trail|run|park|outdoor|cycling|bike|kayak)/i, activity: "walk" },
+  { match: /(coffee|cook|food|restaurant|wine|whiskey|cocktail|brewery|baking)/i, activity: "meal" },
+  { match: /(board ?game|chess|trivia|poker|bowling|pickup|basketball|soccer|tennis|golf)/i, activity: "game" },
+  { match: /(woodwork|build|maker|workshop|garage|diy|3d ?print|electronics)/i, activity: "build" },
+  { match: /(side ?project|writing|reading|study|design|deep ?work)/i, activity: "work_side_by_side" },
+  { match: /(photography|chess|paint|draw|model|gear|hobby)/i, activity: "hobby" },
+];
+
+function suggestActivityFromObsessions(obsessions: string[]): ActivityType | null {
+  for (const ob of obsessions) {
+    for (const rule of OBSESSION_TO_ACTIVITY) {
+      if (rule.match.test(ob)) return rule.activity;
+    }
+  }
+  return null;
+}
 
 export default function NewHangScreen() {
   const colors = useColors();
@@ -73,6 +129,10 @@ export default function NewHangScreen() {
   const [scheduledAt, setScheduledAt] = useState(params.start ? `${params.start} 19:00` : "");
   const [durationMinutes, setDurationMinutes] = useState(90);
   const [vibe, setVibe] = useState<Vibe>("chill");
+  // Default to null so the user has to make a deliberate pick — we don't want
+  // "talk" to win by default. We treat null as a guard in goNext().
+  const [activityType, setActivityType] = useState<ActivityType | null>(null);
+  const [activityTitle, setActivityTitle] = useState("");
 
   const { data: contactsData, isLoading: loadingContacts } = useQuery({
     queryKey: ["contacts"],
@@ -157,9 +217,46 @@ export default function NewHangScreen() {
   const contacts: Contact[] = (contactsData ?? []) as Contact[];
   const allVenues = (venuesData ?? []) as VenueSummary[];
 
+  const suggestedActivity = useMemo<ActivityType | null>(() => {
+    const obs = (contactsData ?? [])
+      .filter((c) => selectedContactIds.includes(c.id))
+      .flatMap((c) => c.obsessions ?? []);
+    return suggestActivityFromObsessions(obs);
+  }, [contactsData, selectedContactIds]);
+
+  // When the user lands on the activity step for the first time, pre-select
+  // the obsession-derived suggestion if we have one. They can still tap any
+  // other tile — this just makes the picker feel like an editable default
+  // rather than a blank wall.
+  React.useEffect(() => {
+    if (step === "activity" && activityType === null && suggestedActivity) {
+      setActivityType(suggestedActivity);
+    }
+  }, [step, activityType, suggestedActivity]);
+
+  const activityConfig = activityType
+    ? ACTIVITY_OPTIONS.find((a) => a.value === activityType) ?? null
+    : null;
+
+  // Activity-aware venue ordering: surface places whose tags overlap the
+  // current activity's tags first, falling back to the global talk-friendly
+  // ranking. We don't HIDE non-matching venues — we just push them down so
+  // the wizard's "SUGGEST" tab feels like it understands the activity.
+  const sortedVenuesForActivity = useMemo(() => {
+    if (!activityConfig) return allVenues;
+    const wanted = new Set(activityConfig.venueTags);
+    const score = (v: VenueSummary) =>
+      (v.tags ?? []).reduce((acc, t) => acc + (wanted.has(t) ? 1 : 0), 0);
+    return [...allVenues].sort((a, b) => {
+      const s = score(b) - score(a);
+      if (s !== 0) return s;
+      return (b.talkFriendlinessScore ?? 0) - (a.talkFriendlinessScore ?? 0);
+    });
+  }, [allVenues, activityConfig]);
+
   const filteredVenues = useMemo(() => {
     const q = venueQuery.trim().toLowerCase();
-    if (!q) return allVenues.slice(0, 8);
+    if (!q) return sortedVenuesForActivity.slice(0, 8);
     const serverHits: VenueSummary[] = (searchResults ?? []).map((r) => ({
       id: r.id,
       name: r.name,
@@ -191,6 +288,10 @@ export default function NewHangScreen() {
   const goNext = async () => {
     if (step === "crew" && selectedContactIds.length === 0) {
       Alert.alert("Pick at least one person.");
+      return;
+    }
+    if (step === "activity" && !activityType) {
+      Alert.alert("Pick an activity.", "Even \"Just talk\" counts — making it explicit helps the invite text.");
       return;
     }
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -227,8 +328,10 @@ export default function NewHangScreen() {
       scheduledAt: scheduledAt || undefined,
       durationMinutes,
       vibe,
+      activityType: activityType ?? undefined,
+      activityTitle: activityTitle.trim() || undefined,
     });
-  }, [createMutation, placeKind, selectedVenue, customPlace, selectedContactIds, scheduledAt, durationMinutes, vibe]);
+  }, [createMutation, placeKind, selectedVenue, customPlace, selectedContactIds, scheduledAt, durationMinutes, vibe, activityType, activityTitle]);
 
   return (
     <>
@@ -373,10 +476,121 @@ export default function NewHangScreen() {
             </View>
           )}
 
-          {step === "place" && (
+          {step === "activity" && (
             <View style={styles.stepContent}>
               <Eyebrow>STEP 02</Eyebrow>
+              <Text style={[styles.stepTitle, { color: colors.paper }]}>What are you doing?</Text>
+              <Text style={[styles.stepSubtitle, { color: colors.stone }]}>
+                Lead with the activity, not the relationship. Easier ask, easier yes.
+              </Text>
+              {(() => {
+                // Pull obsessions from the people you're inviting and surface
+                // a contextual hint above the picker — e.g. if everyone you
+                // picked listed "vinyl", nudge toward Show.
+                const sharedObsessions = Array.from(
+                  new Set(
+                    contacts
+                      .filter((c) => selectedContactIds.includes(c.id))
+                      .flatMap((c) => c.obsessions ?? []),
+                  ),
+                ).slice(0, 4);
+                if (sharedObsessions.length === 0) return null;
+                return (
+                  <View style={{ marginTop: 10, marginBottom: 4 }}>
+                    <Eyebrow color={colors.stone}>THEY'RE INTO</Eyebrow>
+                    <Text style={[styles.stepSubtitle, { color: colors.stone }]}>
+                      {sharedObsessions.join(" · ")}
+                    </Text>
+                  </View>
+                );
+              })()}
+              <View style={{ height: 8 }} />
+              <View style={styles.activityGrid}>
+                {ACTIVITY_OPTIONS.map((opt) => {
+                  const active = activityType === opt.value;
+                  const suggested = suggestedActivity === opt.value;
+                  return (
+                    <TouchableOpacity
+                      key={opt.value}
+                      onPress={() => setActivityType(opt.value)}
+                      style={[
+                        styles.activityTile,
+                        {
+                          borderColor: active ? colors.terracotta : colors.ink2,
+                          backgroundColor: active ? colors.ink2 : "transparent",
+                        },
+                      ]}
+                      activeOpacity={0.7}
+                      testID={`activity-${opt.value}`}
+                    >
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 6,
+                          flexWrap: "wrap",
+                        }}
+                      >
+                        <Text
+                          style={[
+                            styles.activityLabel,
+                            { color: active ? colors.terracotta : colors.paper },
+                          ]}
+                        >
+                          {opt.label}
+                        </Text>
+                        {suggested ? (
+                          <Text
+                            style={[styles.suggestedTag, { color: colors.terracotta }]}
+                            testID={`activity-${opt.value}-suggested`}
+                          >
+                            ◆ SUGGESTED
+                          </Text>
+                        ) : null}
+                      </View>
+                      <Text style={[styles.activityHint, { color: colors.stone }]}>
+                        {opt.hint}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+              {activityType ? (
+                <>
+                  <View style={{ height: 18 }} />
+                  <Eyebrow>SPECIFIC PLAN (OPTIONAL)</Eyebrow>
+                  <TextInput
+                    value={activityTitle}
+                    onChangeText={setActivityTitle}
+                    style={[
+                      styles.fieldInput,
+                      { color: colors.paper, borderBottomColor: colors.ink2 },
+                    ]}
+                    placeholder={
+                      activityType === "show"
+                        ? "e.g., the Wilco show at Pabst"
+                        : activityType === "walk"
+                          ? "e.g., loop around Lake Park"
+                          : activityType === "talk"
+                            ? "leave blank — no agenda is the point"
+                            : "what specifically?"
+                    }
+                    placeholderTextColor={colors.stone}
+                  />
+                </>
+              ) : null}
+            </View>
+          )}
+
+          {step === "place" && (
+            <View style={styles.stepContent}>
+              <Eyebrow>STEP 03</Eyebrow>
               <Text style={[styles.stepTitle, { color: colors.paper }]}>Where?</Text>
+              {activityConfig ? (
+                <Text style={[styles.stepSubtitle, { color: colors.stone }]}>
+                  Suggestions tuned for {activityConfig.label.toLowerCase()}.
+                </Text>
+              ) : null}
 
               <View style={styles.kindRow}>
                 {(["suggested", "home", "custom"] as const).map((pk) => {
@@ -485,7 +699,7 @@ export default function NewHangScreen() {
 
           {step === "time" && (
             <View style={styles.stepContent}>
-              <Eyebrow>STEP 03</Eyebrow>
+              <Eyebrow>STEP 04</Eyebrow>
               <Text style={[styles.stepTitle, { color: colors.paper }]}>When and how?</Text>
               <View style={{ height: 6 }} />
               <HairlineDivider />
@@ -551,7 +765,7 @@ export default function NewHangScreen() {
 
           {step === "review" && (
             <View style={styles.stepContent}>
-              <Eyebrow>STEP 04</Eyebrow>
+              <Eyebrow>STEP 05</Eyebrow>
               <Text style={[styles.stepTitle, { color: colors.paper }]}>Review</Text>
               <View style={{ height: 6 }} />
               <HairlineDivider />
@@ -563,6 +777,14 @@ export default function NewHangScreen() {
                     .filter((c) => selectedContactIds.includes(c.id))
                     .map((c) => c.name.split(" ")[0])
                     .join(", ") || "—"}
+                </Text>
+              </View>
+              <HairlineDivider />
+              <View style={styles.reviewBlock}>
+                <Eyebrow>DOING</Eyebrow>
+                <Text style={[styles.reviewBody, { color: colors.paper }]}>
+                  {activityConfig?.label ?? "—"}
+                  {activityTitle.trim() ? ` · ${activityTitle.trim()}` : ""}
                 </Text>
               </View>
               <HairlineDivider />
@@ -690,6 +912,16 @@ const styles = StyleSheet.create({
   pillRow: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 4 },
   pill: { paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1 },
   pillText: { fontSize: 12, fontFamily: INTER_SB, letterSpacing: 1.2 },
+  activityGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 6 },
+  activityTile: {
+    width: "48%",
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+  },
+  activityLabel: { fontSize: 16, fontFamily: SERIF, letterSpacing: -0.2 },
+  activityHint: { fontSize: 10, fontFamily: INTER_MED, letterSpacing: 0.6, marginTop: 4 },
+  suggestedTag: { fontSize: 9, fontFamily: INTER_SB, letterSpacing: 1.2 },
   reviewBlock: { paddingVertical: 14 },
   reviewBody: { fontSize: 18, fontFamily: SERIF, marginTop: 6, letterSpacing: -0.2 },
   reviewNote: { fontSize: 12, fontFamily: SERIF, fontStyle: "italic", lineHeight: 18, marginTop: 14 },

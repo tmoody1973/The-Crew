@@ -18,18 +18,23 @@ import type {
 
 import type {
   ActivateProBody,
+  AddCrewMemberBody,
   ApiError,
   AsyncRitual,
   AttachVoiceMemoBody,
   AudienceContact,
   AuthUser,
   BridgeRequest,
+  CancelHangBody,
+  CompleteCrewSessionBody,
+  CompleteCrewSessionResult,
   ConflictResolution,
   ConnectIntegrationBody,
   Contact,
   CreateAsyncRitualBody,
   CreateBridgeRequestBody,
   CreateContactBody,
+  CreateCrewBody,
   CreateHangBody,
   CreateHangLogBody,
   CreateInboundVisitBody,
@@ -39,6 +44,10 @@ import type {
   CreateRegularsPracticeBody,
   CreateTouchBody,
   CreateTripBody,
+  CrewDetail,
+  CrewMember,
+  CrewSession,
+  CrewWithMembers,
   GenerateInvitesBody,
   GeneratedHangInvite,
   GeneratedInvite,
@@ -65,6 +74,7 @@ import type {
   ListAudienceContactsParams,
   LoginBody,
   LoginResponse,
+  NextCrewSession,
   ProStatus,
   PromoteAudienceContactBody,
   PromoteAudienceContactParams,
@@ -72,6 +82,8 @@ import type {
   PromoteProspectResult,
   Prospect,
   PublicInvitation,
+  RecoverHangBody,
+  RecoverHangResult,
   RegularsCheckin,
   RegularsCheckinResult,
   RegularsPractice,
@@ -79,6 +91,8 @@ import type {
   RequestUploadUrlResponse,
   ResolveConflictBody,
   RsvpBody,
+  ScheduleCrewSessionBody,
+  ScheduleCrewSessionResult,
   ScoreVenueBody,
   SearchVenuesParams,
   SignupBody,
@@ -88,6 +102,8 @@ import type {
   UpdateAsyncRitualBody,
   UpdateBridgeRequestBody,
   UpdateContactBody,
+  UpdateCrewBody,
+  UpdateCrewMemberBody,
   UpdateGrowStateBody,
   UpdateHangBody,
   UpdateInvitationBody,
@@ -1754,6 +1770,180 @@ export function useGetHangIcs<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Soft-cancel a hang and mark it as needing rebook
+ */
+export const getCancelHangUrl = (id: number) => {
+  return `/api/hangs/${id}/cancel`;
+};
+
+export const cancelHang = async (
+  id: number,
+  cancelHangBody: CancelHangBody,
+  options?: RequestInit,
+): Promise<Hang> => {
+  return customFetch<Hang>(getCancelHangUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(cancelHangBody),
+  });
+};
+
+export const getCancelHangMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof cancelHang>>,
+    TError,
+    { id: number; data: BodyType<CancelHangBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof cancelHang>>,
+  TError,
+  { id: number; data: BodyType<CancelHangBody> },
+  TContext
+> => {
+  const mutationKey = ["cancelHang"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof cancelHang>>,
+    { id: number; data: BodyType<CancelHangBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return cancelHang(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CancelHangMutationResult = NonNullable<
+  Awaited<ReturnType<typeof cancelHang>>
+>;
+export type CancelHangMutationBody = BodyType<CancelHangBody>;
+export type CancelHangMutationError = ErrorType<ApiError>;
+
+/**
+ * @summary Soft-cancel a hang and mark it as needing rebook
+ */
+export const useCancelHang = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof cancelHang>>,
+    TError,
+    { id: number; data: BodyType<CancelHangBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof cancelHang>>,
+  TError,
+  { id: number; data: BodyType<CancelHangBody> },
+  TContext
+> => {
+  return useMutation(getCancelHangMutationOptions(options));
+};
+
+/**
+ * @summary Take a recovery action on a cancelled hang
+ */
+export const getRecoverHangUrl = (id: number) => {
+  return `/api/hangs/${id}/recover`;
+};
+
+export const recoverHang = async (
+  id: number,
+  recoverHangBody: RecoverHangBody,
+  options?: RequestInit,
+): Promise<RecoverHangResult> => {
+  return customFetch<RecoverHangResult>(getRecoverHangUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(recoverHangBody),
+  });
+};
+
+export const getRecoverHangMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof recoverHang>>,
+    TError,
+    { id: number; data: BodyType<RecoverHangBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof recoverHang>>,
+  TError,
+  { id: number; data: BodyType<RecoverHangBody> },
+  TContext
+> => {
+  const mutationKey = ["recoverHang"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof recoverHang>>,
+    { id: number; data: BodyType<RecoverHangBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return recoverHang(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RecoverHangMutationResult = NonNullable<
+  Awaited<ReturnType<typeof recoverHang>>
+>;
+export type RecoverHangMutationBody = BodyType<RecoverHangBody>;
+export type RecoverHangMutationError = ErrorType<ApiError>;
+
+/**
+ * @summary Take a recovery action on a cancelled hang
+ */
+export const useRecoverHang = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof recoverHang>>,
+    TError,
+    { id: number; data: BodyType<RecoverHangBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof recoverHang>>,
+  TError,
+  { id: number; data: BodyType<RecoverHangBody> },
+  TContext
+> => {
+  return useMutation(getRecoverHangMutationOptions(options));
+};
 
 /**
  * @summary Submit hang recap and log Hall hours
@@ -6931,3 +7121,1016 @@ export function useListGoogleContacts<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary List all standing crews for the current user
+ */
+export const getListCrewsUrl = () => {
+  return `/api/crews`;
+};
+
+export const listCrews = async (
+  options?: RequestInit,
+): Promise<CrewWithMembers[]> => {
+  return customFetch<CrewWithMembers[]>(getListCrewsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListCrewsQueryKey = () => {
+  return [`/api/crews`] as const;
+};
+
+export const getListCrewsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listCrews>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof listCrews>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListCrewsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listCrews>>> = ({
+    signal,
+  }) => listCrews({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listCrews>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListCrewsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listCrews>>
+>;
+export type ListCrewsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all standing crews for the current user
+ */
+
+export function useListCrews<
+  TData = Awaited<ReturnType<typeof listCrews>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof listCrews>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListCrewsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a new standing crew
+ */
+export const getCreateCrewUrl = () => {
+  return `/api/crews`;
+};
+
+export const createCrew = async (
+  createCrewBody: CreateCrewBody,
+  options?: RequestInit,
+): Promise<CrewWithMembers> => {
+  return customFetch<CrewWithMembers>(getCreateCrewUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createCrewBody),
+  });
+};
+
+export const getCreateCrewMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createCrew>>,
+    TError,
+    { data: BodyType<CreateCrewBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createCrew>>,
+  TError,
+  { data: BodyType<CreateCrewBody> },
+  TContext
+> => {
+  const mutationKey = ["createCrew"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createCrew>>,
+    { data: BodyType<CreateCrewBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createCrew(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateCrewMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createCrew>>
+>;
+export type CreateCrewMutationBody = BodyType<CreateCrewBody>;
+export type CreateCrewMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a new standing crew
+ */
+export const useCreateCrew = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createCrew>>,
+    TError,
+    { data: BodyType<CreateCrewBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createCrew>>,
+  TError,
+  { data: BodyType<CreateCrewBody> },
+  TContext
+> => {
+  return useMutation(getCreateCrewMutationOptions(options));
+};
+
+/**
+ * @summary Get a crew with members and recent sessions
+ */
+export const getGetCrewUrl = (id: number) => {
+  return `/api/crews/${id}`;
+};
+
+export const getCrew = async (
+  id: number,
+  options?: RequestInit,
+): Promise<CrewDetail> => {
+  return customFetch<CrewDetail>(getGetCrewUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetCrewQueryKey = (id: number) => {
+  return [`/api/crews/${id}`] as const;
+};
+
+export const getGetCrewQueryOptions = <
+  TData = Awaited<ReturnType<typeof getCrew>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getCrew>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetCrewQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getCrew>>> = ({
+    signal,
+  }) => getCrew(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getCrew>>, TError, TData> & {
+    queryKey: QueryKey;
+  };
+};
+
+export type GetCrewQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getCrew>>
+>;
+export type GetCrewQueryError = ErrorType<ApiError>;
+
+/**
+ * @summary Get a crew with members and recent sessions
+ */
+
+export function useGetCrew<
+  TData = Awaited<ReturnType<typeof getCrew>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getCrew>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetCrewQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Update crew settings
+ */
+export const getUpdateCrewUrl = (id: number) => {
+  return `/api/crews/${id}`;
+};
+
+export const updateCrew = async (
+  id: number,
+  updateCrewBody: UpdateCrewBody,
+  options?: RequestInit,
+): Promise<CrewWithMembers> => {
+  return customFetch<CrewWithMembers>(getUpdateCrewUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateCrewBody),
+  });
+};
+
+export const getUpdateCrewMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateCrew>>,
+    TError,
+    { id: number; data: BodyType<UpdateCrewBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateCrew>>,
+  TError,
+  { id: number; data: BodyType<UpdateCrewBody> },
+  TContext
+> => {
+  const mutationKey = ["updateCrew"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateCrew>>,
+    { id: number; data: BodyType<UpdateCrewBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateCrew(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateCrewMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateCrew>>
+>;
+export type UpdateCrewMutationBody = BodyType<UpdateCrewBody>;
+export type UpdateCrewMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update crew settings
+ */
+export const useUpdateCrew = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateCrew>>,
+    TError,
+    { id: number; data: BodyType<UpdateCrewBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateCrew>>,
+  TError,
+  { id: number; data: BodyType<UpdateCrewBody> },
+  TContext
+> => {
+  return useMutation(getUpdateCrewMutationOptions(options));
+};
+
+/**
+ * @summary Delete a standing crew
+ */
+export const getDeleteCrewUrl = (id: number) => {
+  return `/api/crews/${id}`;
+};
+
+export const deleteCrew = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteCrewUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteCrewMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteCrew>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteCrew>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteCrew"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteCrew>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteCrew(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteCrewMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteCrew>>
+>;
+
+export type DeleteCrewMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete a standing crew
+ */
+export const useDeleteCrew = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteCrew>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteCrew>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteCrewMutationOptions(options));
+};
+
+/**
+ * @summary Add a contact to a crew
+ */
+export const getAddCrewMemberUrl = (id: number) => {
+  return `/api/crews/${id}/members`;
+};
+
+export const addCrewMember = async (
+  id: number,
+  addCrewMemberBody: AddCrewMemberBody,
+  options?: RequestInit,
+): Promise<CrewMember> => {
+  return customFetch<CrewMember>(getAddCrewMemberUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(addCrewMemberBody),
+  });
+};
+
+export const getAddCrewMemberMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addCrewMember>>,
+    TError,
+    { id: number; data: BodyType<AddCrewMemberBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof addCrewMember>>,
+  TError,
+  { id: number; data: BodyType<AddCrewMemberBody> },
+  TContext
+> => {
+  const mutationKey = ["addCrewMember"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof addCrewMember>>,
+    { id: number; data: BodyType<AddCrewMemberBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return addCrewMember(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AddCrewMemberMutationResult = NonNullable<
+  Awaited<ReturnType<typeof addCrewMember>>
+>;
+export type AddCrewMemberMutationBody = BodyType<AddCrewMemberBody>;
+export type AddCrewMemberMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Add a contact to a crew
+ */
+export const useAddCrewMember = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addCrewMember>>,
+    TError,
+    { id: number; data: BodyType<AddCrewMemberBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof addCrewMember>>,
+  TError,
+  { id: number; data: BodyType<AddCrewMemberBody> },
+  TContext
+> => {
+  return useMutation(getAddCrewMemberMutationOptions(options));
+};
+
+/**
+ * @summary Update a crew member (host eligibility, pause/unpause)
+ */
+export const getUpdateCrewMemberUrl = (id: number, memberId: number) => {
+  return `/api/crews/${id}/members/${memberId}`;
+};
+
+export const updateCrewMember = async (
+  id: number,
+  memberId: number,
+  updateCrewMemberBody: UpdateCrewMemberBody,
+  options?: RequestInit,
+): Promise<CrewMember> => {
+  return customFetch<CrewMember>(getUpdateCrewMemberUrl(id, memberId), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateCrewMemberBody),
+  });
+};
+
+export const getUpdateCrewMemberMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateCrewMember>>,
+    TError,
+    { id: number; memberId: number; data: BodyType<UpdateCrewMemberBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateCrewMember>>,
+  TError,
+  { id: number; memberId: number; data: BodyType<UpdateCrewMemberBody> },
+  TContext
+> => {
+  const mutationKey = ["updateCrewMember"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateCrewMember>>,
+    { id: number; memberId: number; data: BodyType<UpdateCrewMemberBody> }
+  > = (props) => {
+    const { id, memberId, data } = props ?? {};
+
+    return updateCrewMember(id, memberId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateCrewMemberMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateCrewMember>>
+>;
+export type UpdateCrewMemberMutationBody = BodyType<UpdateCrewMemberBody>;
+export type UpdateCrewMemberMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update a crew member (host eligibility, pause/unpause)
+ */
+export const useUpdateCrewMember = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateCrewMember>>,
+    TError,
+    { id: number; memberId: number; data: BodyType<UpdateCrewMemberBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateCrewMember>>,
+  TError,
+  { id: number; memberId: number; data: BodyType<UpdateCrewMemberBody> },
+  TContext
+> => {
+  return useMutation(getUpdateCrewMemberMutationOptions(options));
+};
+
+/**
+ * @summary Remove a member from the crew (quiet exit — no notification)
+ */
+export const getRemoveCrewMemberUrl = (id: number, memberId: number) => {
+  return `/api/crews/${id}/members/${memberId}`;
+};
+
+export const removeCrewMember = async (
+  id: number,
+  memberId: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getRemoveCrewMemberUrl(id, memberId), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getRemoveCrewMemberMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof removeCrewMember>>,
+    TError,
+    { id: number; memberId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof removeCrewMember>>,
+  TError,
+  { id: number; memberId: number },
+  TContext
+> => {
+  const mutationKey = ["removeCrewMember"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof removeCrewMember>>,
+    { id: number; memberId: number }
+  > = (props) => {
+    const { id, memberId } = props ?? {};
+
+    return removeCrewMember(id, memberId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RemoveCrewMemberMutationResult = NonNullable<
+  Awaited<ReturnType<typeof removeCrewMember>>
+>;
+
+export type RemoveCrewMemberMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Remove a member from the crew (quiet exit — no notification)
+ */
+export const useRemoveCrewMember = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof removeCrewMember>>,
+    TError,
+    { id: number; memberId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof removeCrewMember>>,
+  TError,
+  { id: number; memberId: number },
+  TContext
+> => {
+  return useMutation(getRemoveCrewMemberMutationOptions(options));
+};
+
+/**
+ * @summary Get the suggested next session date and proposed host for a crew
+ */
+export const getGetNextCrewSessionUrl = (id: number) => {
+  return `/api/crews/${id}/next-session`;
+};
+
+export const getNextCrewSession = async (
+  id: number,
+  options?: RequestInit,
+): Promise<NextCrewSession> => {
+  return customFetch<NextCrewSession>(getGetNextCrewSessionUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetNextCrewSessionQueryKey = (id: number) => {
+  return [`/api/crews/${id}/next-session`] as const;
+};
+
+export const getGetNextCrewSessionQueryOptions = <
+  TData = Awaited<ReturnType<typeof getNextCrewSession>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getNextCrewSession>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetNextCrewSessionQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getNextCrewSession>>
+  > = ({ signal }) => getNextCrewSession(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getNextCrewSession>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetNextCrewSessionQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getNextCrewSession>>
+>;
+export type GetNextCrewSessionQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get the suggested next session date and proposed host for a crew
+ */
+
+export function useGetNextCrewSession<
+  TData = Awaited<ReturnType<typeof getNextCrewSession>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getNextCrewSession>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetNextCrewSessionQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary List sessions for a crew
+ */
+export const getListCrewSessionsUrl = (id: number) => {
+  return `/api/crews/${id}/sessions`;
+};
+
+export const listCrewSessions = async (
+  id: number,
+  options?: RequestInit,
+): Promise<CrewSession[]> => {
+  return customFetch<CrewSession[]>(getListCrewSessionsUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListCrewSessionsQueryKey = (id: number) => {
+  return [`/api/crews/${id}/sessions`] as const;
+};
+
+export const getListCrewSessionsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listCrewSessions>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listCrewSessions>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListCrewSessionsQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listCrewSessions>>
+  > = ({ signal }) => listCrewSessions(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listCrewSessions>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListCrewSessionsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listCrewSessions>>
+>;
+export type ListCrewSessionsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List sessions for a crew
+ */
+
+export function useListCrewSessions<
+  TData = Awaited<ReturnType<typeof listCrewSessions>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listCrewSessions>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListCrewSessionsQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Schedule the next crew session — creates a hang and links it to the crew
+ */
+export const getScheduleCrewSessionUrl = (id: number) => {
+  return `/api/crews/${id}/sessions`;
+};
+
+export const scheduleCrewSession = async (
+  id: number,
+  scheduleCrewSessionBody: ScheduleCrewSessionBody,
+  options?: RequestInit,
+): Promise<ScheduleCrewSessionResult> => {
+  return customFetch<ScheduleCrewSessionResult>(getScheduleCrewSessionUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(scheduleCrewSessionBody),
+  });
+};
+
+export const getScheduleCrewSessionMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof scheduleCrewSession>>,
+    TError,
+    { id: number; data: BodyType<ScheduleCrewSessionBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof scheduleCrewSession>>,
+  TError,
+  { id: number; data: BodyType<ScheduleCrewSessionBody> },
+  TContext
+> => {
+  const mutationKey = ["scheduleCrewSession"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof scheduleCrewSession>>,
+    { id: number; data: BodyType<ScheduleCrewSessionBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return scheduleCrewSession(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ScheduleCrewSessionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof scheduleCrewSession>>
+>;
+export type ScheduleCrewSessionMutationBody = BodyType<ScheduleCrewSessionBody>;
+export type ScheduleCrewSessionMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Schedule the next crew session — creates a hang and links it to the crew
+ */
+export const useScheduleCrewSession = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof scheduleCrewSession>>,
+    TError,
+    { id: number; data: BodyType<ScheduleCrewSessionBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof scheduleCrewSession>>,
+  TError,
+  { id: number; data: BodyType<ScheduleCrewSessionBody> },
+  TContext
+> => {
+  return useMutation(getScheduleCrewSessionMutationOptions(options));
+};
+
+/**
+ * @summary Mark a crew session complete with per-member attendance and apply Hall Hours
+ */
+export const getCompleteCrewSessionUrl = (id: number, sessionId: number) => {
+  return `/api/crews/${id}/sessions/${sessionId}/complete`;
+};
+
+export const completeCrewSession = async (
+  id: number,
+  sessionId: number,
+  completeCrewSessionBody: CompleteCrewSessionBody,
+  options?: RequestInit,
+): Promise<CompleteCrewSessionResult> => {
+  return customFetch<CompleteCrewSessionResult>(
+    getCompleteCrewSessionUrl(id, sessionId),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(completeCrewSessionBody),
+    },
+  );
+};
+
+export const getCompleteCrewSessionMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof completeCrewSession>>,
+    TError,
+    { id: number; sessionId: number; data: BodyType<CompleteCrewSessionBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof completeCrewSession>>,
+  TError,
+  { id: number; sessionId: number; data: BodyType<CompleteCrewSessionBody> },
+  TContext
+> => {
+  const mutationKey = ["completeCrewSession"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof completeCrewSession>>,
+    { id: number; sessionId: number; data: BodyType<CompleteCrewSessionBody> }
+  > = (props) => {
+    const { id, sessionId, data } = props ?? {};
+
+    return completeCrewSession(id, sessionId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CompleteCrewSessionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof completeCrewSession>>
+>;
+export type CompleteCrewSessionMutationBody = BodyType<CompleteCrewSessionBody>;
+export type CompleteCrewSessionMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Mark a crew session complete with per-member attendance and apply Hall Hours
+ */
+export const useCompleteCrewSession = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof completeCrewSession>>,
+    TError,
+    { id: number; sessionId: number; data: BodyType<CompleteCrewSessionBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof completeCrewSession>>,
+  TError,
+  { id: number; sessionId: number; data: BodyType<CompleteCrewSessionBody> },
+  TContext
+> => {
+  return useMutation(getCompleteCrewSessionMutationOptions(options));
+};

@@ -52,6 +52,43 @@ export const placeKindEnum = pgEnum("place_kind", [
   "custom",
 ]);
 
+// Activity-anchored hangs: shoulder-to-shoulder framings male friendship
+// tends to find easier than face-to-face "let's catch up". `talk` exists so
+// the legacy "just talk" path still has an explicit choice.
+export const activityTypeEnum = pgEnum("activity_type", [
+  "show",
+  "walk",
+  "meal",
+  "hobby",
+  "errand",
+  "game",
+  "work_side_by_side",
+  "build",
+  "talk",
+]);
+
+export const cancelledByEnum = pgEnum("cancelled_by", ["host", "attendee"]);
+
+export const crewCadenceEnum = pgEnum("crew_cadence", [
+  "weekly",
+  "biweekly",
+  "monthly",
+  "ad_hoc",
+]);
+
+export const crewHostPolicyEnum = pgEnum("crew_host_policy", [
+  "rotating",
+  "fixed",
+  "none",
+]);
+
+export const crewSessionStatusEnum = pgEnum("crew_session_status", [
+  "suggested",
+  "scheduled",
+  "completed",
+  "skipped",
+]);
+
 export const invitationStatusEnum = pgEnum("invitation_status", [
   "drafted",
   "sent",
@@ -153,7 +190,24 @@ export const hangs = pgTable("hangs", {
   scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
   durationMinutes: integer("duration_minutes").default(90),
   vibe: vibeEnum("vibe").default("chill"),
+  // Activity-anchored hang fields. `activityType` defaults to talk so older
+  // rows behave identically; new wizard flow always sets it explicitly.
+  activityType: activityTypeEnum("activity_type").default("talk"),
+  activityTitle: text("activity_title"),
   status: hangStatusEnum("status").default("draft").notNull(),
+  // Soft-cancel + recover lifecycle. A cancelled hang is not deleted; the
+  // user can act on it from the Recover screen until they explicitly dismiss
+  // (clearing needsRebook) or schedule a follow-up.
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: cancelledByEnum("cancelled_by"),
+  cancelReason: text("cancel_reason"),
+  needsRebook: boolean("needs_rebook").default(false).notNull(),
+  // When the user picks "snooze for N weeks" from Recover we stash the
+  // ready-to-rebook date here. The contact-card badge stays muted until then.
+  rebookSnoozedUntil: timestamp("rebook_snoozed_until", { withTimezone: true }),
+  // Set when a Recover→Reschedule creates a new hang inheriting activity +
+  // attendees from this one. Lets us hide the badge once the loop is closed.
+  rebookHangId: integer("rebook_hang_id"),
   recapPhotoUrl: text("recap_photo_url"),
   recapNote: text("recap_note"),
   recapVoiceMemoUrl: text("recap_voice_memo_url"),
@@ -228,6 +282,91 @@ export const insertHangLogSchema = createInsertSchema(hangLogs).omit({
 });
 export type HangLog = typeof hangLogs.$inferSelect;
 export type InsertHangLog = z.infer<typeof insertHangLogSchema>;
+
+// ── Standing Crews ─────────────────────────────────────────────────────────
+// A standing crew is a persistent small group (poker night, Tuesday run, etc.)
+// with a cadence and optional default activity/venue. Sessions are planned
+// objects that link to a hang once the host schedules one.
+
+export const crewStandings = pgTable("crew_standings", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id")
+    .references(() => users.id)
+    .notNull(),
+  name: text("name").notNull(),
+  cadence: crewCadenceEnum("cadence").default("monthly").notNull(),
+  defaultActivityType: activityTypeEnum("default_activity_type"),
+  defaultActivityTitle: text("default_activity_title"),
+  defaultVenueName: text("default_venue_name"),
+  defaultVenueAddress: text("default_venue_address"),
+  defaultPlaceId: text("default_place_id"),
+  hostPolicy: crewHostPolicyEnum("host_policy").default("rotating").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+export const insertCrewStandingSchema = createInsertSchema(crewStandings).omit({
+  id: true,
+  createdAt: true,
+});
+export type CrewStanding = typeof crewStandings.$inferSelect;
+export type InsertCrewStanding = z.infer<typeof insertCrewStandingSchema>;
+
+export const crewMembers = pgTable("crew_members", {
+  id: serial("id").primaryKey(),
+  crewId: integer("crew_id")
+    .references(() => crewStandings.id)
+    .notNull(),
+  contactId: integer("contact_id")
+    .references(() => contacts.id)
+    .notNull(),
+  // isHostEligible: host rotation only considers members with this set true
+  isHostEligible: boolean("is_host_eligible").default(true).notNull(),
+  // hostOrder: lower number = next in rotation; incremented after each hosting turn
+  hostOrder: integer("host_order").default(0).notNull(),
+  // pausedAt: quiet exit — member hidden from planning without a notification storm
+  pausedAt: timestamp("paused_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+export const insertCrewMemberSchema = createInsertSchema(crewMembers).omit({
+  id: true,
+  createdAt: true,
+  pausedAt: true,
+});
+export type CrewMember = typeof crewMembers.$inferSelect;
+export type InsertCrewMember = z.infer<typeof insertCrewMemberSchema>;
+
+export const crewSessions = pgTable("crew_sessions", {
+  id: serial("id").primaryKey(),
+  crewId: integer("crew_id")
+    .references(() => crewStandings.id)
+    .notNull(),
+  // hangId: set once the host schedules the session via the hang wizard
+  hangId: integer("hang_id").references(() => hangs.id),
+  // hostContactId: the member who is hosting this session (nullable for no-host crews)
+  hostContactId: integer("host_contact_id").references(() => contacts.id),
+  // scheduledFor: suggested or confirmed date for this session
+  scheduledFor: timestamp("scheduled_for", { withTimezone: true }),
+  status: crewSessionStatusEnum("status").default("suggested").notNull(),
+  // note: recap note for the whole session (group context)
+  note: text("note"),
+  // attendeeContactIds: JSON array of contact IDs who actually showed up
+  attendeeContactIds: jsonb("attendee_contact_ids").$type<number[]>(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+export const insertCrewSessionSchema = createInsertSchema(crewSessions).omit({
+  id: true,
+  createdAt: true,
+});
+export type CrewSession = typeof crewSessions.$inferSelect;
+export type InsertCrewSession = z.infer<typeof insertCrewSessionSchema>;
 
 // ── Grow Track ─────────────────────────────────────────────────────────────
 export const prospectSourceEnum = pgEnum("prospect_source", [

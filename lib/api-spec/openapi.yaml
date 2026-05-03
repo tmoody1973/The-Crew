@@ -30,6 +30,8 @@ tags:
     description: Object storage uploads
   - name: integrations
     description: Per-user integration connection state
+  - name: crews
+    description: Standing crews — persistent small groups with cadence and host rotation
 paths:
   /healthz:
     get:
@@ -453,6 +455,68 @@ paths:
             text/calendar:
               schema:
                 type: string
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /hangs/{id}/cancel:
+    post:
+      operationId: cancelHang
+      tags: [hangs]
+      summary: Soft-cancel a hang and mark it as needing rebook
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelHangBody"
+      responses:
+        "200":
+          description: Cancelled hang
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Hang"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /hangs/{id}/recover:
+    post:
+      operationId: recoverHang
+      tags: [hangs]
+      summary: Take a recovery action on a cancelled hang
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecoverHangBody"
+      responses:
+        "200":
+          description: Recovery action result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoverHangResult"
         "404":
           description: Not found
           content:
@@ -1655,6 +1719,266 @@ paths:
               schema:
                 $ref: "#/components/schemas/GoogleContactsListResponse"
 
+  # ── Standing Crews ────────────────────────────────────────────────────────
+  /crews:
+    get:
+      operationId: listCrews
+      tags: [crews]
+      summary: List all standing crews for the current user
+      responses:
+        "200":
+          description: List of crews with members
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CrewWithMembers"
+    post:
+      operationId: createCrew
+      tags: [crews]
+      summary: Create a new standing crew
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCrewBody"
+      responses:
+        "201":
+          description: Created crew
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CrewWithMembers"
+
+  /crews/{id}:
+    get:
+      operationId: getCrew
+      tags: [crews]
+      summary: Get a crew with members and recent sessions
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Crew detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CrewDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    patch:
+      operationId: updateCrew
+      tags: [crews]
+      summary: Update crew settings
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCrewBody"
+      responses:
+        "200":
+          description: Updated crew
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CrewWithMembers"
+    delete:
+      operationId: deleteCrew
+      tags: [crews]
+      summary: Delete a standing crew
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /crews/{id}/members:
+    post:
+      operationId: addCrewMember
+      tags: [crews]
+      summary: Add a contact to a crew
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddCrewMemberBody"
+      responses:
+        "201":
+          description: Added member
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CrewMember"
+
+  /crews/{id}/members/{memberId}:
+    patch:
+      operationId: updateCrewMember
+      tags: [crews]
+      summary: Update a crew member (host eligibility, pause/unpause)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: memberId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCrewMemberBody"
+      responses:
+        "200":
+          description: Updated member
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CrewMember"
+    delete:
+      operationId: removeCrewMember
+      tags: [crews]
+      summary: Remove a member from the crew (quiet exit — no notification)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: memberId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Removed
+
+  /crews/{id}/next-session:
+    get:
+      operationId: getNextCrewSession
+      tags: [crews]
+      summary: Get the suggested next session date and proposed host for a crew
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Next session suggestion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NextCrewSession"
+
+  /crews/{id}/sessions:
+    get:
+      operationId: listCrewSessions
+      tags: [crews]
+      summary: List sessions for a crew
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Sessions list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CrewSession"
+    post:
+      operationId: scheduleCrewSession
+      tags: [crews]
+      summary: Schedule the next crew session — creates a hang and links it to the crew
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScheduleCrewSessionBody"
+      responses:
+        "201":
+          description: Scheduled session with linked hang
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleCrewSessionResult"
+
+  /crews/{id}/sessions/{sessionId}/complete:
+    post:
+      operationId: completeCrewSession
+      tags: [crews]
+      summary: Mark a crew session complete with per-member attendance and apply Hall Hours
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompleteCrewSessionBody"
+      responses:
+        "200":
+          description: Completion result with Hall Hours updates
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompleteCrewSessionResult"
+
 components:
   schemas:
     HealthStatus:
@@ -1905,6 +2229,11 @@ components:
         daysSinceLastHang:
           type: integer
           nullable: true
+        needsRebookHangIds:
+          type: array
+          items:
+            type: integer
+          description: IDs of cancelled hangs with this contact awaiting rebook.
         createdAt:
           type: string
           format: date-time
@@ -2036,9 +2365,36 @@ components:
           type: string
           enum: [chill, activity, catch_up, celebration]
           nullable: true
+        activityType:
+          type: string
+          enum: [show, walk, meal, hobby, errand, game, work_side_by_side, build, talk]
+          nullable: true
+        activityTitle:
+          type: string
+          nullable: true
         status:
           type: string
           enum: [draft, sent, confirmed, completed, cancelled]
+        cancelledAt:
+          type: string
+          format: date-time
+          nullable: true
+        cancelledBy:
+          type: string
+          enum: [host, attendee]
+          nullable: true
+        cancelReason:
+          type: string
+          nullable: true
+        needsRebook:
+          type: boolean
+        rebookSnoozedUntil:
+          type: string
+          format: date-time
+          nullable: true
+        rebookHangId:
+          type: integer
+          nullable: true
         recapPhotoUrl:
           type: string
           nullable: true
@@ -2092,9 +2448,36 @@ components:
           type: string
           enum: [chill, activity, catch_up, celebration]
           nullable: true
+        activityType:
+          type: string
+          enum: [show, walk, meal, hobby, errand, game, work_side_by_side, build, talk]
+          nullable: true
+        activityTitle:
+          type: string
+          nullable: true
         status:
           type: string
           enum: [draft, sent, confirmed, completed, cancelled]
+        cancelledAt:
+          type: string
+          format: date-time
+          nullable: true
+        cancelledBy:
+          type: string
+          enum: [host, attendee]
+          nullable: true
+        cancelReason:
+          type: string
+          nullable: true
+        needsRebook:
+          type: boolean
+        rebookSnoozedUntil:
+          type: string
+          format: date-time
+          nullable: true
+        rebookHangId:
+          type: integer
+          nullable: true
         recapPhotoUrl:
           type: string
           nullable: true
@@ -2146,6 +2529,11 @@ components:
         vibe:
           type: string
           enum: [chill, activity, catch_up, celebration]
+        activityType:
+          type: string
+          enum: [show, walk, meal, hobby, errand, game, work_side_by_side, build, talk]
+        activityTitle:
+          type: string
       required:
         - contactIds
 
@@ -2169,9 +2557,58 @@ components:
         vibe:
           type: string
           enum: [chill, activity, catch_up, celebration]
+        activityType:
+          type: string
+          enum: [show, walk, meal, hobby, errand, game, work_side_by_side, build, talk]
+        activityTitle:
+          type: string
         status:
           type: string
           enum: [draft, sent, confirmed, completed, cancelled]
+
+    CancelHangBody:
+      type: object
+      properties:
+        cancelledBy:
+          type: string
+          enum: [host, attendee]
+        reason:
+          type: string
+      required:
+        - cancelledBy
+
+    RecoverHangBody:
+      type: object
+      properties:
+        action:
+          type: string
+          enum: [draft_message, reschedule, downgrade_async, snooze, dismiss]
+        snoozeWeeks:
+          type: integer
+        scheduledAt:
+          type: string
+          format: date-time
+      required:
+        - action
+
+    RecoverHangResult:
+      type: object
+      properties:
+        action:
+          type: string
+        draftedMessage:
+          type: string
+          nullable: true
+        newHangId:
+          type: integer
+          nullable: true
+        snoozedUntil:
+          type: string
+          format: date-time
+          nullable: true
+        hang:
+          $ref: "#/components/schemas/Hang"
+      required: [action, hang]
 
     HangRecapBody:
       type: object
@@ -3421,3 +3858,326 @@ components:
         note:
           type: string
       required: [contactId, startDate, endDate]
+
+    # ── Standing Crews schemas ──────────────────────────────────────────────
+    Crew:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        name:
+          type: string
+        cadence:
+          type: string
+          enum: [weekly, biweekly, monthly, ad_hoc]
+        defaultActivityType:
+          type: string
+          enum: [show, walk, meal, hobby, errand, game, work_side_by_side, build, talk]
+          nullable: true
+        defaultActivityTitle:
+          type: string
+          nullable: true
+        defaultVenueName:
+          type: string
+          nullable: true
+        defaultVenueAddress:
+          type: string
+          nullable: true
+        defaultPlaceId:
+          type: string
+          nullable: true
+        hostPolicy:
+          type: string
+          enum: [rotating, fixed, none]
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, userId, name, cadence, hostPolicy, createdAt]
+
+    CrewMember:
+      type: object
+      properties:
+        id:
+          type: integer
+        crewId:
+          type: integer
+        contactId:
+          type: integer
+        contactName:
+          type: string
+        isHostEligible:
+          type: boolean
+        hostOrder:
+          type: integer
+        pausedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, crewId, contactId, contactName, isHostEligible, hostOrder, createdAt]
+
+    CrewWithMembers:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        name:
+          type: string
+        cadence:
+          type: string
+          enum: [weekly, biweekly, monthly, ad_hoc]
+        defaultActivityType:
+          type: string
+          enum: [show, walk, meal, hobby, errand, game, work_side_by_side, build, talk]
+          nullable: true
+        defaultActivityTitle:
+          type: string
+          nullable: true
+        defaultVenueName:
+          type: string
+          nullable: true
+        defaultVenueAddress:
+          type: string
+          nullable: true
+        defaultPlaceId:
+          type: string
+          nullable: true
+        hostPolicy:
+          type: string
+          enum: [rotating, fixed, none]
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/CrewMember"
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, userId, name, cadence, hostPolicy, members, createdAt]
+
+    CrewSession:
+      type: object
+      properties:
+        id:
+          type: integer
+        crewId:
+          type: integer
+        hangId:
+          type: integer
+          nullable: true
+        hostContactId:
+          type: integer
+          nullable: true
+        hostContactName:
+          type: string
+          nullable: true
+        scheduledFor:
+          type: string
+          format: date-time
+          nullable: true
+        status:
+          type: string
+          enum: [suggested, scheduled, completed, skipped]
+        note:
+          type: string
+          nullable: true
+        attendeeContactIds:
+          type: array
+          items:
+            type: integer
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, crewId, status, createdAt]
+
+    CrewDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        name:
+          type: string
+        cadence:
+          type: string
+          enum: [weekly, biweekly, monthly, ad_hoc]
+        defaultActivityType:
+          type: string
+          enum: [show, walk, meal, hobby, errand, game, work_side_by_side, build, talk]
+          nullable: true
+        defaultActivityTitle:
+          type: string
+          nullable: true
+        defaultVenueName:
+          type: string
+          nullable: true
+        defaultVenueAddress:
+          type: string
+          nullable: true
+        defaultPlaceId:
+          type: string
+          nullable: true
+        hostPolicy:
+          type: string
+          enum: [rotating, fixed, none]
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/CrewMember"
+        sessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/CrewSession"
+        nextSession:
+          $ref: "#/components/schemas/NextCrewSession"
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, userId, name, cadence, hostPolicy, members, sessions, createdAt]
+
+    NextCrewSession:
+      type: object
+      properties:
+        suggestedDate:
+          type: string
+          format: date-time
+          nullable: true
+        proposedHostContactId:
+          type: integer
+          nullable: true
+        proposedHostContactName:
+          type: string
+          nullable: true
+        cadenceDays:
+          type: integer
+      required: [cadenceDays]
+
+    CreateCrewBody:
+      type: object
+      properties:
+        name:
+          type: string
+        cadence:
+          type: string
+          enum: [weekly, biweekly, monthly, ad_hoc]
+        defaultActivityType:
+          type: string
+          enum: [show, walk, meal, hobby, errand, game, work_side_by_side, build, talk]
+        defaultActivityTitle:
+          type: string
+        defaultVenueName:
+          type: string
+        defaultVenueAddress:
+          type: string
+        defaultPlaceId:
+          type: string
+        hostPolicy:
+          type: string
+          enum: [rotating, fixed, none]
+        contactIds:
+          type: array
+          items:
+            type: integer
+      required: [name]
+
+    UpdateCrewBody:
+      type: object
+      properties:
+        name:
+          type: string
+        cadence:
+          type: string
+          enum: [weekly, biweekly, monthly, ad_hoc]
+        defaultActivityType:
+          type: string
+          enum: [show, walk, meal, hobby, errand, game, work_side_by_side, build, talk]
+        defaultActivityTitle:
+          type: string
+        defaultVenueName:
+          type: string
+        defaultVenueAddress:
+          type: string
+        defaultPlaceId:
+          type: string
+        hostPolicy:
+          type: string
+          enum: [rotating, fixed, none]
+
+    AddCrewMemberBody:
+      type: object
+      properties:
+        contactId:
+          type: integer
+        isHostEligible:
+          type: boolean
+      required: [contactId]
+
+    UpdateCrewMemberBody:
+      type: object
+      properties:
+        isHostEligible:
+          type: boolean
+        paused:
+          type: boolean
+
+    ScheduleCrewSessionBody:
+      type: object
+      properties:
+        hostContactId:
+          type: integer
+          nullable: true
+        scheduledFor:
+          type: string
+          format: date-time
+        durationMinutes:
+          type: integer
+      required: [scheduledFor]
+
+    ScheduleCrewSessionResult:
+      type: object
+      properties:
+        session:
+          $ref: "#/components/schemas/CrewSession"
+        hangId:
+          type: integer
+      required: [session, hangId]
+
+    CompleteCrewSessionBody:
+      type: object
+      properties:
+        attendeeContactIds:
+          type: array
+          items:
+            type: integer
+        note:
+          type: string
+        durationMinutes:
+          type: integer
+      required: [attendeeContactIds]
+
+    CompleteCrewSessionResult:
+      type: object
+      properties:
+        session:
+          $ref: "#/components/schemas/CrewSession"
+        updatedContacts:
+          type: array
+          items:
+            type: object
+            properties:
+              contactId:
+                type: integer
+              contactName:
+                type: string
+              hoursAdded:
+                type: number
+            required: [contactId, contactName, hoursAdded]
+      required: [session, updatedContacts]

@@ -1,9 +1,16 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { contacts, hangLogs } from "@workspace/db/schema";
-import { eq, desc, and } from "drizzle-orm";
+import { contacts, hangLogs, hangs, invitations, crewStandings, crewMembers } from "@workspace/db/schema";
+import { eq, desc, and, or, isNull, lte } from "drizzle-orm";
 import { requireAuth, getUserId } from "../lib/auth";
 import { geocodePlace, composePlaceQuery } from "../lib/geocode";
+
+const CADENCE_DAYS: Record<string, number> = {
+  weekly: 7,
+  biweekly: 14,
+  monthly: 30,
+  ad_hoc: 0,
+};
 
 const router: IRouter = Router();
 
@@ -24,6 +31,72 @@ function driftDays(c: { lastHangAt: Date | null; lastTouchAt: Date | null }): nu
   return Math.floor((Date.now() - latest) / (1000 * 60 * 60 * 24));
 }
 
+// Returns a Map<contactId, hangId[]> of cancelled hangs whose recovery flow
+// is still open for the current user — i.e. needsRebook = true and either no
+// snooze set or the snooze window has elapsed. The contact-card badge reads
+// from this map; any non-empty entry surfaces "NEEDS REBOOK".
+async function fetchNeedsRebookByContact(userId: number): Promise<Map<number, number[]>> {
+  const now = new Date();
+  const rows = await db
+    .select({
+      hangId: hangs.id,
+      contactId: invitations.contactId,
+    })
+    .from(hangs)
+    .innerJoin(invitations, eq(invitations.hangId, hangs.id))
+    .where(
+      and(
+        eq(hangs.hostUserId, userId),
+        eq(hangs.needsRebook, true),
+        or(isNull(hangs.rebookSnoozedUntil), lte(hangs.rebookSnoozedUntil, now)),
+      ),
+    );
+  const map = new Map<number, number[]>();
+  for (const r of rows) {
+    const list = map.get(r.contactId) ?? [];
+    list.push(r.hangId);
+    map.set(r.contactId, list);
+  }
+  return map;
+}
+
+// Maps cadence enum → approximate days so the drift threshold on the mobile
+// client can tighten for contacts who belong to a standing crew.
+const CADENCE_DAYS: Record<string, number> = {
+  weekly: 7,
+  biweekly: 14,
+  monthly: 30,
+  ad_hoc: 0,
+};
+
+// Returns a Map<contactId, minCadenceDays> across all active (non-paused) crew
+// memberships for the given user's contacts.  Only cadences > 0 are included.
+async function fetchCrewCadenceDaysByContact(userId: number): Promise<Map<number, number>> {
+  const rows = await db
+    .select({
+      contactId: crewMembers.contactId,
+      cadence: crewStandings.cadence,
+    })
+    .from(crewMembers)
+    .innerJoin(crewStandings, eq(crewStandings.id, crewMembers.crewId))
+    .where(
+      and(
+        eq(crewStandings.userId, userId),
+        isNull(crewMembers.pausedAt),
+      ),
+    );
+  const map = new Map<number, number>();
+  for (const r of rows) {
+    const days = CADENCE_DAYS[r.cadence] ?? 0;
+    if (days === 0) continue;
+    const current = map.get(r.contactId);
+    if (current == null || days < current) {
+      map.set(r.contactId, days);
+    }
+  }
+  return map;
+}
+
 router.get("/contacts", requireAuth, async (req, res) => {
   const userId = getUserId(req);
   const rows = await db
@@ -31,9 +104,15 @@ router.get("/contacts", requireAuth, async (req, res) => {
     .from(contacts)
     .where(eq(contacts.userId, userId))
     .orderBy(desc(contacts.createdAt));
+  const [needsRebookByContact, crewCadenceDaysByContact] = await Promise.all([
+    fetchNeedsRebookByContact(userId),
+    fetchCrewCadenceDaysByContact(userId),
+  ]);
   const result = rows.map((c) => ({
     ...c,
     daysSinceLastHang: driftDays(c),
+    needsRebookHangIds: needsRebookByContact.get(c.id) ?? [],
+    crewCadenceDays: crewCadenceDaysByContact.get(c.id) ?? null,
   }));
   res.json(result);
 });
@@ -147,7 +226,16 @@ router.get("/contacts/:id", requireAuth, async (req, res) => {
     res.status(404).json({ error: "Contact not found" });
     return;
   }
-  res.json({ ...contact, daysSinceLastHang: driftDays(contact) });
+  const [needsRebookByContact, crewCadenceDaysByContact] = await Promise.all([
+    fetchNeedsRebookByContact(userId),
+    fetchCrewCadenceDaysByContact(userId),
+  ]);
+  res.json({
+    ...contact,
+    daysSinceLastHang: driftDays(contact),
+    needsRebookHangIds: needsRebookByContact.get(contact.id) ?? [],
+    crewCadenceDays: crewCadenceDaysByContact.get(contact.id) ?? null,
+  });
 });
 
 router.patch("/contacts/:id", requireAuth, async (req, res) => {

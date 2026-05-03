@@ -165,6 +165,8 @@ export interface Contact {
   lastHangAt?: string | null;
   lastTouchAt?: string | null;
   daysSinceLastHang?: number | null;
+  /** IDs of cancelled hangs with this contact awaiting rebook. */
+  needsRebookHangIds?: number[];
   createdAt: string;
 }
 
@@ -283,6 +285,22 @@ export const HangVibe = {
   celebration: "celebration",
 } as const;
 
+export type HangActivityType =
+  | (typeof HangActivityType)[keyof typeof HangActivityType]
+  | null;
+
+export const HangActivityType = {
+  show: "show",
+  walk: "walk",
+  meal: "meal",
+  hobby: "hobby",
+  errand: "errand",
+  game: "game",
+  work_side_by_side: "work_side_by_side",
+  build: "build",
+  talk: "talk",
+} as const;
+
 export type HangStatus = (typeof HangStatus)[keyof typeof HangStatus];
 
 export const HangStatus = {
@@ -291,6 +309,15 @@ export const HangStatus = {
   confirmed: "confirmed",
   completed: "completed",
   cancelled: "cancelled",
+} as const;
+
+export type HangCancelledBy =
+  | (typeof HangCancelledBy)[keyof typeof HangCancelledBy]
+  | null;
+
+export const HangCancelledBy = {
+  host: "host",
+  attendee: "attendee",
 } as const;
 
 export interface Hang {
@@ -303,7 +330,15 @@ export interface Hang {
   scheduledAt?: string | null;
   durationMinutes?: number | null;
   vibe?: HangVibe;
+  activityType?: HangActivityType;
+  activityTitle?: string | null;
   status: HangStatus;
+  cancelledAt?: string | null;
+  cancelledBy?: HangCancelledBy;
+  cancelReason?: string | null;
+  needsRebook?: boolean;
+  rebookSnoozedUntil?: string | null;
+  rebookHangId?: number | null;
   recapPhotoUrl?: string | null;
   recapNote?: string | null;
   recapVoiceMemoUrl?: string | null;
@@ -333,6 +368,22 @@ export const HangWithInvitationsVibe = {
   celebration: "celebration",
 } as const;
 
+export type HangWithInvitationsActivityType =
+  | (typeof HangWithInvitationsActivityType)[keyof typeof HangWithInvitationsActivityType]
+  | null;
+
+export const HangWithInvitationsActivityType = {
+  show: "show",
+  walk: "walk",
+  meal: "meal",
+  hobby: "hobby",
+  errand: "errand",
+  game: "game",
+  work_side_by_side: "work_side_by_side",
+  build: "build",
+  talk: "talk",
+} as const;
+
 export type HangWithInvitationsStatus =
   (typeof HangWithInvitationsStatus)[keyof typeof HangWithInvitationsStatus];
 
@@ -342,6 +393,15 @@ export const HangWithInvitationsStatus = {
   confirmed: "confirmed",
   completed: "completed",
   cancelled: "cancelled",
+} as const;
+
+export type HangWithInvitationsCancelledBy =
+  | (typeof HangWithInvitationsCancelledBy)[keyof typeof HangWithInvitationsCancelledBy]
+  | null;
+
+export const HangWithInvitationsCancelledBy = {
+  host: "host",
+  attendee: "attendee",
 } as const;
 
 export type InvitationWithContactChannel =
@@ -390,7 +450,15 @@ export interface HangWithInvitations {
   scheduledAt?: string | null;
   durationMinutes?: number | null;
   vibe?: HangWithInvitationsVibe;
+  activityType?: HangWithInvitationsActivityType;
+  activityTitle?: string | null;
   status: HangWithInvitationsStatus;
+  cancelledAt?: string | null;
+  cancelledBy?: HangWithInvitationsCancelledBy;
+  cancelReason?: string | null;
+  needsRebook?: boolean;
+  rebookSnoozedUntil?: string | null;
+  rebookHangId?: number | null;
   recapPhotoUrl?: string | null;
   recapNote?: string | null;
   recapVoiceMemoUrl?: string | null;
@@ -419,6 +487,21 @@ export const CreateHangBodyVibe = {
   celebration: "celebration",
 } as const;
 
+export type CreateHangBodyActivityType =
+  (typeof CreateHangBodyActivityType)[keyof typeof CreateHangBodyActivityType];
+
+export const CreateHangBodyActivityType = {
+  show: "show",
+  walk: "walk",
+  meal: "meal",
+  hobby: "hobby",
+  errand: "errand",
+  game: "game",
+  work_side_by_side: "work_side_by_side",
+  build: "build",
+  talk: "talk",
+} as const;
+
 export interface CreateHangBody {
   contactIds: number[];
   placeName?: string;
@@ -428,6 +511,8 @@ export interface CreateHangBody {
   scheduledAt?: string;
   durationMinutes?: number;
   vibe?: CreateHangBodyVibe;
+  activityType?: CreateHangBodyActivityType;
+  activityTitle?: string;
 }
 
 export type UpdateHangBodyPlaceKind =
@@ -450,6 +535,21 @@ export const UpdateHangBodyVibe = {
   celebration: "celebration",
 } as const;
 
+export type UpdateHangBodyActivityType =
+  (typeof UpdateHangBodyActivityType)[keyof typeof UpdateHangBodyActivityType];
+
+export const UpdateHangBodyActivityType = {
+  show: "show",
+  walk: "walk",
+  meal: "meal",
+  hobby: "hobby",
+  errand: "errand",
+  game: "game",
+  work_side_by_side: "work_side_by_side",
+  build: "build",
+  talk: "talk",
+} as const;
+
 export type UpdateHangBodyStatus =
   (typeof UpdateHangBodyStatus)[keyof typeof UpdateHangBodyStatus];
 
@@ -469,7 +569,47 @@ export interface UpdateHangBody {
   scheduledAt?: string;
   durationMinutes?: number;
   vibe?: UpdateHangBodyVibe;
+  activityType?: UpdateHangBodyActivityType;
+  activityTitle?: string;
   status?: UpdateHangBodyStatus;
+}
+
+export type CancelHangBodyCancelledBy =
+  (typeof CancelHangBodyCancelledBy)[keyof typeof CancelHangBodyCancelledBy];
+
+export const CancelHangBodyCancelledBy = {
+  host: "host",
+  attendee: "attendee",
+} as const;
+
+export interface CancelHangBody {
+  cancelledBy: CancelHangBodyCancelledBy;
+  reason?: string;
+}
+
+export type RecoverHangBodyAction =
+  (typeof RecoverHangBodyAction)[keyof typeof RecoverHangBodyAction];
+
+export const RecoverHangBodyAction = {
+  draft_message: "draft_message",
+  reschedule: "reschedule",
+  downgrade_async: "downgrade_async",
+  snooze: "snooze",
+  dismiss: "dismiss",
+} as const;
+
+export interface RecoverHangBody {
+  action: RecoverHangBodyAction;
+  snoozeWeeks?: number;
+  scheduledAt?: string;
+}
+
+export interface RecoverHangResult {
+  action: string;
+  draftedMessage?: string | null;
+  newHangId?: number | null;
+  snoozedUntil?: string | null;
+  hang: Hang;
 }
 
 export interface HangRecapBody {
@@ -1271,6 +1411,327 @@ export interface CreateInboundVisitBody {
   endDate: string;
   note?: string;
 }
+
+export type CrewCadence = (typeof CrewCadence)[keyof typeof CrewCadence];
+
+export const CrewCadence = {
+  weekly: "weekly",
+  biweekly: "biweekly",
+  monthly: "monthly",
+  ad_hoc: "ad_hoc",
+} as const;
+
+export type CrewDefaultActivityType =
+  | (typeof CrewDefaultActivityType)[keyof typeof CrewDefaultActivityType]
+  | null;
+
+export const CrewDefaultActivityType = {
+  show: "show",
+  walk: "walk",
+  meal: "meal",
+  hobby: "hobby",
+  errand: "errand",
+  game: "game",
+  work_side_by_side: "work_side_by_side",
+  build: "build",
+  talk: "talk",
+} as const;
+
+export type CrewHostPolicy =
+  (typeof CrewHostPolicy)[keyof typeof CrewHostPolicy];
+
+export const CrewHostPolicy = {
+  rotating: "rotating",
+  fixed: "fixed",
+  none: "none",
+} as const;
+
+export interface Crew {
+  id: number;
+  userId: number;
+  name: string;
+  cadence: CrewCadence;
+  defaultActivityType?: CrewDefaultActivityType;
+  defaultActivityTitle?: string | null;
+  defaultVenueName?: string | null;
+  defaultVenueAddress?: string | null;
+  defaultPlaceId?: string | null;
+  hostPolicy: CrewHostPolicy;
+  createdAt: string;
+}
+
+export interface CrewMember {
+  id: number;
+  crewId: number;
+  contactId: number;
+  contactName: string;
+  isHostEligible: boolean;
+  hostOrder: number;
+  pausedAt?: string | null;
+  createdAt: string;
+}
+
+export type CrewWithMembersCadence =
+  (typeof CrewWithMembersCadence)[keyof typeof CrewWithMembersCadence];
+
+export const CrewWithMembersCadence = {
+  weekly: "weekly",
+  biweekly: "biweekly",
+  monthly: "monthly",
+  ad_hoc: "ad_hoc",
+} as const;
+
+export type CrewWithMembersDefaultActivityType =
+  | (typeof CrewWithMembersDefaultActivityType)[keyof typeof CrewWithMembersDefaultActivityType]
+  | null;
+
+export const CrewWithMembersDefaultActivityType = {
+  show: "show",
+  walk: "walk",
+  meal: "meal",
+  hobby: "hobby",
+  errand: "errand",
+  game: "game",
+  work_side_by_side: "work_side_by_side",
+  build: "build",
+  talk: "talk",
+} as const;
+
+export type CrewWithMembersHostPolicy =
+  (typeof CrewWithMembersHostPolicy)[keyof typeof CrewWithMembersHostPolicy];
+
+export const CrewWithMembersHostPolicy = {
+  rotating: "rotating",
+  fixed: "fixed",
+  none: "none",
+} as const;
+
+export interface CrewWithMembers {
+  id: number;
+  userId: number;
+  name: string;
+  cadence: CrewWithMembersCadence;
+  defaultActivityType?: CrewWithMembersDefaultActivityType;
+  defaultActivityTitle?: string | null;
+  defaultVenueName?: string | null;
+  defaultVenueAddress?: string | null;
+  defaultPlaceId?: string | null;
+  hostPolicy: CrewWithMembersHostPolicy;
+  members: CrewMember[];
+  createdAt: string;
+}
+
+export type CrewSessionStatus =
+  (typeof CrewSessionStatus)[keyof typeof CrewSessionStatus];
+
+export const CrewSessionStatus = {
+  suggested: "suggested",
+  scheduled: "scheduled",
+  completed: "completed",
+  skipped: "skipped",
+} as const;
+
+export interface CrewSession {
+  id: number;
+  crewId: number;
+  hangId?: number | null;
+  hostContactId?: number | null;
+  hostContactName?: string | null;
+  scheduledFor?: string | null;
+  status: CrewSessionStatus;
+  note?: string | null;
+  attendeeContactIds?: number[] | null;
+  createdAt: string;
+}
+
+export type CrewDetailCadence =
+  (typeof CrewDetailCadence)[keyof typeof CrewDetailCadence];
+
+export const CrewDetailCadence = {
+  weekly: "weekly",
+  biweekly: "biweekly",
+  monthly: "monthly",
+  ad_hoc: "ad_hoc",
+} as const;
+
+export type CrewDetailDefaultActivityType =
+  | (typeof CrewDetailDefaultActivityType)[keyof typeof CrewDetailDefaultActivityType]
+  | null;
+
+export const CrewDetailDefaultActivityType = {
+  show: "show",
+  walk: "walk",
+  meal: "meal",
+  hobby: "hobby",
+  errand: "errand",
+  game: "game",
+  work_side_by_side: "work_side_by_side",
+  build: "build",
+  talk: "talk",
+} as const;
+
+export type CrewDetailHostPolicy =
+  (typeof CrewDetailHostPolicy)[keyof typeof CrewDetailHostPolicy];
+
+export const CrewDetailHostPolicy = {
+  rotating: "rotating",
+  fixed: "fixed",
+  none: "none",
+} as const;
+
+export interface NextCrewSession {
+  suggestedDate?: string | null;
+  proposedHostContactId?: number | null;
+  proposedHostContactName?: string | null;
+  cadenceDays: number;
+}
+
+export interface CrewDetail {
+  id: number;
+  userId: number;
+  name: string;
+  cadence: CrewDetailCadence;
+  defaultActivityType?: CrewDetailDefaultActivityType;
+  defaultActivityTitle?: string | null;
+  defaultVenueName?: string | null;
+  defaultVenueAddress?: string | null;
+  defaultPlaceId?: string | null;
+  hostPolicy: CrewDetailHostPolicy;
+  members: CrewMember[];
+  sessions: CrewSession[];
+  nextSession?: NextCrewSession | null;
+  createdAt: string;
+}
+
+export type CreateCrewBodyCadence =
+  (typeof CreateCrewBodyCadence)[keyof typeof CreateCrewBodyCadence];
+
+export const CreateCrewBodyCadence = {
+  weekly: "weekly",
+  biweekly: "biweekly",
+  monthly: "monthly",
+  ad_hoc: "ad_hoc",
+} as const;
+
+export type CreateCrewBodyDefaultActivityType =
+  (typeof CreateCrewBodyDefaultActivityType)[keyof typeof CreateCrewBodyDefaultActivityType];
+
+export const CreateCrewBodyDefaultActivityType = {
+  show: "show",
+  walk: "walk",
+  meal: "meal",
+  hobby: "hobby",
+  errand: "errand",
+  game: "game",
+  work_side_by_side: "work_side_by_side",
+  build: "build",
+  talk: "talk",
+} as const;
+
+export type CreateCrewBodyHostPolicy =
+  (typeof CreateCrewBodyHostPolicy)[keyof typeof CreateCrewBodyHostPolicy];
+
+export const CreateCrewBodyHostPolicy = {
+  rotating: "rotating",
+  fixed: "fixed",
+  none: "none",
+} as const;
+
+export interface CreateCrewBody {
+  name: string;
+  cadence?: CreateCrewBodyCadence;
+  defaultActivityType?: CreateCrewBodyDefaultActivityType;
+  defaultActivityTitle?: string;
+  defaultVenueName?: string;
+  defaultVenueAddress?: string;
+  defaultPlaceId?: string;
+  hostPolicy?: CreateCrewBodyHostPolicy;
+  contactIds?: number[];
+}
+
+export type UpdateCrewBodyCadence =
+  (typeof UpdateCrewBodyCadence)[keyof typeof UpdateCrewBodyCadence];
+
+export const UpdateCrewBodyCadence = {
+  weekly: "weekly",
+  biweekly: "biweekly",
+  monthly: "monthly",
+  ad_hoc: "ad_hoc",
+} as const;
+
+export type UpdateCrewBodyDefaultActivityType =
+  (typeof UpdateCrewBodyDefaultActivityType)[keyof typeof UpdateCrewBodyDefaultActivityType];
+
+export const UpdateCrewBodyDefaultActivityType = {
+  show: "show",
+  walk: "walk",
+  meal: "meal",
+  hobby: "hobby",
+  errand: "errand",
+  game: "game",
+  work_side_by_side: "work_side_by_side",
+  build: "build",
+  talk: "talk",
+} as const;
+
+export type UpdateCrewBodyHostPolicy =
+  (typeof UpdateCrewBodyHostPolicy)[keyof typeof UpdateCrewBodyHostPolicy];
+
+export const UpdateCrewBodyHostPolicy = {
+  rotating: "rotating",
+  fixed: "fixed",
+  none: "none",
+} as const;
+
+export interface UpdateCrewBody {
+  name?: string;
+  cadence?: UpdateCrewBodyCadence;
+  defaultActivityType?: UpdateCrewBodyDefaultActivityType;
+  defaultActivityTitle?: string;
+  defaultVenueName?: string;
+  defaultVenueAddress?: string;
+  defaultPlaceId?: string;
+  hostPolicy?: UpdateCrewBodyHostPolicy;
+}
+
+export interface AddCrewMemberBody {
+  contactId: number;
+  isHostEligible?: boolean;
+}
+
+export interface UpdateCrewMemberBody {
+  isHostEligible?: boolean;
+  paused?: boolean;
+}
+
+export interface ScheduleCrewSessionBody {
+  hostContactId?: number | null;
+  scheduledFor: string;
+  durationMinutes?: number;
+}
+
+export interface ScheduleCrewSessionResult {
+  session: CrewSession;
+  hangId: number;
+}
+
+export interface CompleteCrewSessionBody {
+  attendeeContactIds: number[];
+  note?: string;
+  durationMinutes?: number;
+}
+
+export type CompleteCrewSessionResultUpdatedContactsItem = {
+  contactId: number;
+  contactName: string;
+  hoursAdded: number;
+};
+
+export interface CompleteCrewSessionResult {
+  session: CrewSession;
+  updatedContacts: CompleteCrewSessionResultUpdatedContactsItem[];
+}
+
 
 export type SuggestVenuesParams = {
   limit?: number;
