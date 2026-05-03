@@ -89,13 +89,9 @@ export default function CrewScreen() {
   );
 
   const ritualList = rituals ?? [];
-  const contactsById = useMemo(
-    () => new Map(contacts.map((c) => [c.id, { name: c.name, timezone: (c as ContactSummary & { timezone?: string | null }).timezone ?? null }])),
-    [contacts],
-  );
-  // Reminder scheduling moved to RitualRemindersHost in app/_layout.tsx so
-  // notifications are registered as soon as the user is authenticated, not
-  // only after landing on the home tab.
+  // Note: ritual reminder scheduling lives in RitualRemindersHost (mounted in
+  // app/_layout.tsx) so notifications register at auth time, not only when the
+  // user lands on the home tab.
   const isDrifting = useCallback(
     (c: ContactSummary) => isDriftingFor(c, ritualList),
     [ritualList],
