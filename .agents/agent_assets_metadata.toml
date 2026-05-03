@@ -29,3 +29,9 @@ id = "EC2hg6qzY1FesD0eyZGyW"
 uri = "file://attached_assets/the-crew-cover.png"
 type = "image"
 title = "The Crew — Hackathon Cover (1920×1080)"
+
+[[outputs]]
+id = "ipmQgjCfdZYzl0QXoz8yN"
+uri = "file://artifacts/mobile/demo/video-script.md"
+type = "text"
+title = "The Crew — Demo Video Script"
