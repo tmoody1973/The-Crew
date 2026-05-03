@@ -858,9 +858,19 @@ function SignUpFormView({
         <TextInput
           value={password}
           onChangeText={setPassword}
+          onChange={(e) => {
+            // iOS Strong Password / AutoFill sometimes writes to the native
+            // input without firing onChangeText. Mirror the native event into
+            // state so the suggested password actually lands in React.
+            const next = e?.nativeEvent?.text;
+            if (typeof next === "string" && next !== password) setPassword(next);
+          }}
           autoCapitalize="none"
           autoCorrect={false}
           secureTextEntry
+          textContentType="newPassword"
+          autoComplete="password-new"
+          passwordRules="minlength: 8;"
           placeholder="At least 8 characters"
           placeholderTextColor={colors.stone}
           style={[styles.input, { color: colors.paper, borderBottomColor: colors.ink2 }]}
@@ -873,9 +883,16 @@ function SignUpFormView({
         <TextInput
           value={confirm}
           onChangeText={setConfirm}
+          onChange={(e) => {
+            const next = e?.nativeEvent?.text;
+            if (typeof next === "string" && next !== confirm) setConfirm(next);
+          }}
           autoCapitalize="none"
           autoCorrect={false}
           secureTextEntry
+          textContentType="newPassword"
+          autoComplete="password-new"
+          passwordRules="minlength: 8;"
           placeholder="Once more"
           placeholderTextColor={colors.stone}
           style={[styles.input, { color: colors.paper, borderBottomColor: colors.ink2 }]}
