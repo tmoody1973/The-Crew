@@ -41,7 +41,17 @@ router.post("/touches", requireAuth, async (req, res) => {
   const minutes = durationMinutes ?? TOUCH_TYPE_DEFAULT_MINUTES[type] ?? 30;
   const weight = TOUCH_TYPE_WEIGHTS[type] ?? 0;
   const hoursAdded = (minutes / 60) * weight;
-  const occurred = occurredAt ? new Date(occurredAt) : new Date();
+  let occurred: Date;
+  if (occurredAt !== undefined) {
+    const parsed = new Date(occurredAt);
+    if (isNaN(parsed.getTime())) {
+      res.status(400).json({ error: "Invalid occurredAt" });
+      return;
+    }
+    occurred = parsed;
+  } else {
+    occurred = new Date();
+  }
 
   const [touch] = await db
     .insert(touches)

@@ -169,9 +169,11 @@ router.get("/trips/:id/candidates", requireAuth, async (req, res) => {
     res.status(404).json({ error: "Trip not found" });
     return;
   }
-  const city = trip.destinationCity.toLowerCase();
-  const region = trip.destinationRegion?.toLowerCase() ?? "";
-  const country = trip.destinationCountry?.toLowerCase() ?? "";
+  const tokenize = (s: string) =>
+    s.toLowerCase().split(/[^a-z0-9]+/i).filter(Boolean);
+  const cityTokensTrip = tokenize(trip.destinationCity);
+  const regionTokensTrip = tokenize(trip.destinationRegion ?? "");
+  const countryTokensTrip = tokenize(trip.destinationCountry ?? "");
   const tripCoords =
     trip.destinationLatitude != null && trip.destinationLongitude != null
       ? { latitude: trip.destinationLatitude, longitude: trip.destinationLongitude }
@@ -193,16 +195,17 @@ router.get("/trips/:id/candidates", requireAuth, async (req, res) => {
     if (tripCoords && contactCoords) {
       return haversineMiles(tripCoords, contactCoords) <= trip.radiusMi;
     }
-    // Token-based fallback: split on non-letters and require an exact word
-    // match to avoid "LA" matching "Atlanta" or "Paris" matching "Parisville".
-    const tokenize = (s: string) =>
-      s.toLowerCase().split(/[^a-z0-9]+/i).filter(Boolean);
+    // Token-based fallback: tokenize both sides and require ALL trip tokens
+    // to be present in the contact field. This handles multi-word cities
+    // ("Los Angeles") without overmatching short tokens ("LA" → "Atlanta").
     const cityTokens = new Set(tokenize(c.city ?? ""));
     const regionTokens = new Set(tokenize(c.region ?? ""));
     const countryTokens = new Set(tokenize(c.country ?? ""));
-    if (city && cityTokens.has(city)) return true;
-    if (region && regionTokens.has(region)) return true;
-    if (country && countryTokens.has(country)) return true;
+    const allIn = (needle: string[], haystack: Set<string>) =>
+      needle.length > 0 && needle.every((t) => haystack.has(t));
+    if (allIn(cityTokensTrip, cityTokens)) return true;
+    if (allIn(regionTokensTrip, regionTokens)) return true;
+    if (allIn(countryTokensTrip, countryTokens)) return true;
     return false;
   });
 
