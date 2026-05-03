@@ -636,6 +636,85 @@ router.post("/crews/:id/sessions/:sessionId/complete", requireAuth, async (req, 
   });
 });
 
+// POST /crews/:id/sessions/:sessionId/skip — host passes their turn.
+// Marks the scheduled session "skipped" and (for rotating crews) advances
+// the host queue so the next eligible member is suggested next time. Used
+// by the 24h "send invites or pass the turn" host reminder flow.
+router.post("/crews/:id/sessions/:sessionId/skip", requireAuth, async (req, res) => {
+  const userId = getUserId(req);
+  const id = parseInt(String(req.params.id));
+  const sessionId = parseInt(String(req.params.sessionId));
+  const crew = await ownedCrew(userId, id);
+  if (!crew) {
+    res.status(404).json({ error: "Crew not found" });
+    return;
+  }
+  const [session] = await db
+    .select()
+    .from(crewSessions)
+    .where(and(eq(crewSessions.id, sessionId), eq(crewSessions.crewId, id)));
+  if (!session) {
+    res.status(404).json({ error: "Session not found" });
+    return;
+  }
+  if (session.status !== "scheduled") {
+    res
+      .status(400)
+      .json({ error: "Only scheduled sessions can be skipped" });
+    return;
+  }
+  if (
+    session.scheduledFor &&
+    new Date(session.scheduledFor).getTime() <= Date.now()
+  ) {
+    res
+      .status(400)
+      .json({ error: "Session has already started" });
+    return;
+  }
+
+  const [updatedSession] = await db
+    .update(crewSessions)
+    .set({ status: "skipped" })
+    .where(eq(crewSessions.id, sessionId))
+    .returning();
+
+  // Cancel the linked hang draft so a stale invite never goes out.
+  if (session.hangId) {
+    await db
+      .update(hangs)
+      .set({ status: "cancelled" })
+      .where(eq(hangs.id, session.hangId));
+  }
+
+  // Rotate host queue: bump the passing host to the back so next
+  // computeNextSession proposes the following eligible member.
+  if (session.hostContactId && crew.hostPolicy === "rotating") {
+    const [hostMember] = await db
+      .select()
+      .from(crewMembers)
+      .where(
+        and(
+          eq(crewMembers.crewId, id),
+          eq(crewMembers.contactId, session.hostContactId),
+        ),
+      );
+    if (hostMember) {
+      const allMembers = await db
+        .select()
+        .from(crewMembers)
+        .where(eq(crewMembers.crewId, id));
+      const maxOrder = allMembers.reduce((m, x) => Math.max(m, x.hostOrder), 0);
+      await db
+        .update(crewMembers)
+        .set({ hostOrder: maxOrder + 1 })
+        .where(eq(crewMembers.id, hostMember.id));
+    }
+  }
+
+  res.json({ session: updatedSession });
+});
+
 // ── Crew thread (chat) ──────────────────────────────────────────────────
 // One shared message feed per crew. Owner posts; messages can optionally
 // be attributed to a member contact. Read state is per-user via

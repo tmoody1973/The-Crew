@@ -18,6 +18,7 @@ import * as Haptics from "expo-haptics";
 import { useColors } from "@/hooks/useColors";
 import {
   getCrew,
+  getHang,
   scheduleCrewSession,
   completeCrewSession,
   removeCrewMember,
@@ -29,6 +30,7 @@ import {
   postCrewMessage,
   markCrewThreadRead,
   setCrewMessageSeen,
+  customFetch,
   type CrewDetail,
   type CrewMember,
   type CrewSession,
@@ -303,6 +305,70 @@ export default function CrewDetailScreen() {
     );
   }, [deleteCrewM]);
 
+  // ── Host-reminder surface (must run before any early returns to keep
+  // hook ordering stable across renders). The values fall back to safe
+  // defaults when `crew` is still loading.
+  const upcomingScheduled = (crew?.sessions ?? [])
+    .filter(
+      (s) =>
+        s.status === "scheduled" &&
+        s.scheduledFor &&
+        new Date(s.scheduledFor).getTime() > Date.now(),
+    )
+    .sort(
+      (a, b) =>
+        new Date(a.scheduledFor!).getTime() -
+        new Date(b.scheduledFor!).getTime(),
+    )[0];
+  const upcomingMs = upcomingScheduled?.scheduledFor
+    ? new Date(upcomingScheduled.scheduledFor).getTime() - Date.now()
+    : null;
+  const within3Days = upcomingMs != null && upcomingMs <= 3 * 24 * 60 * 60 * 1000;
+  const within24h = upcomingMs != null && upcomingMs <= 24 * 60 * 60 * 1000;
+
+  const upcomingHangId = upcomingScheduled?.hangId ?? null;
+  const upcomingHangQuery = useQuery({
+    queryKey: ["hang", upcomingHangId],
+    queryFn: () => getHang(upcomingHangId as number),
+    enabled: !!upcomingHangId && within24h,
+  });
+  const draftedInvites =
+    (upcomingHangQuery.data?.invitations ?? []).filter(
+      (inv) => inv.status === "drafted",
+    ).length;
+  const invitesNotSent = within24h && draftedInvites > 0;
+
+  const skipUpcomingM = useMutation({
+    mutationFn: async () => {
+      if (!upcomingScheduled) return;
+      await customFetch(
+        `/crews/${parseInt(id)}/sessions/${upcomingScheduled.id}/skip`,
+        { method: "POST" },
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["crew", id] });
+      queryClient.invalidateQueries({ queryKey: ["crews"] });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    },
+    onError: () => Alert.alert("Error", "Could not pass the turn."),
+  });
+
+  const handlePassTurn = useCallback(() => {
+    Alert.alert(
+      "Pass this turn?",
+      "The session will be skipped and the next eligible member moves to the front of the host queue.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Pass turn",
+          style: "destructive",
+          onPress: () => skipUpcomingM.mutate(),
+        },
+      ],
+    );
+  }, [skipUpcomingM]);
+
   if (isLoading) {
     return (
       <View style={[styles.container, { backgroundColor: colors.ink }]}>
@@ -324,6 +390,10 @@ export default function CrewDetailScreen() {
   const recentSessions = (crew.sessions ?? []).slice(0, 8);
   const nextHostName = crew.nextSession?.proposedHostContactName;
   const nextDate = crew.nextSession?.suggestedDate;
+
+  const upcomingHostLabel = upcomingScheduled?.hostContactName
+    ? `${upcomingScheduled.hostContactName.toUpperCase()}'S TURN`
+    : "YOUR TURN TO HOST";
 
   const existingMemberContactIds = new Set(crew.members.map((m) => m.contactId));
   const addableCandidates = ((contactsData ?? []) as Contact[]).filter(
@@ -377,6 +447,98 @@ export default function CrewDetailScreen() {
               )}
             </TouchableOpacity>
           </View>
+
+          {/* Host reminder — surfaces 3 days out, escalates within 24h to a
+              "send invites or pass turn" prompt if invitations are still
+              drafted. Mirrors the local push notifications scheduled by
+              `useCrewHostReminders`. */}
+          {upcomingScheduled && within3Days ? (
+            <View
+              style={[
+                styles.reminderCard,
+                {
+                  borderColor: within24h ? colors.terracotta : colors.ink2,
+                  backgroundColor: colors.ink2,
+                },
+              ]}
+            >
+              <Eyebrow color={colors.terracotta}>
+                {within24h ? "TOMORROW · HOST REMINDER" : "HOST REMINDER"}
+              </Eyebrow>
+              <View style={{ height: 6 }} />
+              <Text style={[styles.reminderTitle, { color: colors.paper }]}>
+                {upcomingHostLabel} ON {formatDate(upcomingScheduled.scheduledFor)}
+              </Text>
+              {invitesNotSent ? (
+                <>
+                  <View style={{ height: 6 }} />
+                  <Text style={[styles.reminderBody, { color: colors.stone }]}>
+                    {draftedInvites} invite{draftedInvites === 1 ? "" : "s"} still
+                    in draft. Send them — or pass the turn so the next host can
+                    pick it up.
+                  </Text>
+                  <View style={{ height: 12 }} />
+                  <View style={{ flexDirection: "row", gap: 10 }}>
+                    <TouchableOpacity
+                      style={[
+                        styles.reminderPrimaryBtn,
+                        { backgroundColor: colors.terracotta },
+                      ]}
+                      onPress={() => {
+                        if (upcomingScheduled.hangId) {
+                          router.push(`/hang/${upcomingScheduled.hangId}`);
+                        }
+                      }}
+                    >
+                      <Text
+                        style={[styles.reminderPrimaryBtnText, { color: colors.paper }]}
+                      >
+                        SEND INVITES →
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.reminderSecondaryBtn, { borderColor: colors.stone }]}
+                      onPress={handlePassTurn}
+                      disabled={skipUpcomingM.isPending}
+                    >
+                      {skipUpcomingM.isPending ? (
+                        <ActivityIndicator color={colors.stone} />
+                      ) : (
+                        <Text
+                          style={[styles.reminderSecondaryBtnText, { color: colors.stone }]}
+                        >
+                          PASS TURN
+                        </Text>
+                      )}
+                    </TouchableOpacity>
+                  </View>
+                </>
+              ) : (
+                <>
+                  <View style={{ height: 6 }} />
+                  <Text style={[styles.reminderBody, { color: colors.stone }]}>
+                    {within24h
+                      ? "All invites are out — be the host you'd want to come hang with."
+                      : "A few days out. Confirm the venue, ping the crew if anything's changed."}
+                  </Text>
+                  {upcomingScheduled.hangId ? (
+                    <>
+                      <View style={{ height: 12 }} />
+                      <TouchableOpacity
+                        onPress={() => router.push(`/hang/${upcomingScheduled.hangId}`)}
+                      >
+                        <Text
+                          style={[styles.reminderSecondaryBtnText, { color: colors.terracotta }]}
+                        >
+                          OPEN SESSION →
+                        </Text>
+                      </TouchableOpacity>
+                    </>
+                  ) : null}
+                </>
+              )}
+            </View>
+          ) : null}
 
           <HairlineDivider />
 
@@ -827,6 +989,28 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   scheduleBtnText: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.8 },
+  reminderCard: {
+    marginHorizontal: 22,
+    marginBottom: 10,
+    padding: 16,
+    borderWidth: 1,
+  },
+  reminderTitle: { fontSize: 16, fontFamily: SERIF, letterSpacing: -0.2 },
+  reminderBody: { fontSize: 13, fontFamily: SERIF, lineHeight: 18 },
+  reminderPrimaryBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    alignItems: "center",
+  },
+  reminderPrimaryBtnText: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.6 },
+  reminderSecondaryBtn: {
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    alignItems: "center",
+  },
+  reminderSecondaryBtnText: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.6 },
   section: { paddingHorizontal: 22, paddingVertical: 18 },
   sectionHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   sectionAction: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.6 },

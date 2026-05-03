@@ -22,6 +22,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { RitualRemindersHost } from "@/components/RitualRemindersHost";
+import { CrewHostRemindersHost } from "@/components/CrewHostRemindersHost";
 import { AppProvider, useAppContext } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
 import { setBaseUrl } from "@workspace/api-client-react";
@@ -132,6 +133,7 @@ export default function RootLayout() {
                 <StatusBar style="light" />
                 <AuthGate>
                   <RitualRemindersHost />
+                  <CrewHostRemindersHost />
                   <RootLayoutNav />
                 </AuthGate>
               </KeyboardProvider>
