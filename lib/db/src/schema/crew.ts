@@ -108,6 +108,13 @@ export const users = pgTable("users", {
   voiceMemoConsent: boolean("voice_memo_consent").default(false),
   passwordSalt: text("password_salt"),
   passwordHash: text("password_hash"),
+  // Authentication provider: "email" (password-based), "google", or "apple".
+  // Defaults to "email" so legacy rows behave unchanged.
+  authProvider: text("auth_provider").default("email").notNull(),
+  // Provider-issued stable subject identifier (Google `sub`, Apple `sub`).
+  // Null for email/password accounts. Combined with authProvider this is
+  // what we use to look up returning social users.
+  authSubject: text("auth_subject"),
   proSubscriptionActive: boolean("pro_subscription_active").default(false).notNull(),
   proSubscriptionExpiresAt: timestamp("pro_subscription_expires_at", { withTimezone: true }),
   // Grow track — for users building a local circle from scratch

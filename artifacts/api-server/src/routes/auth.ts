@@ -6,6 +6,7 @@ import { and, eq, gt, isNull } from "drizzle-orm";
 import { hashPassword, verifyPassword, signSessionToken, requireAuth, getUserId } from "../lib/auth";
 import { sendEmail, passwordResetUrl, renderPasswordResetEmail } from "../lib/email";
 import { logger } from "../lib/logger";
+import { verifyGoogleIdToken, verifyAppleIdToken, type VerifiedSocialIdentity } from "../lib/socialAuth";
 
 const router: IRouter = Router();
 
@@ -91,6 +92,154 @@ router.post("/auth/signup", async (req, res) => {
       proSubscriptionActive: user.proSubscriptionActive,
     },
   });
+});
+
+// ── Social sign-in (Apple, Google) ─────────────────────────────────────────
+// First-time sign-in creates a user row from the verified provider identity
+// (no password). Returning users are matched by `(authProvider, authSubject)`
+// first, falling back to email so a user who originally signed up with a
+// password can also sign in via the matching social provider — the row is
+// upgraded to record the provider linkage on first use.
+function userResponseShape(u: typeof users.$inferSelect) {
+  return {
+    id: u.id,
+    email: u.email,
+    name: u.name,
+    phone: u.phone,
+    proSubscriptionActive: u.proSubscriptionActive,
+    growEnabled: u.growEnabled,
+    growOnboardedAt: u.growOnboardedAt,
+    lonelinessPromptDisabled: u.lonelinessPromptDisabled,
+    lonelinessSnoozedUntil: u.lonelinessSnoozedUntil,
+  };
+}
+
+class SocialAuthError extends Error {
+  code: string;
+  status: number;
+  constructor(code: string, message: string, status = 400) {
+    super(message);
+    this.code = code;
+    this.status = status;
+  }
+}
+
+export async function findOrCreateSocialUser(
+  provider: "google" | "apple",
+  identity: VerifiedSocialIdentity,
+) {
+  // 1. Match by provider subject (the canonical, stable handle). This is
+  // the only path Apple returning sign-ins can rely on, since Apple omits
+  // the email on subsequent authorizations.
+  const [bySubject] = await db
+    .select()
+    .from(users)
+    .where(
+      and(eq(users.authProvider, provider), eq(users.authSubject, identity.subject)),
+    );
+  if (bySubject) return bySubject;
+
+  // From here on we are creating or linking a row, which requires an
+  // email. For Apple this means a returning user whose original row was
+  // never created/linked cannot be auto-resolved — surface a clear code
+  // so the client can prompt the user to retry the first-time consent.
+  if (!identity.email) {
+    throw new SocialAuthError(
+      "apple_no_email",
+      "Apple did not share an email for this sign-in. Please remove this app from your Apple ID's signed-in apps and try again.",
+    );
+  }
+
+  // 2. Fall back to email match — link the social identity to the
+  // existing account so the user doesn't get a duplicate row.
+  const [byEmail] = await db
+    .select()
+    .from(users)
+    .where(eq(users.email, identity.email));
+  if (byEmail) {
+    const [linked] = await db
+      .update(users)
+      .set({
+        authProvider: provider,
+        authSubject: identity.subject,
+        // Preserve their stored name; only adopt the provider's name if we
+        // never had one (defensive — the column is NOT NULL so this should
+        // not normally trigger).
+        name: byEmail.name || identity.name || identity.email.split("@")[0],
+      })
+      .where(eq(users.id, byEmail.id))
+      .returning();
+    return linked;
+  }
+
+  // 3. Create a fresh row.
+  const fallbackName = identity.name?.trim() || identity.email.split("@")[0];
+  const [created] = await db
+    .insert(users)
+    .values({
+      email: identity.email,
+      name: fallbackName,
+      authProvider: provider,
+      authSubject: identity.subject,
+    })
+    .returning();
+  return created;
+}
+
+router.post("/auth/oauth/google", async (req, res) => {
+  const { idToken } = req.body as { idToken?: string };
+  if (!idToken) {
+    res.status(400).json({ error: "idToken is required", code: "missing_fields" });
+    return;
+  }
+  let identity: VerifiedSocialIdentity;
+  try {
+    identity = await verifyGoogleIdToken(idToken);
+  } catch (err) {
+    logger.warn({ err }, "Google id_token verification failed");
+    res.status(401).json({ error: "Could not verify Google sign-in.", code: "invalid_token" });
+    return;
+  }
+  let user;
+  try {
+    user = await findOrCreateSocialUser("google", identity);
+  } catch (err) {
+    if (err instanceof SocialAuthError) {
+      res.status(err.status).json({ error: err.message, code: err.code });
+      return;
+    }
+    throw err;
+  }
+  const token = signSessionToken(user.id);
+  res.status(200).json({ token, user: userResponseShape(user) });
+});
+
+router.post("/auth/oauth/apple", async (req, res) => {
+  const { idToken, name } = req.body as { idToken?: string; name?: string };
+  if (!idToken) {
+    res.status(400).json({ error: "idToken is required", code: "missing_fields" });
+    return;
+  }
+  let identity: VerifiedSocialIdentity;
+  try {
+    identity = await verifyAppleIdToken(idToken, name);
+  } catch (err) {
+    logger.warn({ err }, "Apple id_token verification failed");
+    res.status(401).json({ error: "Could not verify Apple sign-in.", code: "invalid_token" });
+    return;
+  }
+  let user;
+  try {
+    user = await findOrCreateSocialUser("apple", identity);
+  } catch (err) {
+    if (err instanceof SocialAuthError) {
+      res.status(err.status).json({ error: err.message, code: err.code });
+      return;
+    }
+    throw err;
+  }
+  const token = signSessionToken(user.id);
+  res.status(200).json({ token, user: userResponseShape(user) });
 });
 
 // POST /auth/login — exchange email + password for a session token

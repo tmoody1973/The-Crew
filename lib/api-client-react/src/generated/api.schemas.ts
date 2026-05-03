@@ -26,6 +26,13 @@ export interface SignupBody {
   password: string;
 }
 
+export interface SocialSignInBody {
+  /** The provider-issued ID token (Google id_token / Apple identityToken). */
+  idToken: string;
+  /** Optional display name. Apple only surfaces the user's name on the first sign-in; the client should pass it through so the new account row records it. */
+  name?: string;
+}
+
 export interface AuthUser {
   id: number;
   email: string;

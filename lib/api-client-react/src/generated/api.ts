@@ -103,6 +103,7 @@ import type {
   ScoreVenueBody,
   SearchVenuesParams,
   SignupBody,
+  SocialSignInBody,
   SuggestVenuesParams,
   Touch,
   Trip,
@@ -379,6 +380,180 @@ export const useLogin = <
   TContext
 > => {
   return useMutation(getLoginMutationOptions(options));
+};
+
+/**
+ * First-time tokens create a user row; returning users sign back in. Token must be issued for one of the configured GOOGLE_AUTH_CLIENT_IDS audiences.
+ * @summary Exchange a Google ID token for a session
+ */
+export const getSignInWithGoogleUrl = () => {
+  return `/api/auth/oauth/google`;
+};
+
+export const signInWithGoogle = async (
+  socialSignInBody: SocialSignInBody,
+  options?: RequestInit,
+): Promise<LoginResponse> => {
+  return customFetch<LoginResponse>(getSignInWithGoogleUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(socialSignInBody),
+  });
+};
+
+export const getSignInWithGoogleMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof signInWithGoogle>>,
+    TError,
+    { data: BodyType<SocialSignInBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof signInWithGoogle>>,
+  TError,
+  { data: BodyType<SocialSignInBody> },
+  TContext
+> => {
+  const mutationKey = ["signInWithGoogle"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof signInWithGoogle>>,
+    { data: BodyType<SocialSignInBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return signInWithGoogle(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SignInWithGoogleMutationResult = NonNullable<
+  Awaited<ReturnType<typeof signInWithGoogle>>
+>;
+export type SignInWithGoogleMutationBody = BodyType<SocialSignInBody>;
+export type SignInWithGoogleMutationError = ErrorType<ApiError>;
+
+/**
+ * @summary Exchange a Google ID token for a session
+ */
+export const useSignInWithGoogle = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof signInWithGoogle>>,
+    TError,
+    { data: BodyType<SocialSignInBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof signInWithGoogle>>,
+  TError,
+  { data: BodyType<SocialSignInBody> },
+  TContext
+> => {
+  return useMutation(getSignInWithGoogleMutationOptions(options));
+};
+
+/**
+ * First-time tokens create a user row using the email + optional name supplied by Apple; returning users sign back in. Apple only returns the user's name on the very first sign-in, so the client should pass it through here.
+ * @summary Exchange an Apple ID token for a session
+ */
+export const getSignInWithAppleUrl = () => {
+  return `/api/auth/oauth/apple`;
+};
+
+export const signInWithApple = async (
+  socialSignInBody: SocialSignInBody,
+  options?: RequestInit,
+): Promise<LoginResponse> => {
+  return customFetch<LoginResponse>(getSignInWithAppleUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(socialSignInBody),
+  });
+};
+
+export const getSignInWithAppleMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof signInWithApple>>,
+    TError,
+    { data: BodyType<SocialSignInBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof signInWithApple>>,
+  TError,
+  { data: BodyType<SocialSignInBody> },
+  TContext
+> => {
+  const mutationKey = ["signInWithApple"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof signInWithApple>>,
+    { data: BodyType<SocialSignInBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return signInWithApple(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SignInWithAppleMutationResult = NonNullable<
+  Awaited<ReturnType<typeof signInWithApple>>
+>;
+export type SignInWithAppleMutationBody = BodyType<SocialSignInBody>;
+export type SignInWithAppleMutationError = ErrorType<ApiError>;
+
+/**
+ * @summary Exchange an Apple ID token for a session
+ */
+export const useSignInWithApple = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof signInWithApple>>,
+    TError,
+    { data: BodyType<SocialSignInBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof signInWithApple>>,
+  TError,
+  { data: BodyType<SocialSignInBody> },
+  TContext
+> => {
+  return useMutation(getSignInWithAppleMutationOptions(options));
 };
 
 /**

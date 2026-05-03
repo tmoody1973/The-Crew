@@ -48,6 +48,74 @@ export const LoginResponse = zod.object({
 });
 
 /**
+ * First-time tokens create a user row; returning users sign back in. Token must be issued for one of the configured GOOGLE_AUTH_CLIENT_IDS audiences.
+ * @summary Exchange a Google ID token for a session
+ */
+export const SignInWithGoogleBody = zod.object({
+  idToken: zod
+    .string()
+    .describe(
+      "The provider-issued ID token (Google id_token \/ Apple identityToken).",
+    ),
+  name: zod
+    .string()
+    .optional()
+    .describe(
+      "Optional display name. Apple only surfaces the user's name on the first sign-in; the client should pass it through so the new account row records it.",
+    ),
+});
+
+export const SignInWithGoogleResponse = zod.object({
+  token: zod.string(),
+  user: zod.object({
+    id: zod.number(),
+    email: zod.string(),
+    name: zod.string(),
+    phone: zod.string().nullish(),
+    proSubscriptionActive: zod.boolean(),
+    proSubscriptionExpiresAt: zod.coerce.date().nullish(),
+    growEnabled: zod.boolean().optional(),
+    growOnboardedAt: zod.coerce.date().nullish(),
+    lonelinessPromptDisabled: zod.boolean().optional(),
+    lonelinessSnoozedUntil: zod.coerce.date().nullish(),
+  }),
+});
+
+/**
+ * First-time tokens create a user row using the email + optional name supplied by Apple; returning users sign back in. Apple only returns the user's name on the very first sign-in, so the client should pass it through here.
+ * @summary Exchange an Apple ID token for a session
+ */
+export const SignInWithAppleBody = zod.object({
+  idToken: zod
+    .string()
+    .describe(
+      "The provider-issued ID token (Google id_token \/ Apple identityToken).",
+    ),
+  name: zod
+    .string()
+    .optional()
+    .describe(
+      "Optional display name. Apple only surfaces the user's name on the first sign-in; the client should pass it through so the new account row records it.",
+    ),
+});
+
+export const SignInWithAppleResponse = zod.object({
+  token: zod.string(),
+  user: zod.object({
+    id: zod.number(),
+    email: zod.string(),
+    name: zod.string(),
+    phone: zod.string().nullish(),
+    proSubscriptionActive: zod.boolean(),
+    proSubscriptionExpiresAt: zod.coerce.date().nullish(),
+    growEnabled: zod.boolean().optional(),
+    growOnboardedAt: zod.coerce.date().nullish(),
+    lonelinessPromptDisabled: zod.boolean().optional(),
+    lonelinessSnoozedUntil: zod.coerce.date().nullish(),
+  }),
+});
+
+/**
  * @summary Get the current authenticated user
  */
 export const GetMeResponse = zod.object({
