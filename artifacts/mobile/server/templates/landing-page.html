@@ -288,7 +288,7 @@
 
       .section {
         margin: 56px auto 0;
-        max-width: 640px;
+        max-width: 920px;
         padding: 0 8px;
       }
       .section-eyebrow {
@@ -315,25 +315,40 @@
         list-style: none;
         padding: 0;
         margin: 0;
-        display: flex;
-        flex-direction: column;
-        gap: 22px;
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 16px;
       }
       .section-item {
         font-family: var(--serif);
         font-size: 17px;
         color: var(--ink2);
         line-height: 1.55;
+        background: #fbf8ef;
+        border: 1px solid rgba(26, 29, 41, 0.1);
+        border-radius: 4px;
+        padding: 22px 22px;
+        box-shadow: 0 1px 0 rgba(26, 29, 41, 0.03),
+          0 8px 20px -18px rgba(26, 29, 41, 0.18);
       }
       .section-item-title {
         font-family: var(--serif);
         font-weight: 600;
         font-size: 18px;
         color: var(--ink);
-        margin: 0 0 4px;
+        margin: 0 0 6px;
       }
       .section-item p {
         margin: 0;
+      }
+      @media (min-width: 768px) {
+        .section-list {
+          grid-template-columns: 1fr 1fr;
+          gap: 20px;
+        }
+        .section-item {
+          padding: 26px 26px;
+        }
       }
 
       .screens {
@@ -650,6 +665,87 @@
                 It can pull from your contacts, drop the plan onto your
                 calendar, and send the invite through iMessage — so it fits
                 into the way you already text the people you love.
+              </p>
+            </li>
+          </ul>
+        </section>
+
+        <section class="section" id="grow">
+          <p class="section-eyebrow">Make a friend, on purpose</p>
+          <h2 class="section-title">A second track for new people</h2>
+          <ul class="section-list">
+            <li class="section-item">
+              <p class="section-item-title">Bridges</p>
+              <p>
+                Ask the friends you already have for one introduction at a
+                time. The app keeps track of who you asked and gently nudges
+                when it's been a while, so warm intros don't quietly stall.
+              </p>
+            </li>
+            <li class="section-item">
+              <p class="section-item-title">Regulars</p>
+              <p>
+                Pick a place — a café, a class, a Sunday run — and the app
+                helps you show up at the same time each week. Becoming
+                familiar somewhere is how grown-ups meet new people.
+              </p>
+            </li>
+            <li class="section-item">
+              <p class="section-item-title">Audience</p>
+              <p>
+                When someone you don't know replies to a post or a story, the
+                app treats them as a possible friend, not a stat. You can
+                quietly move them toward a first hang on your own time.
+              </p>
+            </li>
+          </ul>
+        </section>
+
+        <section class="section" id="integrations">
+          <p class="section-eyebrow">Plays well with your phone</p>
+          <h2 class="section-title">What it's wired up to today</h2>
+          <ul class="section-list">
+            <li class="section-item">
+              <p class="section-item-title">Apple Contacts</p>
+              <p>
+                Pull names, numbers, emails, and photos from the contacts
+                already on your iPhone — no retyping anyone's birthday.
+              </p>
+            </li>
+            <li class="section-item">
+              <p class="section-item-title">Google Contacts</p>
+              <p>
+                Sign in with Google to bring in the people you keep in your
+                Google account, so your two address books stay in sync.
+              </p>
+            </li>
+            <li class="section-item">
+              <p class="section-item-title">Apple Calendar</p>
+              <p>
+                When a hang is confirmed, the app drops it onto your iPhone
+                calendar so it sits next to everything else on your week.
+              </p>
+            </li>
+            <li class="section-item">
+              <p class="section-item-title">Google Calendar</p>
+              <p>
+                Prefer Google? Connect your account and confirmed hangs land
+                on your Google Calendar instead, with the same details.
+              </p>
+            </li>
+            <li class="section-item">
+              <p class="section-item-title">Google Places</p>
+              <p>
+                Search for a café, a park, or a restaurant when you're picking
+                where to meet, with hours and directions ready to share.
+              </p>
+            </li>
+            <li class="section-item">
+              <p class="section-item-title">iMessage &amp; SMS</p>
+              <p>
+                Invitations hand off to your phone's messages app so each
+                friend gets a normal text from you — not a pushy app
+                notification.
               </p>
             </li>
           </ul>
