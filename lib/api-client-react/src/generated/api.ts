@@ -20,14 +20,20 @@ import type {
   ActivateProBody,
   ApiError,
   AttachVoiceMemoBody,
+  AudienceContact,
   AuthUser,
+  BridgeRequest,
   ConflictResolution,
   ConnectIntegrationBody,
   Contact,
+  CreateBridgeRequestBody,
   CreateContactBody,
   CreateHangBody,
   CreateHangLogBody,
   CreateInvitationBody,
+  CreateProspectBody,
+  CreateRegularsCheckinBody,
+  CreateRegularsPracticeBody,
   GenerateInvitesBody,
   GeneratedHangInvite,
   GeneratedInvite,
@@ -36,20 +42,33 @@ import type {
   GoogleContactsListResponse,
   GoogleOauthInitBody,
   GoogleOauthInitResponse,
+  GrowDashboard,
+  GrowState,
   Hang,
   HangLog,
   HangRecapBody,
   HangRecapResult,
   HangWithInvitations,
   HealthStatus,
+  ImportAudienceBody,
+  ImportAudienceResult,
   ImportContactsBody,
   ImportContactsResult,
   Integration,
   Invitation,
+  ListAudienceContactsParams,
   LoginBody,
   LoginResponse,
   ProStatus,
+  PromoteAudienceContactBody,
+  PromoteAudienceContactParams,
+  PromoteProspectBody,
+  PromoteProspectResult,
+  Prospect,
   PublicInvitation,
+  RegularsCheckin,
+  RegularsCheckinResult,
+  RegularsPractice,
   RequestUploadUrlBody,
   RequestUploadUrlResponse,
   ResolveConflictBody,
@@ -58,11 +77,14 @@ import type {
   SearchVenuesParams,
   SignupBody,
   SuggestVenuesParams,
+  UpdateBridgeRequestBody,
   UpdateContactBody,
+  UpdateGrowStateBody,
   UpdateHangBody,
   UpdateInvitationBody,
   UpdateMeBody,
   UpdateMessageBody,
+  UpdateProspectBody,
   Venue,
   VenueScore,
   VenueSearchResult,
@@ -3693,6 +3715,1902 @@ export const useSendInvitationViaGmail = <
   TContext
 > => {
   return useMutation(getSendInvitationViaGmailMutationOptions(options));
+};
+
+/**
+ * @summary Get current user's Grow track onboarding state
+ */
+export const getGetGrowStateUrl = () => {
+  return `/api/grow/state`;
+};
+
+export const getGrowState = async (
+  options?: RequestInit,
+): Promise<GrowState> => {
+  return customFetch<GrowState>(getGetGrowStateUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetGrowStateQueryKey = () => {
+  return [`/api/grow/state`] as const;
+};
+
+export const getGetGrowStateQueryOptions = <
+  TData = Awaited<ReturnType<typeof getGrowState>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getGrowState>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetGrowStateQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getGrowState>>> = ({
+    signal,
+  }) => getGrowState({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getGrowState>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetGrowStateQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getGrowState>>
+>;
+export type GetGrowStateQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get current user's Grow track onboarding state
+ */
+
+export function useGetGrowState<
+  TData = Awaited<ReturnType<typeof getGrowState>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getGrowState>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetGrowStateQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Enable or update Grow onboarding state
+ */
+export const getUpdateGrowStateUrl = () => {
+  return `/api/grow/state`;
+};
+
+export const updateGrowState = async (
+  updateGrowStateBody: UpdateGrowStateBody,
+  options?: RequestInit,
+): Promise<GrowState> => {
+  return customFetch<GrowState>(getUpdateGrowStateUrl(), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateGrowStateBody),
+  });
+};
+
+export const getUpdateGrowStateMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateGrowState>>,
+    TError,
+    { data: BodyType<UpdateGrowStateBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateGrowState>>,
+  TError,
+  { data: BodyType<UpdateGrowStateBody> },
+  TContext
+> => {
+  const mutationKey = ["updateGrowState"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateGrowState>>,
+    { data: BodyType<UpdateGrowStateBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return updateGrowState(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateGrowStateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateGrowState>>
+>;
+export type UpdateGrowStateMutationBody = BodyType<UpdateGrowStateBody>;
+export type UpdateGrowStateMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Enable or update Grow onboarding state
+ */
+export const useUpdateGrowState = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateGrowState>>,
+    TError,
+    { data: BodyType<UpdateGrowStateBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateGrowState>>,
+  TError,
+  { data: BodyType<UpdateGrowStateBody> },
+  TContext
+> => {
+  return useMutation(getUpdateGrowStateMutationOptions(options));
+};
+
+/**
+ * @summary Aggregate dashboard counts and surfaces for the Grow track
+ */
+export const getGetGrowDashboardUrl = () => {
+  return `/api/grow/dashboard`;
+};
+
+export const getGrowDashboard = async (
+  options?: RequestInit,
+): Promise<GrowDashboard> => {
+  return customFetch<GrowDashboard>(getGetGrowDashboardUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetGrowDashboardQueryKey = () => {
+  return [`/api/grow/dashboard`] as const;
+};
+
+export const getGetGrowDashboardQueryOptions = <
+  TData = Awaited<ReturnType<typeof getGrowDashboard>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getGrowDashboard>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetGrowDashboardQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getGrowDashboard>>
+  > = ({ signal }) => getGrowDashboard({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getGrowDashboard>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetGrowDashboardQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getGrowDashboard>>
+>;
+export type GetGrowDashboardQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Aggregate dashboard counts and surfaces for the Grow track
+ */
+
+export function useGetGrowDashboard<
+  TData = Awaited<ReturnType<typeof getGrowDashboard>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getGrowDashboard>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetGrowDashboardQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary List prospects
+ */
+export const getListProspectsUrl = () => {
+  return `/api/grow/prospects`;
+};
+
+export const listProspects = async (
+  options?: RequestInit,
+): Promise<Prospect[]> => {
+  return customFetch<Prospect[]>(getListProspectsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListProspectsQueryKey = () => {
+  return [`/api/grow/prospects`] as const;
+};
+
+export const getListProspectsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listProspects>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listProspects>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListProspectsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listProspects>>> = ({
+    signal,
+  }) => listProspects({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listProspects>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListProspectsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listProspects>>
+>;
+export type ListProspectsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List prospects
+ */
+
+export function useListProspects<
+  TData = Awaited<ReturnType<typeof listProspects>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listProspects>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListProspectsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a prospect manually
+ */
+export const getCreateProspectUrl = () => {
+  return `/api/grow/prospects`;
+};
+
+export const createProspect = async (
+  createProspectBody: CreateProspectBody,
+  options?: RequestInit,
+): Promise<Prospect> => {
+  return customFetch<Prospect>(getCreateProspectUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createProspectBody),
+  });
+};
+
+export const getCreateProspectMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createProspect>>,
+    TError,
+    { data: BodyType<CreateProspectBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createProspect>>,
+  TError,
+  { data: BodyType<CreateProspectBody> },
+  TContext
+> => {
+  const mutationKey = ["createProspect"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createProspect>>,
+    { data: BodyType<CreateProspectBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createProspect(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateProspectMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createProspect>>
+>;
+export type CreateProspectMutationBody = BodyType<CreateProspectBody>;
+export type CreateProspectMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a prospect manually
+ */
+export const useCreateProspect = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createProspect>>,
+    TError,
+    { data: BodyType<CreateProspectBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createProspect>>,
+  TError,
+  { data: BodyType<CreateProspectBody> },
+  TContext
+> => {
+  return useMutation(getCreateProspectMutationOptions(options));
+};
+
+/**
+ * @summary Get a single prospect
+ */
+export const getGetProspectUrl = (id: number) => {
+  return `/api/grow/prospects/${id}`;
+};
+
+export const getProspect = async (
+  id: number,
+  options?: RequestInit,
+): Promise<Prospect> => {
+  return customFetch<Prospect>(getGetProspectUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetProspectQueryKey = (id: number) => {
+  return [`/api/grow/prospects/${id}`] as const;
+};
+
+export const getGetProspectQueryOptions = <
+  TData = Awaited<ReturnType<typeof getProspect>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getProspect>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetProspectQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getProspect>>> = ({
+    signal,
+  }) => getProspect(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getProspect>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetProspectQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getProspect>>
+>;
+export type GetProspectQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get a single prospect
+ */
+
+export function useGetProspect<
+  TData = Awaited<ReturnType<typeof getProspect>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getProspect>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetProspectQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Update a prospect (e.g. status)
+ */
+export const getUpdateProspectUrl = (id: number) => {
+  return `/api/grow/prospects/${id}`;
+};
+
+export const updateProspect = async (
+  id: number,
+  updateProspectBody: UpdateProspectBody,
+  options?: RequestInit,
+): Promise<Prospect> => {
+  return customFetch<Prospect>(getUpdateProspectUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateProspectBody),
+  });
+};
+
+export const getUpdateProspectMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateProspect>>,
+    TError,
+    { id: number; data: BodyType<UpdateProspectBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateProspect>>,
+  TError,
+  { id: number; data: BodyType<UpdateProspectBody> },
+  TContext
+> => {
+  const mutationKey = ["updateProspect"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateProspect>>,
+    { id: number; data: BodyType<UpdateProspectBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateProspect(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateProspectMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateProspect>>
+>;
+export type UpdateProspectMutationBody = BodyType<UpdateProspectBody>;
+export type UpdateProspectMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update a prospect (e.g. status)
+ */
+export const useUpdateProspect = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateProspect>>,
+    TError,
+    { id: number; data: BodyType<UpdateProspectBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateProspect>>,
+  TError,
+  { id: number; data: BodyType<UpdateProspectBody> },
+  TContext
+> => {
+  return useMutation(getUpdateProspectMutationOptions(options));
+};
+
+/**
+ * @summary Delete a prospect
+ */
+export const getDeleteProspectUrl = (id: number) => {
+  return `/api/grow/prospects/${id}`;
+};
+
+export const deleteProspect = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteProspectUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteProspectMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteProspect>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteProspect>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteProspect"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteProspect>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteProspect(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteProspectMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteProspect>>
+>;
+
+export type DeleteProspectMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete a prospect
+ */
+export const useDeleteProspect = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteProspect>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteProspect>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteProspectMutationOptions(options));
+};
+
+/**
+ * @summary Promote a prospect into the contacts table
+ */
+export const getPromoteProspectUrl = (id: number) => {
+  return `/api/grow/prospects/${id}/promote`;
+};
+
+export const promoteProspect = async (
+  id: number,
+  promoteProspectBody?: PromoteProspectBody,
+  options?: RequestInit,
+): Promise<PromoteProspectResult> => {
+  return customFetch<PromoteProspectResult>(getPromoteProspectUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(promoteProspectBody),
+  });
+};
+
+export const getPromoteProspectMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof promoteProspect>>,
+    TError,
+    { id: number; data: BodyType<PromoteProspectBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof promoteProspect>>,
+  TError,
+  { id: number; data: BodyType<PromoteProspectBody> },
+  TContext
+> => {
+  const mutationKey = ["promoteProspect"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof promoteProspect>>,
+    { id: number; data: BodyType<PromoteProspectBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return promoteProspect(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PromoteProspectMutationResult = NonNullable<
+  Awaited<ReturnType<typeof promoteProspect>>
+>;
+export type PromoteProspectMutationBody = BodyType<PromoteProspectBody>;
+export type PromoteProspectMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Promote a prospect into the contacts table
+ */
+export const usePromoteProspect = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof promoteProspect>>,
+    TError,
+    { id: number; data: BodyType<PromoteProspectBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof promoteProspect>>,
+  TError,
+  { id: number; data: BodyType<PromoteProspectBody> },
+  TContext
+> => {
+  return useMutation(getPromoteProspectMutationOptions(options));
+};
+
+/**
+ * @summary List all bridge intro requests
+ */
+export const getListBridgeRequestsUrl = () => {
+  return `/api/grow/bridge-requests`;
+};
+
+export const listBridgeRequests = async (
+  options?: RequestInit,
+): Promise<BridgeRequest[]> => {
+  return customFetch<BridgeRequest[]>(getListBridgeRequestsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListBridgeRequestsQueryKey = () => {
+  return [`/api/grow/bridge-requests`] as const;
+};
+
+export const getListBridgeRequestsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listBridgeRequests>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listBridgeRequests>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListBridgeRequestsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listBridgeRequests>>
+  > = ({ signal }) => listBridgeRequests({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listBridgeRequests>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListBridgeRequestsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listBridgeRequests>>
+>;
+export type ListBridgeRequestsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all bridge intro requests
+ */
+
+export function useListBridgeRequests<
+  TData = Awaited<ReturnType<typeof listBridgeRequests>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listBridgeRequests>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListBridgeRequestsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Draft a new bridge intro request to a contact
+ */
+export const getCreateBridgeRequestUrl = () => {
+  return `/api/grow/bridge-requests`;
+};
+
+export const createBridgeRequest = async (
+  createBridgeRequestBody: CreateBridgeRequestBody,
+  options?: RequestInit,
+): Promise<BridgeRequest> => {
+  return customFetch<BridgeRequest>(getCreateBridgeRequestUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createBridgeRequestBody),
+  });
+};
+
+export const getCreateBridgeRequestMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createBridgeRequest>>,
+    TError,
+    { data: BodyType<CreateBridgeRequestBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createBridgeRequest>>,
+  TError,
+  { data: BodyType<CreateBridgeRequestBody> },
+  TContext
+> => {
+  const mutationKey = ["createBridgeRequest"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createBridgeRequest>>,
+    { data: BodyType<CreateBridgeRequestBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createBridgeRequest(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateBridgeRequestMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createBridgeRequest>>
+>;
+export type CreateBridgeRequestMutationBody = BodyType<CreateBridgeRequestBody>;
+export type CreateBridgeRequestMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Draft a new bridge intro request to a contact
+ */
+export const useCreateBridgeRequest = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createBridgeRequest>>,
+    TError,
+    { data: BodyType<CreateBridgeRequestBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createBridgeRequest>>,
+  TError,
+  { data: BodyType<CreateBridgeRequestBody> },
+  TContext
+> => {
+  return useMutation(getCreateBridgeRequestMutationOptions(options));
+};
+
+/**
+ * @summary Get a single bridge request by id
+ */
+export const getGetBridgeRequestUrl = (id: number) => {
+  return `/api/grow/bridge-requests/${id}`;
+};
+
+export const getBridgeRequest = async (
+  id: number,
+  options?: RequestInit,
+): Promise<BridgeRequest> => {
+  return customFetch<BridgeRequest>(getGetBridgeRequestUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetBridgeRequestQueryKey = (id: number) => {
+  return [`/api/grow/bridge-requests/${id}`] as const;
+};
+
+export const getGetBridgeRequestQueryOptions = <
+  TData = Awaited<ReturnType<typeof getBridgeRequest>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getBridgeRequest>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetBridgeRequestQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getBridgeRequest>>
+  > = ({ signal }) => getBridgeRequest(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getBridgeRequest>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetBridgeRequestQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getBridgeRequest>>
+>;
+export type GetBridgeRequestQueryError = ErrorType<void>;
+
+/**
+ * @summary Get a single bridge request by id
+ */
+
+export function useGetBridgeRequest<
+  TData = Awaited<ReturnType<typeof getBridgeRequest>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getBridgeRequest>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetBridgeRequestQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Update a bridge request (mark sent, capture reply)
+ */
+export const getUpdateBridgeRequestUrl = (id: number) => {
+  return `/api/grow/bridge-requests/${id}`;
+};
+
+export const updateBridgeRequest = async (
+  id: number,
+  updateBridgeRequestBody: UpdateBridgeRequestBody,
+  options?: RequestInit,
+): Promise<BridgeRequest> => {
+  return customFetch<BridgeRequest>(getUpdateBridgeRequestUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateBridgeRequestBody),
+  });
+};
+
+export const getUpdateBridgeRequestMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateBridgeRequest>>,
+    TError,
+    { id: number; data: BodyType<UpdateBridgeRequestBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateBridgeRequest>>,
+  TError,
+  { id: number; data: BodyType<UpdateBridgeRequestBody> },
+  TContext
+> => {
+  const mutationKey = ["updateBridgeRequest"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateBridgeRequest>>,
+    { id: number; data: BodyType<UpdateBridgeRequestBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateBridgeRequest(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateBridgeRequestMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateBridgeRequest>>
+>;
+export type UpdateBridgeRequestMutationBody = BodyType<UpdateBridgeRequestBody>;
+export type UpdateBridgeRequestMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update a bridge request (mark sent, capture reply)
+ */
+export const useUpdateBridgeRequest = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateBridgeRequest>>,
+    TError,
+    { id: number; data: BodyType<UpdateBridgeRequestBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateBridgeRequest>>,
+  TError,
+  { id: number; data: BodyType<UpdateBridgeRequestBody> },
+  TContext
+> => {
+  return useMutation(getUpdateBridgeRequestMutationOptions(options));
+};
+
+/**
+ * @summary Use Claude to draft (or redraft) the bridge request message
+ */
+export const getDraftBridgeMessageUrl = (id: number) => {
+  return `/api/grow/bridge-requests/${id}/draft`;
+};
+
+export const draftBridgeMessage = async (
+  id: number,
+  options?: RequestInit,
+): Promise<BridgeRequest> => {
+  return customFetch<BridgeRequest>(getDraftBridgeMessageUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getDraftBridgeMessageMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof draftBridgeMessage>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof draftBridgeMessage>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["draftBridgeMessage"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof draftBridgeMessage>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return draftBridgeMessage(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DraftBridgeMessageMutationResult = NonNullable<
+  Awaited<ReturnType<typeof draftBridgeMessage>>
+>;
+
+export type DraftBridgeMessageMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Use Claude to draft (or redraft) the bridge request message
+ */
+export const useDraftBridgeMessage = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof draftBridgeMessage>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof draftBridgeMessage>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDraftBridgeMessageMutationOptions(options));
+};
+
+/**
+ * @summary List recurring regulars practices
+ */
+export const getListRegularsPracticesUrl = () => {
+  return `/api/grow/regulars`;
+};
+
+export const listRegularsPractices = async (
+  options?: RequestInit,
+): Promise<RegularsPractice[]> => {
+  return customFetch<RegularsPractice[]>(getListRegularsPracticesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListRegularsPracticesQueryKey = () => {
+  return [`/api/grow/regulars`] as const;
+};
+
+export const getListRegularsPracticesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listRegularsPractices>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listRegularsPractices>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListRegularsPracticesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listRegularsPractices>>
+  > = ({ signal }) => listRegularsPractices({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listRegularsPractices>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListRegularsPracticesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listRegularsPractices>>
+>;
+export type ListRegularsPracticesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List recurring regulars practices
+ */
+
+export function useListRegularsPractices<
+  TData = Awaited<ReturnType<typeof listRegularsPractices>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listRegularsPractices>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListRegularsPracticesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a regulars practice
+ */
+export const getCreateRegularsPracticeUrl = () => {
+  return `/api/grow/regulars`;
+};
+
+export const createRegularsPractice = async (
+  createRegularsPracticeBody: CreateRegularsPracticeBody,
+  options?: RequestInit,
+): Promise<RegularsPractice> => {
+  return customFetch<RegularsPractice>(getCreateRegularsPracticeUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createRegularsPracticeBody),
+  });
+};
+
+export const getCreateRegularsPracticeMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createRegularsPractice>>,
+    TError,
+    { data: BodyType<CreateRegularsPracticeBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createRegularsPractice>>,
+  TError,
+  { data: BodyType<CreateRegularsPracticeBody> },
+  TContext
+> => {
+  const mutationKey = ["createRegularsPractice"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createRegularsPractice>>,
+    { data: BodyType<CreateRegularsPracticeBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createRegularsPractice(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateRegularsPracticeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createRegularsPractice>>
+>;
+export type CreateRegularsPracticeMutationBody =
+  BodyType<CreateRegularsPracticeBody>;
+export type CreateRegularsPracticeMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a regulars practice
+ */
+export const useCreateRegularsPractice = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createRegularsPractice>>,
+    TError,
+    { data: BodyType<CreateRegularsPracticeBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createRegularsPractice>>,
+  TError,
+  { data: BodyType<CreateRegularsPracticeBody> },
+  TContext
+> => {
+  return useMutation(getCreateRegularsPracticeMutationOptions(options));
+};
+
+/**
+ * @summary Remove a regulars practice
+ */
+export const getDeleteRegularsPracticeUrl = (id: number) => {
+  return `/api/grow/regulars/${id}`;
+};
+
+export const deleteRegularsPractice = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteRegularsPracticeUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteRegularsPracticeMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteRegularsPractice>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteRegularsPractice>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteRegularsPractice"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteRegularsPractice>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteRegularsPractice(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteRegularsPracticeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteRegularsPractice>>
+>;
+
+export type DeleteRegularsPracticeMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Remove a regulars practice
+ */
+export const useDeleteRegularsPractice = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteRegularsPractice>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteRegularsPractice>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteRegularsPracticeMutationOptions(options));
+};
+
+/**
+ * @summary Log a check-in after attending a regulars session
+ */
+export const getCreateRegularsCheckinUrl = (id: number) => {
+  return `/api/grow/regulars/${id}/checkin`;
+};
+
+export const createRegularsCheckin = async (
+  id: number,
+  createRegularsCheckinBody: CreateRegularsCheckinBody,
+  options?: RequestInit,
+): Promise<RegularsCheckinResult> => {
+  return customFetch<RegularsCheckinResult>(getCreateRegularsCheckinUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createRegularsCheckinBody),
+  });
+};
+
+export const getCreateRegularsCheckinMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createRegularsCheckin>>,
+    TError,
+    { id: number; data: BodyType<CreateRegularsCheckinBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createRegularsCheckin>>,
+  TError,
+  { id: number; data: BodyType<CreateRegularsCheckinBody> },
+  TContext
+> => {
+  const mutationKey = ["createRegularsCheckin"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createRegularsCheckin>>,
+    { id: number; data: BodyType<CreateRegularsCheckinBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return createRegularsCheckin(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateRegularsCheckinMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createRegularsCheckin>>
+>;
+export type CreateRegularsCheckinMutationBody =
+  BodyType<CreateRegularsCheckinBody>;
+export type CreateRegularsCheckinMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Log a check-in after attending a regulars session
+ */
+export const useCreateRegularsCheckin = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createRegularsCheckin>>,
+    TError,
+    { id: number; data: BodyType<CreateRegularsCheckinBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createRegularsCheckin>>,
+  TError,
+  { id: number; data: BodyType<CreateRegularsCheckinBody> },
+  TContext
+> => {
+  return useMutation(getCreateRegularsCheckinMutationOptions(options));
+};
+
+/**
+ * @summary List check-ins for a regulars practice
+ */
+export const getListRegularsCheckinsUrl = (id: number) => {
+  return `/api/grow/regulars/${id}/checkins`;
+};
+
+export const listRegularsCheckins = async (
+  id: number,
+  options?: RequestInit,
+): Promise<RegularsCheckin[]> => {
+  return customFetch<RegularsCheckin[]>(getListRegularsCheckinsUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListRegularsCheckinsQueryKey = (id: number) => {
+  return [`/api/grow/regulars/${id}/checkins`] as const;
+};
+
+export const getListRegularsCheckinsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listRegularsCheckins>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listRegularsCheckins>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListRegularsCheckinsQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listRegularsCheckins>>
+  > = ({ signal }) => listRegularsCheckins(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listRegularsCheckins>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListRegularsCheckinsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listRegularsCheckins>>
+>;
+export type ListRegularsCheckinsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List check-ins for a regulars practice
+ */
+
+export function useListRegularsCheckins<
+  TData = Awaited<ReturnType<typeof listRegularsCheckins>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listRegularsCheckins>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListRegularsCheckinsQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary List audience contacts (newsletter / radio)
+ */
+export const getListAudienceContactsUrl = (
+  params?: ListAudienceContactsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/grow/audience?${stringifiedParams}`
+    : `/api/grow/audience`;
+};
+
+export const listAudienceContacts = async (
+  params?: ListAudienceContactsParams,
+  options?: RequestInit,
+): Promise<AudienceContact[]> => {
+  return customFetch<AudienceContact[]>(getListAudienceContactsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListAudienceContactsQueryKey = (
+  params?: ListAudienceContactsParams,
+) => {
+  return [`/api/grow/audience`, ...(params ? [params] : [])] as const;
+};
+
+export const getListAudienceContactsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listAudienceContacts>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListAudienceContactsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listAudienceContacts>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListAudienceContactsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listAudienceContacts>>
+  > = ({ signal }) =>
+    listAudienceContacts(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listAudienceContacts>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListAudienceContactsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listAudienceContacts>>
+>;
+export type ListAudienceContactsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List audience contacts (newsletter / radio)
+ */
+
+export function useListAudienceContacts<
+  TData = Awaited<ReturnType<typeof listAudienceContacts>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListAudienceContactsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listAudienceContacts>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAudienceContactsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Bulk import audience contacts (newsletter or radio CSV)
+ */
+export const getImportAudienceContactsUrl = () => {
+  return `/api/grow/audience/import`;
+};
+
+export const importAudienceContacts = async (
+  importAudienceBody: ImportAudienceBody,
+  options?: RequestInit,
+): Promise<ImportAudienceResult> => {
+  return customFetch<ImportAudienceResult>(getImportAudienceContactsUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(importAudienceBody),
+  });
+};
+
+export const getImportAudienceContactsMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof importAudienceContacts>>,
+    TError,
+    { data: BodyType<ImportAudienceBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof importAudienceContacts>>,
+  TError,
+  { data: BodyType<ImportAudienceBody> },
+  TContext
+> => {
+  const mutationKey = ["importAudienceContacts"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof importAudienceContacts>>,
+    { data: BodyType<ImportAudienceBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return importAudienceContacts(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ImportAudienceContactsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof importAudienceContacts>>
+>;
+export type ImportAudienceContactsMutationBody = BodyType<ImportAudienceBody>;
+export type ImportAudienceContactsMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Bulk import audience contacts (newsletter or radio CSV)
+ */
+export const useImportAudienceContacts = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof importAudienceContacts>>,
+    TError,
+    { data: BodyType<ImportAudienceBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof importAudienceContacts>>,
+  TError,
+  { data: BodyType<ImportAudienceBody> },
+  TContext
+> => {
+  return useMutation(getImportAudienceContactsMutationOptions(options));
+};
+
+/**
+ * @summary Promote an audience contact to a prospect (or all the way to a contact)
+ */
+export const getPromoteAudienceContactUrl = (
+  id: number,
+  params?: PromoteAudienceContactParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/grow/audience/${id}/promote?${stringifiedParams}`
+    : `/api/grow/audience/${id}/promote`;
+};
+
+export const promoteAudienceContact = async (
+  id: number,
+  promoteAudienceContactBody?: PromoteAudienceContactBody,
+  params?: PromoteAudienceContactParams,
+  options?: RequestInit,
+): Promise<Prospect | PromoteProspectResult> => {
+  return customFetch<Prospect | PromoteProspectResult>(
+    getPromoteAudienceContactUrl(id, params),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(promoteAudienceContactBody),
+    },
+  );
+};
+
+export const getPromoteAudienceContactMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof promoteAudienceContact>>,
+    TError,
+    {
+      id: number;
+      data: BodyType<PromoteAudienceContactBody>;
+      params?: PromoteAudienceContactParams;
+    },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof promoteAudienceContact>>,
+  TError,
+  {
+    id: number;
+    data: BodyType<PromoteAudienceContactBody>;
+    params?: PromoteAudienceContactParams;
+  },
+  TContext
+> => {
+  const mutationKey = ["promoteAudienceContact"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof promoteAudienceContact>>,
+    {
+      id: number;
+      data: BodyType<PromoteAudienceContactBody>;
+      params?: PromoteAudienceContactParams;
+    }
+  > = (props) => {
+    const { id, data, params } = props ?? {};
+
+    return promoteAudienceContact(id, data, params, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PromoteAudienceContactMutationResult = NonNullable<
+  Awaited<ReturnType<typeof promoteAudienceContact>>
+>;
+export type PromoteAudienceContactMutationBody =
+  BodyType<PromoteAudienceContactBody>;
+export type PromoteAudienceContactMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Promote an audience contact to a prospect (or all the way to a contact)
+ */
+export const usePromoteAudienceContact = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof promoteAudienceContact>>,
+    TError,
+    {
+      id: number;
+      data: BodyType<PromoteAudienceContactBody>;
+      params?: PromoteAudienceContactParams;
+    },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof promoteAudienceContact>>,
+  TError,
+  {
+    id: number;
+    data: BodyType<PromoteAudienceContactBody>;
+    params?: PromoteAudienceContactParams;
+  },
+  TContext
+> => {
+  return useMutation(getPromoteAudienceContactMutationOptions(options));
 };
 
 /**

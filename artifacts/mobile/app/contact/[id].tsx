@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   View,
   Text,
@@ -9,6 +9,9 @@ import {
   Linking,
   Platform,
   ActivityIndicator,
+  Modal,
+  TextInput,
+  KeyboardAvoidingView,
 } from "react-native";
 import { useLocalSearchParams, useRouter, Stack } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -28,8 +31,11 @@ import {
   getContact,
   deleteContact,
   listContactLogs,
+  createBridgeRequest,
+  getGrowState,
   type HangLog,
 } from "@workspace/api-client-react";
+import { useAppContext } from "@/context/AppContext";
 
 function formatLogDate(iso: string): string {
   const d = new Date(iso);
@@ -49,6 +55,31 @@ export default function ContactDetailScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
+  const { user } = useAppContext();
+
+  const { data: growState } = useQuery({
+    queryKey: ["grow-state"],
+    queryFn: () => getGrowState(),
+    enabled: !!user?.growEnabled,
+  });
+
+  const bridgeMutation = useMutation({
+    mutationFn: (city: string) =>
+      createBridgeRequest({ contactId: parseInt(id), city, autoDraft: true }),
+    onSuccess: (b) => {
+      queryClient.invalidateQueries({ queryKey: ["bridge-requests"] });
+      queryClient.invalidateQueries({ queryKey: ["grow-dashboard"] });
+      router.push(`/grow/bridge/${b.id}`);
+    },
+    onError: () => Alert.alert("Could not start bridge"),
+  });
+
+  const [bridgeModalOpen, setBridgeModalOpen] = useState(false);
+  const [bridgeCity, setBridgeCity] = useState("");
+  const handleAskBridge = () => {
+    setBridgeCity(growState?.growCity ?? "");
+    setBridgeModalOpen(true);
+  };
 
   const { data: contact, isLoading } = useQuery({
     queryKey: ["contact", id],
@@ -197,6 +228,22 @@ export default function ContactDetailScreen() {
           </TouchableOpacity>
         </View>
 
+        {user?.growEnabled && (
+          <View style={[styles.actionRow, { paddingTop: 8 }]}>
+            <TouchableOpacity
+              style={[styles.actionBtn, { borderColor: colors.paper, flex: 1 }]}
+              onPress={handleAskBridge}
+              disabled={bridgeMutation.isPending}
+            >
+              <Text style={[styles.actionLabel, { color: colors.paper }]}>
+                {bridgeMutation.isPending
+                  ? "DRAFTING…"
+                  : `WHO DO YOU KNOW IN ${(growState?.growCity ?? "…").toUpperCase()}? →`}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
         {contact.familyNotes && (
           <Section title="FAMILY">
             <Text style={[styles.bodyText, { color: colors.paper }]}>{contact.familyNotes}</Text>
@@ -256,6 +303,70 @@ export default function ContactDetailScreen() {
           </View>
         )}
       </ScrollView>
+
+      <Modal
+        visible={bridgeModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setBridgeModalOpen(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={styles.modalBackdrop}
+        >
+          <View style={[styles.modalCard, { backgroundColor: colors.ink, borderColor: colors.ink2 }]}>
+            <Eyebrow>WHO DO YOU KNOW IN…</Eyebrow>
+            <View style={{ height: 8 }} />
+            <Text style={{ color: colors.paper, fontFamily: SERIF_ITALIC, fontSize: 14, lineHeight: 20 }}>
+              Name the city you're trying to grow in. We'll draft a short ask.
+            </Text>
+            <View style={{ height: 14 }} />
+            <TextInput
+              value={bridgeCity}
+              onChangeText={setBridgeCity}
+              placeholder="city"
+              placeholderTextColor={colors.stone}
+              autoFocus
+              style={{
+                color: colors.paper,
+                fontFamily: SERIF,
+                fontSize: 18,
+                borderBottomWidth: StyleSheet.hairlineWidth,
+                borderBottomColor: colors.ink2,
+                paddingVertical: 8,
+              }}
+            />
+            <View style={{ height: 18 }} />
+            <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 18 }}>
+              <TouchableOpacity onPress={() => setBridgeModalOpen(false)}>
+                <Text style={{ color: colors.stone, fontFamily: INTER_SB, fontSize: 11, letterSpacing: 1.4 }}>
+                  CANCEL
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => {
+                  const c = bridgeCity.trim();
+                  if (!c) return;
+                  setBridgeModalOpen(false);
+                  bridgeMutation.mutate(c);
+                }}
+                disabled={!bridgeCity.trim() || bridgeMutation.isPending}
+              >
+                <Text
+                  style={{
+                    color: bridgeCity.trim() ? colors.terracotta : colors.stone,
+                    fontFamily: INTER_SB,
+                    fontSize: 11,
+                    letterSpacing: 1.4,
+                  }}
+                >
+                  DRAFT →
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </>
   );
 }
@@ -300,4 +411,17 @@ const styles = StyleSheet.create({
   logTitle: { fontSize: 15, fontFamily: SERIF, letterSpacing: -0.2 },
   logMeta: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.4, marginTop: 2 },
   logNote: { fontSize: 13, fontFamily: SERIF, fontStyle: "italic", marginTop: 6, lineHeight: 19 },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.6)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24,
+  },
+  modalCard: {
+    width: "100%",
+    maxWidth: 420,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 22,
+  },
 });

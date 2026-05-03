@@ -93,6 +93,8 @@ router.post("/auth/login", async (req, res) => {
       name: user.name,
       phone: user.phone,
       proSubscriptionActive: user.proSubscriptionActive,
+      growEnabled: user.growEnabled,
+      growOnboardedAt: user.growOnboardedAt,
     },
   });
 });
@@ -112,6 +114,8 @@ router.get("/auth/me", requireAuth, async (req, res) => {
     phone: user.phone,
     proSubscriptionActive: user.proSubscriptionActive,
     proSubscriptionExpiresAt: user.proSubscriptionExpiresAt,
+    growEnabled: user.growEnabled,
+    growOnboardedAt: user.growOnboardedAt,
   });
 });
 

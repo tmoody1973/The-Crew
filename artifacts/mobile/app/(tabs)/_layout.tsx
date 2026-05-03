@@ -105,6 +105,18 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="grow"
+        options={{
+          title: "Grow",
+          tabBarIcon: ({ focused }) => (
+            <View style={styles.iconWrap}>
+              <TextGlyph glyph="✱" active={focused} />
+              <TabLabel active={focused}>GROW</TabLabel>
+            </View>
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="set"
         options={{
           title: "Set",

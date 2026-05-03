@@ -22,8 +22,10 @@ import {
   listVenues,
   searchVenues,
   generateHangInvites,
+  listProspects,
+  promoteProspect,
 } from "@workspace/api-client-react";
-import type { Contact } from "@workspace/api-client-react";
+import type { Contact, Prospect } from "@workspace/api-client-react";
 import { VenueCard, type VenueSummary } from "@/components/VenueCard";
 import { MonogramTile } from "@/components/MonogramTile";
 import { HairlineDivider } from "@/components/HairlineDivider";
@@ -76,6 +78,45 @@ export default function NewHangScreen() {
     queryKey: ["contacts"],
     queryFn: () => listContacts(),
   });
+
+  const { data: prospectsData } = useQuery({
+    queryKey: ["prospects"],
+    queryFn: () => listProspects(),
+  });
+
+  const promoteProspectM = useMutation({
+    mutationFn: (id: number) => promoteProspect(id, { tier: "affinity_50" }),
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ["contacts"] });
+      queryClient.invalidateQueries({ queryKey: ["prospects"] });
+      queryClient.invalidateQueries({ queryKey: ["grow-dashboard"] });
+      const newContactId = result.contact?.id;
+      if (newContactId) {
+        setSelectedContactIds((prev) =>
+          prev.includes(newContactId) ? prev : [...prev, newContactId],
+        );
+      }
+    },
+    onError: () => Alert.alert("Could not add to crew"),
+  });
+
+  const openProspects = ((prospectsData ?? []) as Prospect[]).filter(
+    (p) => p.status !== "promoted" && p.status !== "passed",
+  );
+
+  const onPickProspect = (p: Prospect) => {
+    Alert.alert(
+      `Bring ${p.name}?`,
+      "Inviting them to a hang means they're ready to be a real friend, not just a prospect. We'll add them to your contacts (Affinity 50) and include them in this hang.",
+      [
+        { text: "Not yet", style: "cancel" },
+        {
+          text: "Add & invite",
+          onPress: () => promoteProspectM.mutate(p.id),
+        },
+      ],
+    );
+  };
 
   const { data: venuesData, isLoading: loadingVenues } = useQuery({
     queryKey: ["venues-all"],
@@ -246,6 +287,41 @@ export default function NewHangScreen() {
               <Text style={[styles.stepSubtitle, { color: colors.stone }]}>
                 Sorted by drift — longest unseen first.
               </Text>
+              {openProspects.length > 0 ? (
+                <>
+                  <View style={{ height: 14 }} />
+                  <Eyebrow color={colors.stone}>FROM YOUR PROSPECTS</Eyebrow>
+                  <View style={{ height: 4 }} />
+                  <Text style={[styles.stepSubtitle, { color: colors.stone }]}>
+                    Picking one means they're ready for a real hang — we'll add them to your contacts.
+                  </Text>
+                  <View style={{ height: 6 }} />
+                  <HairlineDivider />
+                  {openProspects.map((p, idx) => (
+                    <React.Fragment key={`prospect-${p.id}`}>
+                      {idx > 0 ? <HairlineDivider /> : null}
+                      <TouchableOpacity
+                        style={styles.contactRow}
+                        onPress={() => onPickProspect(p)}
+                        activeOpacity={0.6}
+                        disabled={promoteProspectM.isPending}
+                      >
+                        <MonogramTile name={p.name} size={36} accent={false} />
+                        <View style={{ flex: 1 }}>
+                          <Text style={[styles.contactName, { color: colors.paper }]}>{p.name}</Text>
+                          <Text style={[styles.contactMeta, { color: colors.stone }]}>
+                            PROSPECT · {(p.source ?? "").toUpperCase()}
+                          </Text>
+                        </View>
+                        <Text style={[styles.checkMark, { color: colors.stone }]}>+</Text>
+                      </TouchableOpacity>
+                    </React.Fragment>
+                  ))}
+                  <View style={{ height: 18 }} />
+                  <Eyebrow color={colors.stone}>YOUR CREW</Eyebrow>
+                  <View style={{ height: 6 }} />
+                </>
+              ) : null}
               <View style={{ height: 6 }} />
               <HairlineDivider />
               {loadingContacts ? (

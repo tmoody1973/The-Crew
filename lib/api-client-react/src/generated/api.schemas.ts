@@ -33,6 +33,8 @@ export interface AuthUser {
   phone?: string | null;
   proSubscriptionActive: boolean;
   proSubscriptionExpiresAt?: string | null;
+  growEnabled?: boolean;
+  growOnboardedAt?: string | null;
 }
 
 export interface LoginResponse {
@@ -779,6 +781,292 @@ export interface GoogleContactsListResponse {
   contacts: GoogleContact[];
 }
 
+export interface GrowState {
+  growEnabled: boolean;
+  growCity?: string | null;
+  growInterests?: string[] | null;
+  growOnboardedAt?: string | null;
+}
+
+export interface UpdateGrowStateBody {
+  growEnabled?: boolean;
+  growCity?: string;
+  growInterests?: string[];
+  markOnboarded?: boolean;
+}
+
+export type GrowDashboardProspectsBySource = {
+  bridge: number;
+  regulars: number;
+  audience: number;
+  manual: number;
+};
+
+export type GrowDashboardProspectsByStatus = {
+  audience: number;
+  prospect: number;
+  firstHangScheduled: number;
+  promoted: number;
+};
+
+export type GrowDashboardStarterChecklist = {
+  askedBridge: boolean;
+  startedRegulars: boolean;
+  reviewedAudience: boolean;
+};
+
+export interface GrowDashboard {
+  prospectsBySource: GrowDashboardProspectsBySource;
+  prospectsByStatus: GrowDashboardProspectsByStatus;
+  activeBridgeRequests: number;
+  nextRegularsLabel?: string | null;
+  recentAudienceCount: number;
+  starterChecklist: GrowDashboardStarterChecklist;
+}
+
+export type ProspectSource =
+  (typeof ProspectSource)[keyof typeof ProspectSource];
+
+export const ProspectSource = {
+  bridge: "bridge",
+  regulars: "regulars",
+  audience: "audience",
+  manual: "manual",
+} as const;
+
+export type ProspectStatus =
+  (typeof ProspectStatus)[keyof typeof ProspectStatus];
+
+export const ProspectStatus = {
+  audience: "audience",
+  prospect: "prospect",
+  first_hang_scheduled: "first_hang_scheduled",
+  promoted: "promoted",
+  passed: "passed",
+} as const;
+
+export interface Prospect {
+  id: number;
+  userId: number;
+  name: string;
+  email?: string | null;
+  phone?: string | null;
+  city?: string | null;
+  notes?: string | null;
+  source: ProspectSource;
+  bridgeContactId?: number | null;
+  bridgeRequestId?: number | null;
+  regularsPracticeId?: number | null;
+  audienceContactId?: number | null;
+  status: ProspectStatus;
+  promotedToContactId?: number | null;
+  bridgeContactName?: string | null;
+  createdAt: string;
+}
+
+export type CreateProspectBodySource =
+  (typeof CreateProspectBodySource)[keyof typeof CreateProspectBodySource];
+
+export const CreateProspectBodySource = {
+  bridge: "bridge",
+  regulars: "regulars",
+  audience: "audience",
+  manual: "manual",
+} as const;
+
+export interface CreateProspectBody {
+  name: string;
+  email?: string;
+  phone?: string;
+  city?: string;
+  notes?: string;
+  source?: CreateProspectBodySource;
+  bridgeContactId?: number;
+  bridgeRequestId?: number;
+  regularsPracticeId?: number;
+  audienceContactId?: number;
+}
+
+export type UpdateProspectBodyStatus =
+  (typeof UpdateProspectBodyStatus)[keyof typeof UpdateProspectBodyStatus];
+
+export const UpdateProspectBodyStatus = {
+  audience: "audience",
+  prospect: "prospect",
+  first_hang_scheduled: "first_hang_scheduled",
+  promoted: "promoted",
+  passed: "passed",
+} as const;
+
+export interface UpdateProspectBody {
+  name?: string;
+  email?: string;
+  phone?: string;
+  city?: string;
+  notes?: string;
+  status?: UpdateProspectBodyStatus;
+}
+
+export type PromoteProspectBodyTier =
+  (typeof PromoteProspectBodyTier)[keyof typeof PromoteProspectBodyTier];
+
+export const PromoteProspectBodyTier = {
+  inner_5: "inner_5",
+  sympathy_15: "sympathy_15",
+  affinity_50: "affinity_50",
+  unranked: "unranked",
+} as const;
+
+export interface PromoteProspectBody {
+  tier?: PromoteProspectBodyTier;
+}
+
+export interface PromoteProspectResult {
+  prospect: Prospect;
+  contact: Contact;
+}
+
+export type BridgeRequestStatus =
+  (typeof BridgeRequestStatus)[keyof typeof BridgeRequestStatus];
+
+export const BridgeRequestStatus = {
+  drafted: "drafted",
+  sent: "sent",
+  replied: "replied",
+  no_reply: "no_reply",
+  closed: "closed",
+} as const;
+
+export interface BridgeRequest {
+  id: number;
+  userId: number;
+  contactId: number;
+  contactName?: string | null;
+  contactPhone?: string | null;
+  city: string;
+  messageText?: string | null;
+  status: BridgeRequestStatus;
+  replyText?: string | null;
+  sentAt?: string | null;
+  repliedAt?: string | null;
+  createdAt: string;
+}
+
+export interface CreateBridgeRequestBody {
+  contactId: number;
+  city: string;
+  autoDraft?: boolean;
+}
+
+export type UpdateBridgeRequestBodyStatus =
+  (typeof UpdateBridgeRequestBodyStatus)[keyof typeof UpdateBridgeRequestBodyStatus];
+
+export const UpdateBridgeRequestBodyStatus = {
+  drafted: "drafted",
+  sent: "sent",
+  replied: "replied",
+  no_reply: "no_reply",
+  closed: "closed",
+} as const;
+
+export interface UpdateBridgeRequestBody {
+  messageText?: string;
+  status?: UpdateBridgeRequestBodyStatus;
+  replyText?: string;
+}
+
+export interface RegularsPractice {
+  id: number;
+  userId: number;
+  venueName: string;
+  venueAddress?: string | null;
+  dayOfWeek: number;
+  timeOfDay: string;
+  notes?: string | null;
+  active: boolean;
+  nextOccurrence?: string | null;
+  createdAt: string;
+}
+
+export interface CreateRegularsPracticeBody {
+  venueName: string;
+  venueAddress?: string;
+  dayOfWeek: number;
+  timeOfDay: string;
+  notes?: string;
+}
+
+export interface RegularsCheckin {
+  id: number;
+  userId: number;
+  practiceId: number;
+  occurredAt: string;
+  namesRecognized?: string[] | null;
+  note?: string | null;
+  createdAt: string;
+}
+
+export interface CreateRegularsCheckinBody {
+  namesRecognized?: string[];
+  note?: string;
+}
+
+export interface RegularsCheckinResult {
+  checkin: RegularsCheckin;
+  candidateProspectsCreated: Prospect[];
+}
+
+export type AudienceContactKind =
+  (typeof AudienceContactKind)[keyof typeof AudienceContactKind];
+
+export const AudienceContactKind = {
+  newsletter: "newsletter",
+  radio: "radio",
+  podcast: "podcast",
+  other: "other",
+} as const;
+
+export interface AudienceContact {
+  id: number;
+  userId: number;
+  kind: AudienceContactKind;
+  name?: string | null;
+  email?: string | null;
+  city?: string | null;
+  note?: string | null;
+  lastInteractionAt?: string | null;
+  promotedToProspectId?: number | null;
+  createdAt: string;
+}
+
+export interface AudienceContactInput {
+  name?: string;
+  email?: string;
+  city?: string;
+  note?: string;
+  lastInteractionAt?: string;
+}
+
+export type ImportAudienceBodyKind =
+  (typeof ImportAudienceBodyKind)[keyof typeof ImportAudienceBodyKind];
+
+export const ImportAudienceBodyKind = {
+  newsletter: "newsletter",
+  radio: "radio",
+  podcast: "podcast",
+  other: "other",
+} as const;
+
+export interface ImportAudienceBody {
+  kind: ImportAudienceBodyKind;
+  contacts: AudienceContactInput[];
+}
+
+export interface ImportAudienceResult {
+  imported: number;
+  skipped: number;
+}
+
 export type SuggestVenuesParams = {
   limit?: number;
   category?: string;
@@ -788,4 +1076,49 @@ export type SearchVenuesParams = {
   q: string;
   lat?: number;
   lng?: number;
+};
+
+export type ListAudienceContactsParams = {
+  /**
+   * Filter to contacts in a given city (case-insensitive exact match)
+   */
+  city?: string;
+  /**
+   * Comma-separated audience kinds to include
+   */
+  kind?: string;
+  /**
+   * Sort order: imported (default, by import date desc) or recent (by lastInteractionAt desc)
+   */
+  sort?: ListAudienceContactsSort;
+};
+
+export type ListAudienceContactsSort =
+  (typeof ListAudienceContactsSort)[keyof typeof ListAudienceContactsSort];
+
+export const ListAudienceContactsSort = {
+  imported: "imported",
+  recent: "recent",
+} as const;
+
+export type PromoteAudienceContactParams = {
+  /**
+   * When true, also promote prospect → contact in the same call
+   */
+  toContact?: boolean;
+};
+
+export type PromoteAudienceContactBodyTier =
+  (typeof PromoteAudienceContactBodyTier)[keyof typeof PromoteAudienceContactBodyTier];
+
+export const PromoteAudienceContactBodyTier = {
+  inner_5: "inner_5",
+  sympathy_15: "sympathy_15",
+  affinity_50: "affinity_50",
+  unranked: "unranked",
+} as const;
+
+export type PromoteAudienceContactBody = {
+  toContact?: boolean;
+  tier?: PromoteAudienceContactBodyTier;
 };

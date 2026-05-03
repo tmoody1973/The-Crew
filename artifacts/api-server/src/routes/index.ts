@@ -11,6 +11,7 @@ import seedRouter from "./seed";
 import storageRouter from "./storage";
 import integrationsRouter from "./integrations";
 import googleOauthRouter from "./googleOauth";
+import growRouter from "./grow";
 
 const router: IRouter = Router();
 
@@ -26,5 +27,6 @@ router.use(seedRouter);
 router.use(storageRouter);
 router.use(integrationsRouter);
 router.use(googleOauthRouter);
+router.use(growRouter);
 
 export default router;

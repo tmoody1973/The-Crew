@@ -73,6 +73,11 @@ export const users = pgTable("users", {
   passwordHash: text("password_hash"),
   proSubscriptionActive: boolean("pro_subscription_active").default(false).notNull(),
   proSubscriptionExpiresAt: timestamp("pro_subscription_expires_at", { withTimezone: true }),
+  // Grow track — for users building a local circle from scratch
+  growEnabled: boolean("grow_enabled").default(false).notNull(),
+  growCity: text("grow_city"),
+  growInterests: text("grow_interests").array(),
+  growOnboardedAt: timestamp("grow_onboarded_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()
     .notNull(),
@@ -214,3 +219,178 @@ export const insertHangLogSchema = createInsertSchema(hangLogs).omit({
 });
 export type HangLog = typeof hangLogs.$inferSelect;
 export type InsertHangLog = z.infer<typeof insertHangLogSchema>;
+
+// ── Grow Track ─────────────────────────────────────────────────────────────
+export const prospectSourceEnum = pgEnum("prospect_source", [
+  "bridge",
+  "regulars",
+  "audience",
+  "manual",
+]);
+
+export const prospectStatusEnum = pgEnum("prospect_status", [
+  "audience",
+  "prospect",
+  "first_hang_scheduled",
+  "promoted",
+  "passed",
+]);
+
+export const audienceKindEnum = pgEnum("audience_kind", [
+  "newsletter",
+  "radio",
+  "podcast",
+  "other",
+]);
+
+export const bridgeStatusEnum = pgEnum("bridge_status", [
+  "drafted",
+  "sent",
+  "replied",
+  "no_reply",
+  "closed",
+]);
+
+// Prospects — people on the path from stranger to friend
+export const prospects = pgTable("prospects", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id")
+    .references(() => users.id)
+    .notNull(),
+  name: text("name").notNull(),
+  email: text("email"),
+  phone: text("phone"),
+  city: text("city"),
+  notes: text("notes"),
+  source: prospectSourceEnum("source").default("manual").notNull(),
+  // Optional source attribution
+  bridgeContactId: integer("bridge_contact_id").references(() => contacts.id),
+  bridgeRequestId: integer("bridge_request_id"),
+  regularsPracticeId: integer("regulars_practice_id"),
+  audienceContactId: integer("audience_contact_id"),
+  status: prospectStatusEnum("status").default("prospect").notNull(),
+  promotedToContactId: integer("promoted_to_contact_id").references(
+    () => contacts.id,
+  ),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+export const insertProspectSchema = createInsertSchema(prospects).omit({
+  id: true,
+  createdAt: true,
+  promotedToContactId: true,
+});
+export type Prospect = typeof prospects.$inferSelect;
+export type InsertProspect = z.infer<typeof insertProspectSchema>;
+
+// Bridge requests — "who do you know in {city}?" intros
+export const bridgeRequests = pgTable("bridge_requests", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id")
+    .references(() => users.id)
+    .notNull(),
+  contactId: integer("contact_id")
+    .references(() => contacts.id)
+    .notNull(),
+  city: text("city").notNull(),
+  messageText: text("message_text"),
+  status: bridgeStatusEnum("status").default("drafted").notNull(),
+  replyText: text("reply_text"),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  repliedAt: timestamp("replied_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+export const insertBridgeRequestSchema = createInsertSchema(bridgeRequests).omit({
+  id: true,
+  createdAt: true,
+  sentAt: true,
+  repliedAt: true,
+  replyText: true,
+});
+export type BridgeRequest = typeof bridgeRequests.$inferSelect;
+export type InsertBridgeRequest = z.infer<typeof insertBridgeRequestSchema>;
+
+// Regulars practices — recurring venue+time exposure
+export const regularsPractices = pgTable("regulars_practices", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id")
+    .references(() => users.id)
+    .notNull(),
+  venueName: text("venue_name").notNull(),
+  venueAddress: text("venue_address"),
+  // Day of week 0 (Sun) through 6 (Sat)
+  dayOfWeek: integer("day_of_week").notNull(),
+  // 24h "HH:MM"
+  timeOfDay: text("time_of_day").notNull(),
+  notes: text("notes"),
+  active: boolean("active").default(true).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+export const insertRegularsPracticeSchema = createInsertSchema(regularsPractices).omit({
+  id: true,
+  createdAt: true,
+});
+export type RegularsPractice = typeof regularsPractices.$inferSelect;
+export type InsertRegularsPractice = z.infer<typeof insertRegularsPracticeSchema>;
+
+// Regulars check-ins — one per session attended
+export const regularsCheckins = pgTable("regulars_checkins", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id")
+    .references(() => users.id)
+    .notNull(),
+  practiceId: integer("practice_id")
+    .references(() => regularsPractices.id)
+    .notNull(),
+  occurredAt: timestamp("occurred_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+  // Free-text array of names recognized at this session
+  namesRecognized: text("names_recognized").array(),
+  note: text("note"),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+export const insertRegularsCheckinSchema = createInsertSchema(regularsCheckins).omit({
+  id: true,
+  createdAt: true,
+});
+export type RegularsCheckin = typeof regularsCheckins.$inferSelect;
+export type InsertRegularsCheckin = z.infer<typeof insertRegularsCheckinSchema>;
+
+// Audience contacts — newsletter / radio listener correspondence
+export const audienceContacts = pgTable("audience_contacts", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id")
+    .references(() => users.id)
+    .notNull(),
+  kind: audienceKindEnum("kind").default("newsletter").notNull(),
+  name: text("name"),
+  email: text("email"),
+  city: text("city"),
+  note: text("note"),
+  // When the audience member last interacted with the user (replied, etc.)
+  lastInteractionAt: timestamp("last_interaction_at", { withTimezone: true }),
+  promotedToProspectId: integer("promoted_to_prospect_id"),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+export const insertAudienceContactSchema = createInsertSchema(audienceContacts).omit({
+  id: true,
+  createdAt: true,
+  promotedToProspectId: true,
+});
+export type AudienceContact = typeof audienceContacts.$inferSelect;
+export type InsertAudienceContact = z.infer<typeof insertAudienceContactSchema>;

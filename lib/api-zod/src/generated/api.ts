@@ -40,6 +40,8 @@ export const LoginResponse = zod.object({
     phone: zod.string().nullish(),
     proSubscriptionActive: zod.boolean(),
     proSubscriptionExpiresAt: zod.coerce.date().nullish(),
+    growEnabled: zod.boolean().optional(),
+    growOnboardedAt: zod.coerce.date().nullish(),
   }),
 });
 
@@ -53,6 +55,8 @@ export const GetMeResponse = zod.object({
   phone: zod.string().nullish(),
   proSubscriptionActive: zod.boolean(),
   proSubscriptionExpiresAt: zod.coerce.date().nullish(),
+  growEnabled: zod.boolean().optional(),
+  growOnboardedAt: zod.coerce.date().nullish(),
 });
 
 /**
@@ -72,6 +76,8 @@ export const UpdateMeResponse = zod.object({
   phone: zod.string().nullish(),
   proSubscriptionActive: zod.boolean(),
   proSubscriptionExpiresAt: zod.coerce.date().nullish(),
+  growEnabled: zod.boolean().optional(),
+  growOnboardedAt: zod.coerce.date().nullish(),
 });
 
 /**
@@ -904,6 +910,582 @@ export const SendInvitationViaGmailResponse = zod.object({
   messageId: zod.string(),
   sentTo: zod.string(),
 });
+
+/**
+ * @summary Get current user's Grow track onboarding state
+ */
+export const GetGrowStateResponse = zod.object({
+  growEnabled: zod.boolean(),
+  growCity: zod.string().nullish(),
+  growInterests: zod.array(zod.string()).nullish(),
+  growOnboardedAt: zod.coerce.date().nullish(),
+});
+
+/**
+ * @summary Enable or update Grow onboarding state
+ */
+export const UpdateGrowStateBody = zod.object({
+  growEnabled: zod.boolean().optional(),
+  growCity: zod.string().optional(),
+  growInterests: zod.array(zod.string()).optional(),
+  markOnboarded: zod.boolean().optional(),
+});
+
+export const UpdateGrowStateResponse = zod.object({
+  growEnabled: zod.boolean(),
+  growCity: zod.string().nullish(),
+  growInterests: zod.array(zod.string()).nullish(),
+  growOnboardedAt: zod.coerce.date().nullish(),
+});
+
+/**
+ * @summary Aggregate dashboard counts and surfaces for the Grow track
+ */
+export const GetGrowDashboardResponse = zod.object({
+  prospectsBySource: zod.object({
+    bridge: zod.number(),
+    regulars: zod.number(),
+    audience: zod.number(),
+    manual: zod.number(),
+  }),
+  prospectsByStatus: zod.object({
+    audience: zod.number(),
+    prospect: zod.number(),
+    firstHangScheduled: zod.number(),
+    promoted: zod.number(),
+  }),
+  activeBridgeRequests: zod.number(),
+  nextRegularsLabel: zod.string().nullish(),
+  recentAudienceCount: zod.number(),
+  starterChecklist: zod.object({
+    askedBridge: zod.boolean(),
+    startedRegulars: zod.boolean(),
+    reviewedAudience: zod.boolean(),
+  }),
+});
+
+/**
+ * @summary List prospects
+ */
+export const ListProspectsResponseItem = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  name: zod.string(),
+  email: zod.string().nullish(),
+  phone: zod.string().nullish(),
+  city: zod.string().nullish(),
+  notes: zod.string().nullish(),
+  source: zod.enum(["bridge", "regulars", "audience", "manual"]),
+  bridgeContactId: zod.number().nullish(),
+  bridgeRequestId: zod.number().nullish(),
+  regularsPracticeId: zod.number().nullish(),
+  audienceContactId: zod.number().nullish(),
+  status: zod.enum([
+    "audience",
+    "prospect",
+    "first_hang_scheduled",
+    "promoted",
+    "passed",
+  ]),
+  promotedToContactId: zod.number().nullish(),
+  bridgeContactName: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+});
+export const ListProspectsResponse = zod.array(ListProspectsResponseItem);
+
+/**
+ * @summary Create a prospect manually
+ */
+export const CreateProspectBody = zod.object({
+  name: zod.string(),
+  email: zod.string().optional(),
+  phone: zod.string().optional(),
+  city: zod.string().optional(),
+  notes: zod.string().optional(),
+  source: zod.enum(["bridge", "regulars", "audience", "manual"]).optional(),
+  bridgeContactId: zod.number().optional(),
+  bridgeRequestId: zod.number().optional(),
+  regularsPracticeId: zod.number().optional(),
+  audienceContactId: zod.number().optional(),
+});
+
+/**
+ * @summary Get a single prospect
+ */
+export const GetProspectParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetProspectResponse = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  name: zod.string(),
+  email: zod.string().nullish(),
+  phone: zod.string().nullish(),
+  city: zod.string().nullish(),
+  notes: zod.string().nullish(),
+  source: zod.enum(["bridge", "regulars", "audience", "manual"]),
+  bridgeContactId: zod.number().nullish(),
+  bridgeRequestId: zod.number().nullish(),
+  regularsPracticeId: zod.number().nullish(),
+  audienceContactId: zod.number().nullish(),
+  status: zod.enum([
+    "audience",
+    "prospect",
+    "first_hang_scheduled",
+    "promoted",
+    "passed",
+  ]),
+  promotedToContactId: zod.number().nullish(),
+  bridgeContactName: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Update a prospect (e.g. status)
+ */
+export const UpdateProspectParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateProspectBody = zod.object({
+  name: zod.string().optional(),
+  email: zod.string().optional(),
+  phone: zod.string().optional(),
+  city: zod.string().optional(),
+  notes: zod.string().optional(),
+  status: zod
+    .enum([
+      "audience",
+      "prospect",
+      "first_hang_scheduled",
+      "promoted",
+      "passed",
+    ])
+    .optional(),
+});
+
+export const UpdateProspectResponse = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  name: zod.string(),
+  email: zod.string().nullish(),
+  phone: zod.string().nullish(),
+  city: zod.string().nullish(),
+  notes: zod.string().nullish(),
+  source: zod.enum(["bridge", "regulars", "audience", "manual"]),
+  bridgeContactId: zod.number().nullish(),
+  bridgeRequestId: zod.number().nullish(),
+  regularsPracticeId: zod.number().nullish(),
+  audienceContactId: zod.number().nullish(),
+  status: zod.enum([
+    "audience",
+    "prospect",
+    "first_hang_scheduled",
+    "promoted",
+    "passed",
+  ]),
+  promotedToContactId: zod.number().nullish(),
+  bridgeContactName: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Delete a prospect
+ */
+export const DeleteProspectParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * @summary Promote a prospect into the contacts table
+ */
+export const PromoteProspectParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const PromoteProspectBody = zod.object({
+  tier: zod
+    .enum(["inner_5", "sympathy_15", "affinity_50", "unranked"])
+    .optional(),
+});
+
+export const PromoteProspectResponse = zod.object({
+  prospect: zod.object({
+    id: zod.number(),
+    userId: zod.number(),
+    name: zod.string(),
+    email: zod.string().nullish(),
+    phone: zod.string().nullish(),
+    city: zod.string().nullish(),
+    notes: zod.string().nullish(),
+    source: zod.enum(["bridge", "regulars", "audience", "manual"]),
+    bridgeContactId: zod.number().nullish(),
+    bridgeRequestId: zod.number().nullish(),
+    regularsPracticeId: zod.number().nullish(),
+    audienceContactId: zod.number().nullish(),
+    status: zod.enum([
+      "audience",
+      "prospect",
+      "first_hang_scheduled",
+      "promoted",
+      "passed",
+    ]),
+    promotedToContactId: zod.number().nullish(),
+    bridgeContactName: zod.string().nullish(),
+    createdAt: zod.coerce.date(),
+  }),
+  contact: zod.object({
+    id: zod.number(),
+    userId: zod.number(),
+    name: zod.string(),
+    photoUrl: zod.string().nullish(),
+    phone: zod.string().nullish(),
+    email: zod.string().nullish(),
+    preferredChannel: zod.enum(["sms", "email", "phone", "copy"]).optional(),
+    tier: zod.enum(["inner_5", "sympathy_15", "affinity_50", "unranked"]),
+    locality: zod.enum(["local", "diaspora"]),
+    city: zod.string().nullish(),
+    address: zod.string().nullish(),
+    howWeMet: zod.string().nullish(),
+    familyNotes: zod.string().nullish(),
+    obsessions: zod.array(zod.string()).nullish(),
+    notes: zod.string().nullish(),
+    birthday: zod.string().nullish(),
+    totalHallHours: zod.number(),
+    lastHangAt: zod.coerce.date().nullish(),
+    daysSinceLastHang: zod.number().nullish(),
+    createdAt: zod.coerce.date(),
+  }),
+});
+
+/**
+ * @summary List all bridge intro requests
+ */
+export const ListBridgeRequestsResponseItem = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  contactId: zod.number(),
+  contactName: zod.string().nullish(),
+  contactPhone: zod.string().nullish(),
+  city: zod.string(),
+  messageText: zod.string().nullish(),
+  status: zod.enum(["drafted", "sent", "replied", "no_reply", "closed"]),
+  replyText: zod.string().nullish(),
+  sentAt: zod.coerce.date().nullish(),
+  repliedAt: zod.coerce.date().nullish(),
+  createdAt: zod.coerce.date(),
+});
+export const ListBridgeRequestsResponse = zod.array(
+  ListBridgeRequestsResponseItem,
+);
+
+/**
+ * @summary Draft a new bridge intro request to a contact
+ */
+export const CreateBridgeRequestBody = zod.object({
+  contactId: zod.number(),
+  city: zod.string(),
+  autoDraft: zod.boolean().optional(),
+});
+
+/**
+ * @summary Get a single bridge request by id
+ */
+export const GetBridgeRequestParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetBridgeRequestResponse = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  contactId: zod.number(),
+  contactName: zod.string().nullish(),
+  contactPhone: zod.string().nullish(),
+  city: zod.string(),
+  messageText: zod.string().nullish(),
+  status: zod.enum(["drafted", "sent", "replied", "no_reply", "closed"]),
+  replyText: zod.string().nullish(),
+  sentAt: zod.coerce.date().nullish(),
+  repliedAt: zod.coerce.date().nullish(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Update a bridge request (mark sent, capture reply)
+ */
+export const UpdateBridgeRequestParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateBridgeRequestBody = zod.object({
+  messageText: zod.string().optional(),
+  status: zod
+    .enum(["drafted", "sent", "replied", "no_reply", "closed"])
+    .optional(),
+  replyText: zod.string().optional(),
+});
+
+export const UpdateBridgeRequestResponse = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  contactId: zod.number(),
+  contactName: zod.string().nullish(),
+  contactPhone: zod.string().nullish(),
+  city: zod.string(),
+  messageText: zod.string().nullish(),
+  status: zod.enum(["drafted", "sent", "replied", "no_reply", "closed"]),
+  replyText: zod.string().nullish(),
+  sentAt: zod.coerce.date().nullish(),
+  repliedAt: zod.coerce.date().nullish(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Use Claude to draft (or redraft) the bridge request message
+ */
+export const DraftBridgeMessageParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const DraftBridgeMessageResponse = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  contactId: zod.number(),
+  contactName: zod.string().nullish(),
+  contactPhone: zod.string().nullish(),
+  city: zod.string(),
+  messageText: zod.string().nullish(),
+  status: zod.enum(["drafted", "sent", "replied", "no_reply", "closed"]),
+  replyText: zod.string().nullish(),
+  sentAt: zod.coerce.date().nullish(),
+  repliedAt: zod.coerce.date().nullish(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary List recurring regulars practices
+ */
+export const ListRegularsPracticesResponseItem = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  venueName: zod.string(),
+  venueAddress: zod.string().nullish(),
+  dayOfWeek: zod.number(),
+  timeOfDay: zod.string(),
+  notes: zod.string().nullish(),
+  active: zod.boolean(),
+  nextOccurrence: zod.coerce.date().nullish(),
+  createdAt: zod.coerce.date(),
+});
+export const ListRegularsPracticesResponse = zod.array(
+  ListRegularsPracticesResponseItem,
+);
+
+/**
+ * @summary Create a regulars practice
+ */
+export const CreateRegularsPracticeBody = zod.object({
+  venueName: zod.string(),
+  venueAddress: zod.string().optional(),
+  dayOfWeek: zod.number(),
+  timeOfDay: zod.string(),
+  notes: zod.string().optional(),
+});
+
+/**
+ * @summary Remove a regulars practice
+ */
+export const DeleteRegularsPracticeParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * @summary Log a check-in after attending a regulars session
+ */
+export const CreateRegularsCheckinParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const CreateRegularsCheckinBody = zod.object({
+  namesRecognized: zod.array(zod.string()).optional(),
+  note: zod.string().optional(),
+});
+
+/**
+ * @summary List check-ins for a regulars practice
+ */
+export const ListRegularsCheckinsParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ListRegularsCheckinsResponseItem = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  practiceId: zod.number(),
+  occurredAt: zod.coerce.date(),
+  namesRecognized: zod.array(zod.string()).nullish(),
+  note: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+});
+export const ListRegularsCheckinsResponse = zod.array(
+  ListRegularsCheckinsResponseItem,
+);
+
+/**
+ * @summary List audience contacts (newsletter / radio)
+ */
+export const ListAudienceContactsQueryParams = zod.object({
+  city: zod.coerce
+    .string()
+    .optional()
+    .describe(
+      "Filter to contacts in a given city (case-insensitive exact match)",
+    ),
+  kind: zod.coerce
+    .string()
+    .optional()
+    .describe("Comma-separated audience kinds to include"),
+  sort: zod
+    .enum(["imported", "recent"])
+    .optional()
+    .describe(
+      "Sort order: imported (default, by import date desc) or recent (by lastInteractionAt desc)",
+    ),
+});
+
+export const ListAudienceContactsResponseItem = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  kind: zod.enum(["newsletter", "radio", "podcast", "other"]),
+  name: zod.string().nullish(),
+  email: zod.string().nullish(),
+  city: zod.string().nullish(),
+  note: zod.string().nullish(),
+  lastInteractionAt: zod.coerce.date().nullish(),
+  promotedToProspectId: zod.number().nullish(),
+  createdAt: zod.coerce.date(),
+});
+export const ListAudienceContactsResponse = zod.array(
+  ListAudienceContactsResponseItem,
+);
+
+/**
+ * @summary Bulk import audience contacts (newsletter or radio CSV)
+ */
+export const ImportAudienceContactsBody = zod.object({
+  kind: zod.enum(["newsletter", "radio", "podcast", "other"]),
+  contacts: zod.array(
+    zod.object({
+      name: zod.string().optional(),
+      email: zod.string().optional(),
+      city: zod.string().optional(),
+      note: zod.string().optional(),
+      lastInteractionAt: zod.coerce.date().optional(),
+    }),
+  ),
+});
+
+export const ImportAudienceContactsResponse = zod.object({
+  imported: zod.number(),
+  skipped: zod.number(),
+});
+
+/**
+ * @summary Promote an audience contact to a prospect (or all the way to a contact)
+ */
+export const PromoteAudienceContactParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const PromoteAudienceContactQueryParams = zod.object({
+  toContact: zod.coerce
+    .boolean()
+    .optional()
+    .describe("When true, also promote prospect → contact in the same call"),
+});
+
+export const PromoteAudienceContactBody = zod.object({
+  toContact: zod.boolean().optional(),
+  tier: zod
+    .enum(["inner_5", "sympathy_15", "affinity_50", "unranked"])
+    .optional(),
+});
+
+export const PromoteAudienceContactResponse = zod.union([
+  zod.object({
+    id: zod.number(),
+    userId: zod.number(),
+    name: zod.string(),
+    email: zod.string().nullish(),
+    phone: zod.string().nullish(),
+    city: zod.string().nullish(),
+    notes: zod.string().nullish(),
+    source: zod.enum(["bridge", "regulars", "audience", "manual"]),
+    bridgeContactId: zod.number().nullish(),
+    bridgeRequestId: zod.number().nullish(),
+    regularsPracticeId: zod.number().nullish(),
+    audienceContactId: zod.number().nullish(),
+    status: zod.enum([
+      "audience",
+      "prospect",
+      "first_hang_scheduled",
+      "promoted",
+      "passed",
+    ]),
+    promotedToContactId: zod.number().nullish(),
+    bridgeContactName: zod.string().nullish(),
+    createdAt: zod.coerce.date(),
+  }),
+  zod.object({
+    prospect: zod.object({
+      id: zod.number(),
+      userId: zod.number(),
+      name: zod.string(),
+      email: zod.string().nullish(),
+      phone: zod.string().nullish(),
+      city: zod.string().nullish(),
+      notes: zod.string().nullish(),
+      source: zod.enum(["bridge", "regulars", "audience", "manual"]),
+      bridgeContactId: zod.number().nullish(),
+      bridgeRequestId: zod.number().nullish(),
+      regularsPracticeId: zod.number().nullish(),
+      audienceContactId: zod.number().nullish(),
+      status: zod.enum([
+        "audience",
+        "prospect",
+        "first_hang_scheduled",
+        "promoted",
+        "passed",
+      ]),
+      promotedToContactId: zod.number().nullish(),
+      bridgeContactName: zod.string().nullish(),
+      createdAt: zod.coerce.date(),
+    }),
+    contact: zod.object({
+      id: zod.number(),
+      userId: zod.number(),
+      name: zod.string(),
+      photoUrl: zod.string().nullish(),
+      phone: zod.string().nullish(),
+      email: zod.string().nullish(),
+      preferredChannel: zod.enum(["sms", "email", "phone", "copy"]).optional(),
+      tier: zod.enum(["inner_5", "sympathy_15", "affinity_50", "unranked"]),
+      locality: zod.enum(["local", "diaspora"]),
+      city: zod.string().nullish(),
+      address: zod.string().nullish(),
+      howWeMet: zod.string().nullish(),
+      familyNotes: zod.string().nullish(),
+      obsessions: zod.array(zod.string()).nullish(),
+      notes: zod.string().nullish(),
+      birthday: zod.string().nullish(),
+      totalHallHours: zod.number(),
+      lastHangAt: zod.coerce.date().nullish(),
+      daysSinceLastHang: zod.number().nullish(),
+      createdAt: zod.coerce.date(),
+    }),
+  }),
+]);
 
 /**
  * @summary List the user's Google contacts via the People API

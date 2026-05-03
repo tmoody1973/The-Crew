@@ -8,6 +8,8 @@ servers:
   - url: /api
     description: Base API path
 tags:
+  - name: grow
+    description: Grow track — building a local circle (prospects, bridges, regulars, audience)
   - name: health
     description: Health operations
   - name: auth
@@ -993,6 +995,443 @@ paths:
               schema:
                 $ref: "#/components/schemas/GmailSendResult"
 
+  # ── Grow Track ────────────────────────────────────────────────────────────
+  /grow/state:
+    get:
+      operationId: getGrowState
+      tags: [grow]
+      summary: Get current user's Grow track onboarding state
+      responses:
+        "200":
+          description: Grow state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrowState"
+    patch:
+      operationId: updateGrowState
+      tags: [grow]
+      summary: Enable or update Grow onboarding state
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateGrowStateBody"
+      responses:
+        "200":
+          description: Updated state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrowState"
+
+  /grow/dashboard:
+    get:
+      operationId: getGrowDashboard
+      tags: [grow]
+      summary: Aggregate dashboard counts and surfaces for the Grow track
+      responses:
+        "200":
+          description: Dashboard payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrowDashboard"
+
+  /grow/prospects:
+    get:
+      operationId: listProspects
+      tags: [grow]
+      summary: List prospects
+      responses:
+        "200":
+          description: Prospects
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Prospect"
+    post:
+      operationId: createProspect
+      tags: [grow]
+      summary: Create a prospect manually
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProspectBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Prospect"
+
+  /grow/prospects/{id}:
+    get:
+      operationId: getProspect
+      tags: [grow]
+      summary: Get a single prospect
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Prospect
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Prospect"
+    patch:
+      operationId: updateProspect
+      tags: [grow]
+      summary: Update a prospect (e.g. status)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProspectBody"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Prospect"
+    delete:
+      operationId: deleteProspect
+      tags: [grow]
+      summary: Delete a prospect
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /grow/prospects/{id}/promote:
+    post:
+      operationId: promoteProspect
+      tags: [grow]
+      summary: Promote a prospect into the contacts table
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PromoteProspectBody"
+      responses:
+        "200":
+          description: Created contact and updated prospect
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromoteProspectResult"
+
+  /grow/bridge-requests:
+    get:
+      operationId: listBridgeRequests
+      tags: [grow]
+      summary: List all bridge intro requests
+      responses:
+        "200":
+          description: Bridge requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BridgeRequest"
+    post:
+      operationId: createBridgeRequest
+      tags: [grow]
+      summary: Draft a new bridge intro request to a contact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBridgeRequestBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BridgeRequest"
+
+  /grow/bridge-requests/{id}:
+    get:
+      operationId: getBridgeRequest
+      tags: [grow]
+      summary: Get a single bridge request by id
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Bridge request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BridgeRequest"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateBridgeRequest
+      tags: [grow]
+      summary: Update a bridge request (mark sent, capture reply)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateBridgeRequestBody"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BridgeRequest"
+
+  /grow/bridge-requests/{id}/draft:
+    post:
+      operationId: draftBridgeMessage
+      tags: [grow]
+      summary: Use Claude to draft (or redraft) the bridge request message
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Drafted message
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BridgeRequest"
+
+  /grow/regulars:
+    get:
+      operationId: listRegularsPractices
+      tags: [grow]
+      summary: List recurring regulars practices
+      responses:
+        "200":
+          description: Regulars practices
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RegularsPractice"
+    post:
+      operationId: createRegularsPractice
+      tags: [grow]
+      summary: Create a regulars practice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRegularsPracticeBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegularsPractice"
+
+  /grow/regulars/{id}:
+    delete:
+      operationId: deleteRegularsPractice
+      tags: [grow]
+      summary: Remove a regulars practice
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /grow/regulars/{id}/checkin:
+    post:
+      operationId: createRegularsCheckin
+      tags: [grow]
+      summary: Log a check-in after attending a regulars session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRegularsCheckinBody"
+      responses:
+        "201":
+          description: Checkin recorded; may auto-create candidate prospects
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegularsCheckinResult"
+
+  /grow/regulars/{id}/checkins:
+    get:
+      operationId: listRegularsCheckins
+      tags: [grow]
+      summary: List check-ins for a regulars practice
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Checkins
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RegularsCheckin"
+
+  /grow/audience:
+    get:
+      operationId: listAudienceContacts
+      tags: [grow]
+      summary: List audience contacts (newsletter / radio)
+      parameters:
+        - name: city
+          in: query
+          required: false
+          description: Filter to contacts in a given city (case-insensitive exact match)
+          schema:
+            type: string
+        - name: kind
+          in: query
+          required: false
+          description: Comma-separated audience kinds to include
+          schema:
+            type: string
+        - name: sort
+          in: query
+          required: false
+          description: "Sort order: imported (default, by import date desc) or recent (by lastInteractionAt desc)"
+          schema:
+            type: string
+            enum: [imported, recent]
+      responses:
+        "200":
+          description: Audience contacts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AudienceContact"
+
+  /grow/audience/import:
+    post:
+      operationId: importAudienceContacts
+      tags: [grow]
+      summary: Bulk import audience contacts (newsletter or radio CSV)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportAudienceBody"
+      responses:
+        "200":
+          description: Import result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportAudienceResult"
+
+  /grow/audience/{id}/promote:
+    post:
+      operationId: promoteAudienceContact
+      tags: [grow]
+      summary: Promote an audience contact to a prospect (or all the way to a contact)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: toContact
+          in: query
+          required: false
+          description: When true, also promote prospect → contact in the same call
+          schema:
+            type: boolean
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                toContact:
+                  type: boolean
+                tier:
+                  type: string
+                  enum: [inner_5, sympathy_15, affinity_50, unranked]
+      responses:
+        "200":
+          description: Promotion result. When toContact is false, returns the prospect; otherwise returns prospect+contact.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/Prospect"
+                  - $ref: "#/components/schemas/PromoteProspectResult"
+
   /integrations/google-contacts/list:
     get:
       operationId: listGoogleContacts
@@ -1072,6 +1511,12 @@ components:
         proSubscriptionActive:
           type: boolean
         proSubscriptionExpiresAt:
+          type: string
+          format: date-time
+          nullable: true
+        growEnabled:
+          type: boolean
+        growOnboardedAt:
           type: string
           format: date-time
           nullable: true
@@ -2073,3 +2518,419 @@ components:
           items:
             $ref: "#/components/schemas/GoogleContact"
       required: [contacts]
+
+    # ── Grow Track schemas ──────────────────────────────────────────────────
+    GrowState:
+      type: object
+      properties:
+        growEnabled:
+          type: boolean
+        growCity:
+          type: string
+          nullable: true
+        growInterests:
+          type: array
+          items:
+            type: string
+          nullable: true
+        growOnboardedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required: [growEnabled]
+
+    UpdateGrowStateBody:
+      type: object
+      properties:
+        growEnabled:
+          type: boolean
+        growCity:
+          type: string
+        growInterests:
+          type: array
+          items:
+            type: string
+        markOnboarded:
+          type: boolean
+
+    GrowDashboard:
+      type: object
+      properties:
+        prospectsBySource:
+          type: object
+          properties:
+            bridge:
+              type: integer
+            regulars:
+              type: integer
+            audience:
+              type: integer
+            manual:
+              type: integer
+          required: [bridge, regulars, audience, manual]
+        prospectsByStatus:
+          type: object
+          properties:
+            audience:
+              type: integer
+            prospect:
+              type: integer
+            firstHangScheduled:
+              type: integer
+            promoted:
+              type: integer
+          required: [audience, prospect, firstHangScheduled, promoted]
+        activeBridgeRequests:
+          type: integer
+        nextRegularsLabel:
+          type: string
+          nullable: true
+        recentAudienceCount:
+          type: integer
+        starterChecklist:
+          type: object
+          properties:
+            askedBridge:
+              type: boolean
+            startedRegulars:
+              type: boolean
+            reviewedAudience:
+              type: boolean
+          required: [askedBridge, startedRegulars, reviewedAudience]
+      required:
+        - prospectsBySource
+        - prospectsByStatus
+        - activeBridgeRequests
+        - recentAudienceCount
+        - starterChecklist
+
+    Prospect:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+        city:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        source:
+          type: string
+          enum: [bridge, regulars, audience, manual]
+        bridgeContactId:
+          type: integer
+          nullable: true
+        bridgeRequestId:
+          type: integer
+          nullable: true
+        regularsPracticeId:
+          type: integer
+          nullable: true
+        audienceContactId:
+          type: integer
+          nullable: true
+        status:
+          type: string
+          enum: [audience, prospect, first_hang_scheduled, promoted, passed]
+        promotedToContactId:
+          type: integer
+          nullable: true
+        bridgeContactName:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, userId, name, source, status, createdAt]
+
+    CreateProspectBody:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        city:
+          type: string
+        notes:
+          type: string
+        source:
+          type: string
+          enum: [bridge, regulars, audience, manual]
+        bridgeContactId:
+          type: integer
+        bridgeRequestId:
+          type: integer
+        regularsPracticeId:
+          type: integer
+        audienceContactId:
+          type: integer
+      required: [name]
+
+    UpdateProspectBody:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        city:
+          type: string
+        notes:
+          type: string
+        status:
+          type: string
+          enum: [audience, prospect, first_hang_scheduled, promoted, passed]
+
+    PromoteProspectBody:
+      type: object
+      properties:
+        tier:
+          type: string
+          enum: [inner_5, sympathy_15, affinity_50, unranked]
+
+    PromoteProspectResult:
+      type: object
+      properties:
+        prospect:
+          $ref: "#/components/schemas/Prospect"
+        contact:
+          $ref: "#/components/schemas/Contact"
+      required: [prospect, contact]
+
+    BridgeRequest:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        contactId:
+          type: integer
+        contactName:
+          type: string
+          nullable: true
+        contactPhone:
+          type: string
+          nullable: true
+        city:
+          type: string
+        messageText:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [drafted, sent, replied, no_reply, closed]
+        replyText:
+          type: string
+          nullable: true
+        sentAt:
+          type: string
+          format: date-time
+          nullable: true
+        repliedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, userId, contactId, city, status, createdAt]
+
+    CreateBridgeRequestBody:
+      type: object
+      properties:
+        contactId:
+          type: integer
+        city:
+          type: string
+        autoDraft:
+          type: boolean
+      required: [contactId, city]
+
+    UpdateBridgeRequestBody:
+      type: object
+      properties:
+        messageText:
+          type: string
+        status:
+          type: string
+          enum: [drafted, sent, replied, no_reply, closed]
+        replyText:
+          type: string
+
+    RegularsPractice:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        venueName:
+          type: string
+        venueAddress:
+          type: string
+          nullable: true
+        dayOfWeek:
+          type: integer
+        timeOfDay:
+          type: string
+        notes:
+          type: string
+          nullable: true
+        active:
+          type: boolean
+        nextOccurrence:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, userId, venueName, dayOfWeek, timeOfDay, active, createdAt]
+
+    CreateRegularsPracticeBody:
+      type: object
+      properties:
+        venueName:
+          type: string
+        venueAddress:
+          type: string
+        dayOfWeek:
+          type: integer
+        timeOfDay:
+          type: string
+        notes:
+          type: string
+      required: [venueName, dayOfWeek, timeOfDay]
+
+    RegularsCheckin:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        practiceId:
+          type: integer
+        occurredAt:
+          type: string
+          format: date-time
+        namesRecognized:
+          type: array
+          items:
+            type: string
+          nullable: true
+        note:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, userId, practiceId, occurredAt, createdAt]
+
+    CreateRegularsCheckinBody:
+      type: object
+      properties:
+        namesRecognized:
+          type: array
+          items:
+            type: string
+        note:
+          type: string
+
+    RegularsCheckinResult:
+      type: object
+      properties:
+        checkin:
+          $ref: "#/components/schemas/RegularsCheckin"
+        candidateProspectsCreated:
+          type: array
+          items:
+            $ref: "#/components/schemas/Prospect"
+      required: [checkin, candidateProspectsCreated]
+
+    AudienceContact:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        kind:
+          type: string
+          enum: [newsletter, radio, podcast, other]
+        name:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+        city:
+          type: string
+          nullable: true
+        note:
+          type: string
+          nullable: true
+        lastInteractionAt:
+          type: string
+          format: date-time
+          nullable: true
+        promotedToProspectId:
+          type: integer
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, userId, kind, createdAt]
+
+    AudienceContactInput:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        city:
+          type: string
+        note:
+          type: string
+        lastInteractionAt:
+          type: string
+          format: date-time
+
+    ImportAudienceBody:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum: [newsletter, radio, podcast, other]
+        contacts:
+          type: array
+          items:
+            $ref: "#/components/schemas/AudienceContactInput"
+      required: [kind, contacts]
+
+    ImportAudienceResult:
+      type: object
+      properties:
+        imported:
+          type: integer
+        skipped:
+          type: integer
+      required: [imported, skipped]

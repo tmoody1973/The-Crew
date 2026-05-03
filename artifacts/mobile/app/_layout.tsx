@@ -85,6 +85,15 @@ function RootLayoutNav() {
       <Stack.Screen name="onboarding" options={{ headerShown: false, presentation: "card" }} />
       <Stack.Screen name="paywall" options={{ presentation: "modal", headerShown: false }} />
       <Stack.Screen name="integrations" options={{ presentation: "card" }} />
+      <Stack.Screen name="grow/onboarding" options={{ headerShown: false, presentation: "card" }} />
+      <Stack.Screen name="grow/prospects" options={{ presentation: "card" }} />
+      <Stack.Screen name="grow/prospect/new" options={{ presentation: "modal" }} />
+      <Stack.Screen name="grow/prospect/[id]" options={{}} />
+      <Stack.Screen name="grow/bridges" options={{ presentation: "card" }} />
+      <Stack.Screen name="grow/bridge/[id]" options={{}} />
+      <Stack.Screen name="grow/regulars" options={{ presentation: "card" }} />
+      <Stack.Screen name="grow/regular/[id]" options={{}} />
+      <Stack.Screen name="grow/audience" options={{ presentation: "card" }} />
     </Stack>
   );
 }
