@@ -187,6 +187,13 @@ function ClaudeSuggestsCard(props: ClaudeSuggestsProps) {
   );
 }
 
+function defaultRescheduleDate(): Date {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  d.setHours(19, 0, 0, 0);
+  return d;
+}
+
 export default function HangDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const colors = useColors();
@@ -207,6 +214,9 @@ export default function HangDetailScreen() {
     invitationId: number;
     contactName: string;
     alternate: string;
+    initialDate: Date;
+  } | null>(null);
+  const [reschedulePicker, setReschedulePicker] = useState<{
     initialDate: Date;
   } | null>(null);
 
@@ -371,6 +381,31 @@ export default function HangDetailScreen() {
       }
     },
   });
+
+  const rescheduleHangMutation = useMutation({
+    mutationFn: (scheduledAt: string) =>
+      updateHang(parseInt(id), { scheduledAt }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["hang", id] });
+      await queryClient.invalidateQueries({ queryKey: ["hangs"] });
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setReschedulePicker(null);
+      Alert.alert("Time updated", "The hang has been rescheduled.");
+    },
+    onError: () => Alert.alert("Error", "Could not update the time. Try again."),
+  });
+
+  const handleOpenReschedule = useCallback(() => {
+    if (!hang) return;
+    let initial: Date;
+    if (hang.scheduledAt) {
+      const parsed = new Date(hang.scheduledAt);
+      initial = isNaN(parsed.getTime()) ? defaultRescheduleDate() : parsed;
+    } else {
+      initial = defaultRescheduleDate();
+    }
+    setReschedulePicker({ initialDate: initial });
+  }, [hang]);
 
   const deleteHangMutation = useMutation({
     mutationFn: () => deleteHang(parseInt(id)),
@@ -748,6 +783,17 @@ export default function HangDetailScreen() {
                 </Text>
               </TouchableOpacity>
             ) : null}
+            {!isCancelled ? (
+              <TouchableOpacity
+                style={[styles.smallBtn, { borderColor: colors.ink2 }]}
+                onPress={handleOpenReschedule}
+                testID={hang.scheduledAt ? "reschedule-hang-btn" : "set-date-hang-btn"}
+              >
+                <Text style={[styles.smallBtnText, { color: colors.paper }]}>
+                  {hang.scheduledAt ? "↻ RESCHEDULE" : "◷ SET DATE"}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
             <TouchableOpacity
               style={[styles.smallBtn, { borderColor: colors.terracotta }]}
               onPress={handleCancelHang}
@@ -1000,6 +1046,16 @@ export default function HangDetailScreen() {
         onConfirm={(iso) => {
           if (!datePicker) return;
           acceptAlternateMutation.mutate({ invId: datePicker.invitationId, scheduledAt: iso });
+        }}
+      />
+
+      <DateTimePickerSheet
+        visible={!!reschedulePicker}
+        initialDate={reschedulePicker?.initialDate ?? defaultRescheduleDate()}
+        isPending={rescheduleHangMutation.isPending}
+        onClose={() => setReschedulePicker(null)}
+        onConfirm={(iso) => {
+          rescheduleHangMutation.mutate(iso);
         }}
       />
     </>
