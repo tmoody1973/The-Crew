@@ -59,14 +59,54 @@ function sessionSecret(): string {
 }
 
 // Single, stable callback URL — Google's redirect_uri allowlist is exact-match.
+// In production (deployed) we must use the deployment's public domain from
+// REPLIT_DOMAINS. REPLIT_DEV_DOMAIN can still be present in deployments, so
+// we explicitly ignore it when REPLIT_DEPLOYMENT is set, otherwise Google
+// rejects the callback with a redirect_uri_mismatch.
+let loggedRedirectUri = false;
 export function googleRedirectUri(): string {
   const explicit = process.env.GOOGLE_OAUTH_REDIRECT_URI;
-  if (explicit) return explicit;
-  const dev = process.env.REPLIT_DEV_DOMAIN;
-  if (dev) return `https://${dev}/api/auth/google/callback`;
-  const prod = process.env.REPLIT_DOMAINS?.split(",")[0]?.trim();
-  if (prod) return `https://${prod}/api/auth/google/callback`;
-  throw new Error("Could not determine Google OAuth redirect URI");
+  let chosen: string;
+  let source: string;
+  if (explicit) {
+    chosen = explicit;
+    source = "GOOGLE_OAUTH_REDIRECT_URI";
+  } else {
+    const isDeployed = !!process.env.REPLIT_DEPLOYMENT;
+    if (isDeployed) {
+      const prod = process.env.REPLIT_DOMAINS?.split(",")[0]?.trim();
+      if (!prod) {
+        throw new Error(
+          "Cannot determine Google OAuth redirect URI in deployment: " +
+            "REPLIT_DOMAINS is empty. Set GOOGLE_OAUTH_REDIRECT_URI or ensure " +
+            "the deployment exposes REPLIT_DOMAINS.",
+        );
+      }
+      chosen = `https://${prod}/api/auth/google/callback`;
+      source = "REPLIT_DOMAINS (deployment)";
+    } else {
+      const dev = process.env.REPLIT_DEV_DOMAIN;
+      if (dev) {
+        chosen = `https://${dev}/api/auth/google/callback`;
+        source = "REPLIT_DEV_DOMAIN";
+      } else {
+        const prod = process.env.REPLIT_DOMAINS?.split(",")[0]?.trim();
+        if (!prod) {
+          throw new Error("Could not determine Google OAuth redirect URI");
+        }
+        chosen = `https://${prod}/api/auth/google/callback`;
+        source = "REPLIT_DOMAINS";
+      }
+    }
+  }
+  if (!loggedRedirectUri) {
+    loggedRedirectUri = true;
+    logger.info(
+      { redirectUri: chosen, source },
+      "Google OAuth redirect URI resolved",
+    );
+  }
+  return chosen;
 }
 
 // ── AES-256-GCM helpers ───────────────────────────────────────────────────
