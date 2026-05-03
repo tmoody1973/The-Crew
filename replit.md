@@ -134,6 +134,13 @@ TestFlight / App Store distribution is in scope (listed in Settings integrations
 - `POST /api/seed/demo` returns demo credentials, so it is only enabled in non-production. To use it in production, set `ENABLE_DEMO_SEED=true`.
 - Mobile auth token is stored in `expo-secure-store` (localStorage on web) and wired via `setAuthTokenGetter` in `_layout.tsx` + `AppContext`.
 
+## Google OAuth (Gmail / Calendar / Contacts)
+
+- Integration credentials live in Replit Secrets as `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET`. Stored refresh tokens are encrypted with `GOOGLE_OAUTH_TOKEN_ENC_KEY` (AES-256-GCM, 32 raw bytes base64-encoded). Do NOT rotate the enc key without a token-migration plan, or every previously-connected user will need to re-link.
+- Redirect URI is derived in `artifacts/api-server/src/lib/googleOauth.ts#googleRedirectUri()` — it uses `GOOGLE_OAUTH_REDIRECT_URI` if set, else `https://${REPLIT_DEV_DOMAIN}/api/auth/google/callback`, else the first `REPLIT_DOMAINS` host. Whatever this resolves to must be registered EXACTLY in Google Cloud Console → APIs & Services → Credentials → (OAuth client) → Authorized redirect URIs. Mismatch → `Error 400: redirect_uri_mismatch` / "Access blocked".
+- Active dev OAuth client lives in Google Cloud project `677560734716`. Last credential swap: 2026-05-03 (Task #38) — replaced after a redirect_uri_mismatch on the prior client; smoke-tested by hitting Google's authorize endpoint for all three scopes (`calendar.events`, `gmail.send`, `contacts.readonly`) and confirming Google returns its sign-in page (200) instead of an error page.
+- To rotate creds again: (1) create/update the OAuth 2.0 Client in Google Cloud Console, (2) ensure the redirect URI above is in its allowlist, (3) update `GOOGLE_OAUTH_CLIENT_ID` + `GOOGLE_OAUTH_CLIENT_SECRET` in Secrets, (4) restart the `artifacts/api-server: API Server` workflow, (5) tap Connect once for Gmail / Calendar / Contacts from the mobile app to confirm the full consent → callback → token-store loop.
+
 ## Web-platform Quirks
 
 `Alert.alert` on react-native-web only renders the title/message — action buttons are dropped. The mobile app uses `Platform.OS === "web"` checks with `window.confirm` / `window.alert` / `window.prompt` fallbacks for:
