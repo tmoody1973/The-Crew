@@ -305,8 +305,42 @@
         margin: 0 auto 20px;
       }
 
+      .share {
+        margin: 36px auto 0;
+        text-align: center;
+      }
+      .copy-link-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 18px;
+        font-family: var(--sans);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 1.4px;
+        text-transform: uppercase;
+        color: var(--ink2);
+        background: transparent;
+        border: 1px solid rgba(26, 29, 41, 0.18);
+        border-radius: 2px;
+        cursor: pointer;
+        transition: color 0.15s, border-color 0.15s, background 0.15s;
+      }
+      .copy-link-btn:hover {
+        color: var(--ink);
+        border-color: var(--ink);
+      }
+      .copy-link-btn.copied {
+        color: var(--terracotta);
+        border-color: var(--terracotta);
+      }
+      .copy-link-btn .copy-icon {
+        width: 13px;
+        height: 13px;
+      }
+
       footer {
-        margin-top: 56px;
+        margin-top: 40px;
         text-align: center;
         font-family: var(--sans);
         font-size: 10px;
@@ -433,6 +467,27 @@
           </p>
         </section>
 
+        <div class="share">
+          <button type="button" class="copy-link-btn" id="copy-link-btn">
+            <svg
+              class="copy-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path
+                d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"
+              ></path>
+            </svg>
+            <span id="copy-link-label">Copy link</span>
+          </button>
+        </div>
+
         <footer>APP_NAME_PLACEHOLDER · Preview build</footer>
       </div>
     </div>
@@ -488,6 +543,57 @@
         });
 
         qrCode.append(document.getElementById("qr-code"));
+
+        const copyBtn = document.getElementById("copy-link-btn");
+        const copyLabel = document.getElementById("copy-link-label");
+        let copyResetTimer = null;
+
+        function fallbackCopy(text) {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "absolute";
+          ta.style.left = "-9999px";
+          document.body.appendChild(ta);
+          ta.select();
+          let ok = false;
+          try {
+            ok = document.execCommand("copy");
+          } catch (e) {
+            ok = false;
+          }
+          document.body.removeChild(ta);
+          return ok;
+        }
+
+        function showCopied(success) {
+          copyBtn.classList.toggle("copied", success);
+          copyLabel.textContent = success ? "Link copied" : "Copy failed";
+          if (copyResetTimer) clearTimeout(copyResetTimer);
+          copyResetTimer = setTimeout(function () {
+            copyBtn.classList.remove("copied");
+            copyLabel.textContent = "Copy link";
+          }, 2000);
+        }
+
+        copyBtn.addEventListener("click", function () {
+          const url = window.location.href;
+          if (
+            navigator.clipboard &&
+            typeof navigator.clipboard.writeText === "function"
+          ) {
+            navigator.clipboard.writeText(url).then(
+              function () {
+                showCopied(true);
+              },
+              function () {
+                showCopied(fallbackCopy(url));
+              }
+            );
+          } else {
+            showCopied(fallbackCopy(url));
+          }
+        });
 
         if (isAndroid || isIOS) {
           loadingEl.style.display = "block";
