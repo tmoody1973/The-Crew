@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
+import { router } from "expo-router";
 import type { AsyncRitual } from "@workspace/api-client-react";
 
 // Schedule a local notification for each active ritual at its `nextDueAt`,
@@ -50,7 +51,10 @@ export function useRitualReminders(
             identifier: id,
             content: {
               title: `${contact?.name ?? "Ritual"} — time for your ${r.cadence} ${r.type.replace("_", " ")}`,
-              body: `Standing ritual is due${tzNote}.`,
+              body: `Standing ritual is due${tzNote}. Tap to log it.`,
+              // Payload picked up by the response listener below to deep-link
+              // straight into the touch sheet on the contact.
+              data: { contactId: r.contactId, touchType: r.type, ritualId: r.id },
             },
             trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: trigger },
           });
@@ -63,4 +67,21 @@ export function useRitualReminders(
       cancelled = true;
     };
   }, [rituals, contactsById]);
+
+  // One-tap log: when the user taps a ritual reminder, deep-link to the
+  // contact with the touch sheet preselected to the ritual's type.
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    const sub = Notifications.addNotificationResponseReceivedListener((res) => {
+      const data = res.notification.request.content.data as
+        | { contactId?: number; touchType?: string }
+        | undefined;
+      if (!data?.contactId) return;
+      const params = new URLSearchParams();
+      if (data.touchType) params.set("openTouch", String(data.touchType));
+      const qs = params.toString();
+      router.push(`/contact/${data.contactId}${qs ? `?${qs}` : ""}`);
+    });
+    return () => sub.remove();
+  }, []);
 }

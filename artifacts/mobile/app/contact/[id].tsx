@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   View,
   Text,
@@ -83,7 +83,7 @@ function todayISO(offsetDays = 0): string {
 }
 
 export default function ContactDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, openTouch } = useLocalSearchParams<{ id: string; openTouch?: string }>();
   const colors = useColors();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -151,6 +151,14 @@ export default function ContactDetailScreen() {
   const [touchSheet, setTouchSheet] = useState<{ open: boolean; type: TouchType; minutes: string; note: string }>(
     { open: false, type: "phone_call", minutes: "30", note: "" },
   );
+  // Honor `openTouch` deep-link param (from a tapped ritual reminder): open
+  // the touch sheet preselected to the ritual's type.
+  useEffect(() => {
+    if (!openTouch) return;
+    const opt = TOUCH_OPTIONS.find((o) => o.value === openTouch);
+    if (!opt) return;
+    setTouchSheet({ open: true, type: opt.value, minutes: String(opt.defaultMins), note: "" });
+  }, [openTouch]);
   const touchMutation = useMutation({
     mutationFn: () =>
       createTouch({

@@ -147,6 +147,10 @@ router.patch("/rituals/:id", requireAuth, async (req, res) => {
   if (active !== undefined) patch.active = active;
   if (label !== undefined) patch.label = label;
 
+  if (Object.keys(patch).length === 0) {
+    res.json(existing);
+    return;
+  }
   if (
     patch.cadence ||
     patch.intervalDays !== undefined ||

@@ -132,6 +132,10 @@ router.patch("/trips/:id", requireAuth, async (req, res) => {
     res.status(400).json({ error: "endDate must be on or after startDate" });
     return;
   }
+  if (Object.keys(patch).length === 0) {
+    res.json(existing);
+    return;
+  }
   const [updated] = await db.update(trips).set(patch).where(eq(trips.id, id)).returning();
   res.json(updated);
 });
@@ -189,12 +193,16 @@ router.get("/trips/:id/candidates", requireAuth, async (req, res) => {
     if (tripCoords && contactCoords) {
       return haversineMiles(tripCoords, contactCoords) <= trip.radiusMi;
     }
-    const cc = (c.city ?? "").toLowerCase();
-    const cr = (c.region ?? "").toLowerCase();
-    const cy = (c.country ?? "").toLowerCase();
-    if (cc && cc.includes(city)) return true;
-    if (region && cr && cr.includes(region)) return true;
-    if (country && cy && cy.includes(country)) return true;
+    // Token-based fallback: split on non-letters and require an exact word
+    // match to avoid "LA" matching "Atlanta" or "Paris" matching "Parisville".
+    const tokenize = (s: string) =>
+      s.toLowerCase().split(/[^a-z0-9]+/i).filter(Boolean);
+    const cityTokens = new Set(tokenize(c.city ?? ""));
+    const regionTokens = new Set(tokenize(c.region ?? ""));
+    const countryTokens = new Set(tokenize(c.country ?? ""));
+    if (city && cityTokens.has(city)) return true;
+    if (region && regionTokens.has(region)) return true;
+    if (country && countryTokens.has(country)) return true;
     return false;
   });
 

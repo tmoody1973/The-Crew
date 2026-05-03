@@ -203,6 +203,10 @@ router.patch("/contacts/:id", requireAuth, async (req, res) => {
     patch.longitude = geo?.longitude ?? null;
   }
 
+  if (Object.keys(patch).length === 0) {
+    res.json({ ...existing, daysSinceLastHang: driftDays(existing) });
+    return;
+  }
   const [updated] = await db
     .update(contacts)
     .set(patch)
