@@ -353,14 +353,26 @@ export default function CrewScreen() {
         contentContainerStyle={styles.crewsBar}
       >
         <TouchableOpacity
-          style={[styles.crewChip, { borderColor: colors.terracotta }]}
+          style={[
+            styles.crewCreateChip,
+            { backgroundColor: colors.terracotta, borderColor: colors.terracotta },
+          ]}
           onPress={() => router.push("/crew/new")}
-          hitSlop={4}
+          hitSlop={6}
+          testID="crew-create-btn"
         >
-          <Text style={[styles.crewChipText, { color: colors.terracotta }]}>+ CREW</Text>
+          <Text style={[styles.crewCreateChipText, { color: colors.paper }]}>
+            + NEW CREW
+          </Text>
         </TouchableOpacity>
+        {crews.length === 0 ? (
+          <Text style={[styles.crewEmptyHelper, { color: colors.stone }]} numberOfLines={2}>
+            Group close contacts{"\n"}into a crew.
+          </Text>
+        ) : null}
         {crews.map((crew) => {
           const unread = crew.unreadMessageCount ?? 0;
+          const memberCount = crew.members.filter((m) => !m.pausedAt).length;
           return (
             <TouchableOpacity
               key={crew.id}
@@ -372,16 +384,13 @@ export default function CrewScreen() {
               hitSlop={4}
             >
               <Text
-                style={[
-                  styles.crewChipText,
-                  { color: unread > 0 ? colors.paper : colors.stone },
-                ]}
+                style={[styles.crewChipText, { color: colors.paper }]}
                 numberOfLines={1}
               >
                 {crew.name.toUpperCase()}
               </Text>
               <Text style={[styles.crewChipCount, { color: colors.stone }]}>
-                {crew.members.filter((m) => !m.pausedAt).length}
+                · {memberCount}
               </Text>
               {unread > 0 ? (
                 <View style={[styles.crewChipUnread, { backgroundColor: colors.terracotta }]}>
@@ -586,16 +595,36 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     gap: 8,
   },
+  crewCreateChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderWidth: 1,
+  },
+  crewCreateChipText: {
+    fontSize: 12,
+    fontFamily: INTER_SB,
+    letterSpacing: 1.6,
+  },
+  crewEmptyHelper: {
+    fontSize: 11,
+    fontFamily: SERIF,
+    fontStyle: "italic",
+    lineHeight: 14,
+    maxWidth: 160,
+    marginLeft: 4,
+  },
   crewChip: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
     borderWidth: 1,
     gap: 6,
   },
-  crewChipText: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.4, maxWidth: 120 },
-  crewChipCount: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 0.8 },
+  crewChipText: { fontSize: 12, fontFamily: INTER_SB, letterSpacing: 1.2, maxWidth: 140 },
+  crewChipCount: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 0.6 },
   crewChipUnread: {
     minWidth: 16,
     height: 16,
