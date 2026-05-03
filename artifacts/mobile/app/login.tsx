@@ -15,16 +15,9 @@ import { useRouter, Stack } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 
-import * as AppleAuthentication from "expo-apple-authentication";
-
 import { requestPasswordReset } from "@workspace/api-client-react";
 import { useColors } from "@/hooks/useColors";
 import { useAppContext } from "@/context/AppContext";
-import {
-  APPLE_AUTH_AVAILABLE,
-  appleSignIn,
-  useGoogleAuth,
-} from "@/lib/socialAuth";
 import { StatusBar9to41 } from "@/components/StatusBar9to41";
 import { HairlineDivider } from "@/components/HairlineDivider";
 import { DottedDivider } from "@/components/DottedDivider";
@@ -50,9 +43,7 @@ export default function LoginScreen() {
   const colors = useColors();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { signIn, signUp, signInWithGoogleToken, signInWithAppleToken } =
-    useAppContext();
-  const googleAuth = useGoogleAuth();
+  const { signIn, signUp } = useAppContext();
 
   const [mode, setMode] = useState<Mode>("landing");
   // Step 0..2 = thesis cards, step 3 = signup form.
@@ -101,65 +92,6 @@ export default function LoginScreen() {
     } catch {
       // 429 ends up here. Show a soft message; don't reveal anything else.
       setErrors({ form: "Too many requests. Try again in a bit." });
-      safeHaptic("err");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleAppleSignIn = async () => {
-    setErrors({});
-    setSubmitting(true);
-    try {
-      const result = await appleSignIn();
-      if (!result) {
-        setErrors({ form: "Apple sign-in was cancelled." });
-        return;
-      }
-      safeHaptic("ok");
-      await signInWithAppleToken(result.identityToken, result.fullName);
-      router.replace("/(tabs)");
-    } catch (err: unknown) {
-      // The native dialog throws ERR_REQUEST_CANCELED when the user dismisses.
-      const code = (err as { code?: string })?.code;
-      if (code === "ERR_REQUEST_CANCELED") {
-        // Quiet cancel — no error shown.
-        return;
-      }
-      const data = (err as { data?: { code?: string; error?: string } })?.data;
-      if (data?.code === "apple_no_email") {
-        setErrors({
-          form: "Apple didn't share an email. Try again and choose 'Share My Email'.",
-        });
-      } else {
-        setErrors({ form: "Apple sign-in didn't work. Try again." });
-      }
-      safeHaptic("err");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleGoogleSignIn = async () => {
-    setErrors({});
-    if (!googleAuth.configured) {
-      setErrors({
-        form: "Google sign-in isn't configured for this build yet.",
-      });
-      return;
-    }
-    setSubmitting(true);
-    try {
-      const result = await googleAuth.promptAsync();
-      if (!result) {
-        setErrors({ form: "Google sign-in was cancelled." });
-        return;
-      }
-      safeHaptic("ok");
-      await signInWithGoogleToken(result.idToken);
-      router.replace("/(tabs)");
-    } catch {
-      setErrors({ form: "Google sign-in didn't work. Try again." });
       safeHaptic("err");
     } finally {
       setSubmitting(false);
@@ -300,11 +232,7 @@ export default function LoginScreen() {
           {mode === "landing" && (
             <LandingView
               colors={colors}
-              submitting={submitting}
               error={errors.form}
-              googleConfigured={googleAuth.configured}
-              onApple={handleAppleSignIn}
-              onGoogle={handleGoogleSignIn}
               onCreate={() => {
                 setMode("signup");
                 setSignupStep(0);
@@ -410,20 +338,12 @@ export default function LoginScreen() {
 // ── Landing ─────────────────────────────────────────────────────────────────
 function LandingView({
   colors,
-  submitting,
   error,
-  googleConfigured,
-  onApple,
-  onGoogle,
   onCreate,
   onSignin,
 }: {
   colors: ReturnType<typeof useColors>;
-  submitting: boolean;
   error?: string;
-  googleConfigured: boolean;
-  onApple: () => void;
-  onGoogle: () => void;
   onCreate: () => void;
   onSignin: () => void;
 }) {
@@ -459,58 +379,16 @@ function LandingView({
         <DottedDivider />
         <View style={{ height: 24 }} />
 
-        {APPLE_AUTH_AVAILABLE ? (
-          <View style={{ marginBottom: 12 }}>
-            <AppleAuthentication.AppleAuthenticationButton
-              buttonType={
-                AppleAuthentication.AppleAuthenticationButtonType.CONTINUE
-              }
-              buttonStyle={
-                AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
-              }
-              cornerRadius={0}
-              style={styles.appleBtn}
-              onPress={onApple}
-            />
-          </View>
-        ) : null}
-
-        <TouchableOpacity
-          style={[
-            styles.googleBtn,
-            { borderColor: colors.paper, backgroundColor: colors.paper, opacity: googleConfigured ? 1 : 0.6 },
-          ]}
-          onPress={onGoogle}
-          disabled={submitting}
-          testID="login-google"
-        >
-          {submitting ? (
-            <ActivityIndicator color={colors.ink} />
-          ) : (
-            <Text style={[styles.googleBtnText, { color: colors.ink }]}>
-              CONTINUE WITH GOOGLE
-            </Text>
-          )}
-        </TouchableOpacity>
-
         {error ? (
           <Text
             style={[
               styles.errorText,
-              { color: colors.terracotta, marginTop: 10, textAlign: "center" },
+              { color: colors.terracotta, marginBottom: 10, textAlign: "center" },
             ]}
           >
             {error}
           </Text>
         ) : null}
-
-        <View style={{ height: 22 }} />
-        <View style={styles.orRow}>
-          <View style={[styles.orLine, { backgroundColor: colors.ink2 }]} />
-          <Text style={[styles.orLabel, { color: colors.stone }]}>OR</Text>
-          <View style={[styles.orLine, { backgroundColor: colors.ink2 }]} />
-        </View>
-        <View style={{ height: 22 }} />
 
         <TouchableOpacity
           style={[styles.primaryBtn, { borderColor: colors.terracotta, backgroundColor: colors.terracotta }]}
@@ -1010,19 +888,6 @@ const styles = StyleSheet.create({
 
   secondaryBtn: { paddingVertical: 16, alignItems: "center", marginTop: 4 },
   secondaryBtnText: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.6 },
-  appleBtn: { height: 50, width: "100%" },
-  googleBtn: {
-    paddingVertical: 14,
-    borderWidth: 1,
-    alignItems: "center",
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: 10,
-  },
-  googleBtnText: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.8 },
-  orRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  orLine: { flex: 1, height: StyleSheet.hairlineWidth },
-  orLabel: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.6 },
 
   demoBtn: { paddingVertical: 14, alignItems: "center" },
   demoText: { fontSize: 12, fontFamily: SERIF_ITALIC, textAlign: "center" },

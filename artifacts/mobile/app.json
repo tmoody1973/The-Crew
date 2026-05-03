@@ -14,8 +14,7 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": false,
-      "usesAppleSignIn": true
+      "supportsTablet": false
     },
     "android": {},
     "web": {
@@ -31,8 +30,7 @@
       "expo-font",
       "expo-web-browser",
       "expo-audio",
-      "expo-secure-store",
-      "expo-apple-authentication"
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true,

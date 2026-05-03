@@ -57,9 +57,7 @@
   },
   "dependencies": {
     "@expo-google-fonts/eb-garamond": "^0.4.2",
-    "expo-apple-authentication": "~8.0.8",
     "expo-audio": "^1.1.1",
-    "expo-auth-session": "~7.0.11",
     "expo-calendar": "^15.0.8",
     "expo-clipboard": "^8.0.8",
     "expo-contacts": "^15.0.11",

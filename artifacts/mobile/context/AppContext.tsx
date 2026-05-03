@@ -5,8 +5,6 @@ import {
   setAuthTokenGetter,
   login as apiLogin,
   signup as apiSignup,
-  signInWithGoogle as apiSignInWithGoogle,
-  signInWithApple as apiSignInWithApple,
   getMe,
   type AuthUser,
 } from "@workspace/api-client-react";
@@ -55,8 +53,6 @@ interface AppContextValue {
   isProActive: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (name: string, email: string, password: string) => Promise<void>;
-  signInWithGoogleToken: (idToken: string) => Promise<void>;
-  signInWithAppleToken: (idToken: string, name?: string | null) => Promise<void>;
   signOut: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -68,8 +64,6 @@ const AppContext = createContext<AppContextValue>({
   isProActive: false,
   signIn: async () => {},
   signUp: async () => {},
-  signInWithGoogleToken: async () => {},
-  signInWithAppleToken: async () => {},
   signOut: async () => {},
   refreshUser: async () => {},
 });
@@ -125,26 +119,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setUser(result.user);
   }, []);
 
-  const signInWithGoogleToken = useCallback(async (idToken: string) => {
-    const result = await apiSignInWithGoogle({ idToken });
-    tokenRef.current = result.token;
-    await storeSet(TOKEN_KEY, result.token);
-    setUser(result.user);
-  }, []);
-
-  const signInWithAppleToken = useCallback(
-    async (idToken: string, name?: string | null) => {
-      const result = await apiSignInWithApple({
-        idToken,
-        ...(name ? { name } : {}),
-      });
-      tokenRef.current = result.token;
-      await storeSet(TOKEN_KEY, result.token);
-      setUser(result.user);
-    },
-    [],
-  );
-
   const signOut = useCallback(async () => {
     tokenRef.current = null;
     await storeDelete(TOKEN_KEY);
@@ -171,8 +145,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         isProActive: user?.proSubscriptionActive ?? false,
         signIn,
         signUp,
-        signInWithGoogleToken,
-        signInWithAppleToken,
         signOut,
         refreshUser,
       }}
