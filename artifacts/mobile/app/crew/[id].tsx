@@ -722,6 +722,26 @@ export default function CrewDetailScreen() {
               </TouchableOpacity>
             </View>
             <View style={{ height: 6 }} />
+            {activeMembers.length === 0 && pausedMembers.length === 0 ? (
+              <View style={styles.membersEmpty} testID="crew-members-empty">
+                <Text style={[styles.membersEmptyTitle, { color: colors.paper }]}>
+                  Just you so far.
+                </Text>
+                <Text style={[styles.membersEmptyText, { color: colors.stone }]}>
+                  Add a few close contacts to start a host rotation and track who shows up.
+                </Text>
+                <View style={{ height: 14 }} />
+                <TouchableOpacity
+                  style={[styles.membersEmptyBtn, { borderColor: colors.terracotta }]}
+                  onPress={() => setShowAddMember(true)}
+                  testID="crew-members-empty-add"
+                >
+                  <Text style={[styles.membersEmptyBtnText, { color: colors.terracotta }]}>
+                    ADD MEMBERS →
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
             {activeMembers.map((m, idx) => (
               <React.Fragment key={m.id}>
                 {idx > 0 ? <HairlineDivider /> : null}
@@ -1282,6 +1302,32 @@ const styles = StyleSheet.create({
   },
   recapBtnText: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.4 },
   emptyText: { fontSize: 14, fontFamily: SERIF, fontStyle: "italic" },
+  membersEmpty: {
+    paddingVertical: 14,
+    alignItems: "flex-start",
+  },
+  membersEmptyTitle: {
+    fontSize: 18,
+    fontFamily: SERIF,
+    letterSpacing: -0.2,
+  },
+  membersEmptyText: {
+    fontSize: 13,
+    fontFamily: SERIF,
+    fontStyle: "italic",
+    lineHeight: 19,
+    marginTop: 4,
+  },
+  membersEmptyBtn: {
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+  },
+  membersEmptyBtnText: {
+    fontSize: 11,
+    fontFamily: INTER_SB,
+    letterSpacing: 1.6,
+  },
   attendanceSheet: {
     borderTopWidth: 1,
     maxHeight: "60%",
