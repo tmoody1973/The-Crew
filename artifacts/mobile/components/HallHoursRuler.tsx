@@ -6,6 +6,10 @@ import { INTER_SB, INTER_MED, SERIF } from "@/constants/fonts";
 interface HallHoursRulerProps {
   hours: number;
   previousHours?: number;
+  // Portion of `hours` that came from async touches (calls, voice memos, etc.).
+  // When provided, renders as a lighter shade so the ledger reads honestly:
+  // in-person time and async time aren't the same thing, even if both count.
+  asyncHours?: number;
   showLabel?: boolean;
   compact?: boolean;
 }
@@ -23,20 +27,27 @@ function toPct(v: number): DimensionValue {
   return `${((clamped / MAX) * 100).toFixed(2)}%` as DimensionValue;
 }
 
-export function HallHoursRuler({ hours, previousHours, showLabel = true, compact = false }: HallHoursRulerProps) {
+export function HallHoursRuler({ hours, previousHours, asyncHours, showLabel = true, compact = false }: HallHoursRulerProps) {
   const colors = useColors();
   const hasGain = previousHours != null && hours > previousHours;
   const currentStage = THRESHOLDS.filter((t) => hours >= t.hours).pop()?.label ?? "acquaintance";
   const trackHeight = compact ? 14 : 22;
   const tickHeight = compact ? 10 : 14;
+  const asyncShare = asyncHours != null && hours > 0 ? Math.min(asyncHours, hours) : 0;
+  const inPerson = hours - asyncShare;
 
   return (
     <View style={styles.container}>
       {showLabel && (
         <View style={styles.headerRow}>
           <Text style={[styles.hours, { color: colors.paper }]}>
-            {hours}
+            {Math.round(hours * 10) / 10}
             <Text style={[styles.unit, { color: colors.stone }]}> hrs</Text>
+            {asyncShare > 0 ? (
+              <Text style={[styles.unit, { color: colors.stone }]}>
+                {`  · ${Math.round((hours - asyncShare) * 10) / 10}h in person · ${Math.round(asyncShare * 10) / 10}h async`}
+              </Text>
+            ) : null}
           </Text>
           <Text style={[styles.stage, { color: colors.stone }]}>{currentStage.toUpperCase()}</Text>
         </View>
@@ -63,7 +74,27 @@ export function HallHoursRuler({ hours, previousHours, showLabel = true, compact
             ]}
           />
         )}
-        {!hasGain && (
+        {!hasGain && asyncShare > 0 && (
+          <>
+            <View
+              style={[
+                styles.fillRow,
+                { left: 0, width: toPct(inPerson), backgroundColor: colors.terracotta + "AA" },
+              ]}
+            />
+            <View
+              style={[
+                styles.fillRow,
+                {
+                  left: toPct(inPerson),
+                  width: toPct(asyncShare),
+                  backgroundColor: colors.terracotta + "44",
+                },
+              ]}
+            />
+          </>
+        )}
+        {!hasGain && asyncShare === 0 && (
           <View
             style={[
               styles.fillRow,

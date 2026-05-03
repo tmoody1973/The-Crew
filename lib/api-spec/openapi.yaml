@@ -1432,6 +1432,216 @@ paths:
                   - $ref: "#/components/schemas/Prospect"
                   - $ref: "#/components/schemas/PromoteProspectResult"
 
+  /touches:
+    post:
+      operationId: createTouch
+      tags: [touches]
+      summary: Log an async touch (call, voice memo, letter, etc.)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTouchBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Touch"
+  /touches/{id}:
+    delete:
+      operationId: deleteTouch
+      tags: [touches]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204":
+          description: Deleted
+  /contacts/{id}/touches:
+    get:
+      operationId: listContactTouches
+      tags: [touches]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Contact touches
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Touch" }
+
+  /rituals:
+    get:
+      operationId: listRituals
+      tags: [rituals]
+      responses:
+        "200":
+          description: Rituals
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AsyncRitual" }
+    post:
+      operationId: createRitual
+      tags: [rituals]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateAsyncRitualBody" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AsyncRitual" }
+  /rituals/{id}:
+    patch:
+      operationId: updateRitual
+      tags: [rituals]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateAsyncRitualBody" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AsyncRitual" }
+    delete:
+      operationId: deleteRitual
+      tags: [rituals]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204":
+          description: Deleted
+  /contacts/{id}/rituals:
+    get:
+      operationId: listContactRituals
+      tags: [rituals]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Contact rituals
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AsyncRitual" }
+
+  /trips:
+    get:
+      operationId: listTrips
+      tags: [trips]
+      responses:
+        "200":
+          description: Trips
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Trip" }
+    post:
+      operationId: createTrip
+      tags: [trips]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateTripBody" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Trip" }
+  /trips/{id}:
+    patch:
+      operationId: updateTrip
+      tags: [trips]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateTripBody" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Trip" }
+    delete:
+      operationId: deleteTrip
+      tags: [trips]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204":
+          description: Deleted
+  /trips/{id}/candidates:
+    get:
+      operationId: listTripCandidates
+      tags: [trips]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Contacts in destination
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Contact" }
+
+  /inbound-visits:
+    get:
+      operationId: listInboundVisits
+      tags: [inboundVisits]
+      responses:
+        "200":
+          description: Inbound visits
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/InboundVisit" }
+    post:
+      operationId: createInboundVisit
+      tags: [inboundVisits]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateInboundVisitBody" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InboundVisit" }
+  /inbound-visits/{id}:
+    delete:
+      operationId: deleteInboundVisit
+      tags: [inboundVisits]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204":
+          description: Deleted
+
   /integrations/google-contacts/list:
     get:
       operationId: listGoogleContacts
@@ -1645,6 +1855,15 @@ components:
         city:
           type: string
           nullable: true
+        region:
+          type: string
+          nullable: true
+        country:
+          type: string
+          nullable: true
+        timezone:
+          type: string
+          nullable: true
         address:
           type: string
           nullable: true
@@ -1666,8 +1885,14 @@ components:
           type: string
           nullable: true
         totalHallHours:
-          type: integer
+          type: number
+        asyncHallHours:
+          type: number
         lastHangAt:
+          type: string
+          format: date-time
+          nullable: true
+        lastTouchAt:
           type: string
           format: date-time
           nullable: true
@@ -1684,6 +1909,7 @@ components:
         - tier
         - locality
         - totalHallHours
+        - asyncHallHours
         - createdAt
 
     CreateContactBody:
@@ -1709,6 +1935,12 @@ components:
           type: string
           enum: [local, diaspora]
         city:
+          type: string
+        region:
+          type: string
+        country:
+          type: string
+        timezone:
           type: string
         howWeMet:
           type: string
@@ -1746,6 +1978,12 @@ components:
           type: string
           enum: [local, diaspora]
         city:
+          type: string
+        region:
+          type: string
+        country:
+          type: string
+        timezone:
           type: string
         howWeMet:
           type: string
@@ -2934,3 +3172,234 @@ components:
         skipped:
           type: integer
       required: [imported, skipped]
+
+    # ── Touch schemas ────────────────────────────────────────────────────────
+    Touch:
+      type: object
+      properties:
+        id:
+          type: integer
+        contactId:
+          type: integer
+        occurredAt:
+          type: string
+          format: date-time
+        type:
+          type: string
+          enum: [voice_memo, phone_call, video_call, letter, postcard]
+        durationMinutes:
+          type: integer
+        weight:
+          type: number
+        hoursAdded:
+          type: number
+        note:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, contactId, occurredAt, type, durationMinutes, weight, hoursAdded, createdAt]
+
+    CreateTouchBody:
+      type: object
+      properties:
+        contactId:
+          type: integer
+        type:
+          type: string
+          enum: [voice_memo, phone_call, video_call, letter, postcard]
+        durationMinutes:
+          type: integer
+        occurredAt:
+          type: string
+          format: date-time
+        note:
+          type: string
+      required: [contactId, type]
+
+    # ── Async Ritual schemas ─────────────────────────────────────────────────
+    AsyncRitual:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        contactId:
+          type: integer
+        type:
+          type: string
+          enum: [voice_memo, phone_call, video_call, letter, postcard]
+        cadence:
+          type: string
+          enum: [weekly, biweekly, monthly, custom]
+        dayOfWeek:
+          type: integer
+          nullable: true
+        timeOfDay:
+          type: string
+          nullable: true
+        intervalDays:
+          type: integer
+          nullable: true
+        active:
+          type: boolean
+        label:
+          type: string
+          nullable: true
+        nextDueAt:
+          type: string
+          format: date-time
+          nullable: true
+        lastFulfilledAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, userId, contactId, type, cadence, active, createdAt]
+
+    CreateAsyncRitualBody:
+      type: object
+      properties:
+        contactId:
+          type: integer
+        type:
+          type: string
+          enum: [voice_memo, phone_call, video_call, letter, postcard]
+        cadence:
+          type: string
+          enum: [weekly, biweekly, monthly, custom]
+        dayOfWeek:
+          type: integer
+          nullable: true
+        timeOfDay:
+          type: string
+          nullable: true
+        intervalDays:
+          type: integer
+          nullable: true
+        label:
+          type: string
+      required: [contactId, type, cadence]
+
+    UpdateAsyncRitualBody:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [voice_memo, phone_call, video_call, letter, postcard]
+        cadence:
+          type: string
+          enum: [weekly, biweekly, monthly, custom]
+        dayOfWeek:
+          type: integer
+          nullable: true
+        timeOfDay:
+          type: string
+          nullable: true
+        intervalDays:
+          type: integer
+          nullable: true
+        active:
+          type: boolean
+        label:
+          type: string
+
+    # ── Trip schemas ─────────────────────────────────────────────────────────
+    Trip:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        destinationCity:
+          type: string
+        destinationRegion:
+          type: string
+          nullable: true
+        destinationCountry:
+          type: string
+          nullable: true
+        startDate:
+          type: string
+        endDate:
+          type: string
+        notes:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, userId, destinationCity, startDate, endDate, createdAt]
+
+    CreateTripBody:
+      type: object
+      properties:
+        destinationCity:
+          type: string
+        destinationRegion:
+          type: string
+        destinationCountry:
+          type: string
+        startDate:
+          type: string
+        endDate:
+          type: string
+        notes:
+          type: string
+      required: [destinationCity, startDate, endDate]
+
+    UpdateTripBody:
+      type: object
+      properties:
+        destinationCity:
+          type: string
+        destinationRegion:
+          type: string
+        destinationCountry:
+          type: string
+        startDate:
+          type: string
+        endDate:
+          type: string
+        notes:
+          type: string
+
+    # ── Inbound Visit schemas ────────────────────────────────────────────────
+    InboundVisit:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        contactId:
+          type: integer
+        startDate:
+          type: string
+        endDate:
+          type: string
+        note:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, userId, contactId, startDate, endDate, createdAt]
+
+    CreateInboundVisitBody:
+      type: object
+      properties:
+        contactId:
+          type: integer
+        startDate:
+          type: string
+        endDate:
+          type: string
+        note:
+          type: string
+      required: [contactId, startDate, endDate]

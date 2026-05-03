@@ -109,6 +109,9 @@ export const contacts = pgTable("contacts", {
   tier: tierEnum("tier").default("unranked").notNull(),
   locality: localityEnum("locality").default("local").notNull(),
   city: text("city"),
+  region: text("region"),
+  country: text("country"),
+  timezone: text("timezone"),
   address: text("address"),
   howWeMet: text("how_we_met"),
   familyNotes: text("family_notes"),
@@ -116,7 +119,9 @@ export const contacts = pgTable("contacts", {
   notes: text("notes"),
   birthday: date("birthday"),
   totalHallHours: real("total_hall_hours").default(0).notNull(),
+  asyncHallHours: real("async_hall_hours").default(0).notNull(),
   lastHangAt: timestamp("last_hang_at", { withTimezone: true }),
+  lastTouchAt: timestamp("last_touch_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()
     .notNull(),
@@ -126,7 +131,9 @@ export const insertContactSchema = createInsertSchema(contacts).omit({
   id: true,
   createdAt: true,
   totalHallHours: true,
+  asyncHallHours: true,
   lastHangAt: true,
+  lastTouchAt: true,
 });
 export type Contact = typeof contacts.$inferSelect;
 export type InsertContact = z.infer<typeof insertContactSchema>;
@@ -394,3 +401,158 @@ export const insertAudienceContactSchema = createInsertSchema(audienceContacts).
 });
 export type AudienceContact = typeof audienceContacts.$inferSelect;
 export type InsertAudienceContact = z.infer<typeof insertAudienceContactSchema>;
+
+// ── Async Touches ──────────────────────────────────────────────────────────
+// Long-distance friendships need a way to count async contact in the ledger.
+// Each touch type has a documented weight relative to in-person time so that
+// e.g. a 30-min phone call adds fewer Hall Hours than a 30-min coffee.
+export const touchTypeEnum = pgEnum("touch_type", [
+  "voice_memo",
+  "phone_call",
+  "video_call",
+  "letter",
+  "postcard",
+]);
+
+// Authoritative weights — keep in sync with mobile UI labels.
+// In-person = 1.0 by definition (recorded via hangLogs / hangs.recap).
+export const TOUCH_TYPE_WEIGHTS: Record<string, number> = {
+  voice_memo: 0.4,
+  phone_call: 0.5,
+  video_call: 0.6,
+  letter: 0.3,
+  postcard: 0.15,
+};
+
+// Default duration in minutes when the user doesn't specify (letters/postcards
+// don't really have a duration; we still want the ledger entry to count).
+export const TOUCH_TYPE_DEFAULT_MINUTES: Record<string, number> = {
+  voice_memo: 5,
+  phone_call: 30,
+  video_call: 30,
+  letter: 30,
+  postcard: 10,
+};
+
+export const touches = pgTable("touches", {
+  id: serial("id").primaryKey(),
+  contactId: integer("contact_id")
+    .references(() => contacts.id)
+    .notNull(),
+  occurredAt: timestamp("occurred_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+  type: touchTypeEnum("type").notNull(),
+  durationMinutes: integer("duration_minutes").default(30).notNull(),
+  // Stored at insert time so historical entries don't shift if we ever tune
+  // the weight table.
+  weight: real("weight").notNull(),
+  // Effective hours added = (durationMinutes / 60) * weight, persisted for
+  // ledger display so we don't recompute on every render.
+  hoursAdded: real("hours_added").notNull(),
+  note: text("note"),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+export const insertTouchSchema = createInsertSchema(touches).omit({
+  id: true,
+  createdAt: true,
+});
+export type Touch = typeof touches.$inferSelect;
+export type InsertTouch = z.infer<typeof insertTouchSchema>;
+
+// ── Standing Async Rituals ─────────────────────────────────────────────────
+export const ritualCadenceEnum = pgEnum("ritual_cadence", [
+  "weekly",
+  "biweekly",
+  "monthly",
+  "custom",
+]);
+
+export const asyncRituals = pgTable("async_rituals", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id")
+    .references(() => users.id)
+    .notNull(),
+  contactId: integer("contact_id")
+    .references(() => contacts.id)
+    .notNull(),
+  type: touchTypeEnum("type").notNull(),
+  cadence: ritualCadenceEnum("cadence").notNull(),
+  // For weekly/biweekly cadences: 0 (Sun) - 6 (Sat). null for monthly/custom.
+  dayOfWeek: integer("day_of_week"),
+  // 24h "HH:MM" in the contact's timezone.
+  timeOfDay: text("time_of_day"),
+  // For "custom": days between expected touches.
+  intervalDays: integer("interval_days"),
+  active: boolean("active").default(true).notNull(),
+  // The user-facing name. Populated server-side from type+cadence if not set.
+  label: text("label"),
+  // Computed at write time / on each touch.
+  nextDueAt: timestamp("next_due_at", { withTimezone: true }),
+  lastFulfilledAt: timestamp("last_fulfilled_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+export const insertAsyncRitualSchema = createInsertSchema(asyncRituals).omit({
+  id: true,
+  createdAt: true,
+  nextDueAt: true,
+  lastFulfilledAt: true,
+});
+export type AsyncRitual = typeof asyncRituals.$inferSelect;
+export type InsertAsyncRitual = z.infer<typeof insertAsyncRitualSchema>;
+
+// ── Outbound Trips ─────────────────────────────────────────────────────────
+// User declares "I'm going to LA May 12-16"; app surfaces contacts there.
+export const trips = pgTable("trips", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id")
+    .references(() => users.id)
+    .notNull(),
+  destinationCity: text("destination_city").notNull(),
+  destinationRegion: text("destination_region"),
+  destinationCountry: text("destination_country"),
+  startDate: date("start_date").notNull(),
+  endDate: date("end_date").notNull(),
+  notes: text("notes"),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+export const insertTripSchema = createInsertSchema(trips).omit({
+  id: true,
+  createdAt: true,
+});
+export type Trip = typeof trips.$inferSelect;
+export type InsertTrip = z.infer<typeof insertTripSchema>;
+
+// ── Inbound Visits ─────────────────────────────────────────────────────────
+// User notes "Marcus is in town March 4-7"; that contact rises on the home view.
+export const inboundVisits = pgTable("inbound_visits", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id")
+    .references(() => users.id)
+    .notNull(),
+  contactId: integer("contact_id")
+    .references(() => contacts.id)
+    .notNull(),
+  startDate: date("start_date").notNull(),
+  endDate: date("end_date").notNull(),
+  note: text("note"),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+export const insertInboundVisitSchema = createInsertSchema(inboundVisits).omit({
+  id: true,
+  createdAt: true,
+});
+export type InboundVisit = typeof inboundVisits.$inferSelect;
+export type InsertInboundVisit = z.infer<typeof insertInboundVisitSchema>;

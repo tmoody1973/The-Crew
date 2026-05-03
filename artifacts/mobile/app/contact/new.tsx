@@ -96,6 +96,9 @@ export default function NewContactScreen() {
   const [tier, setTier] = useState<TierValue>("unranked");
   const [locality, setLocality] = useState<CreateContactBody["locality"]>("local");
   const [city, setCity] = useState("");
+  const [region, setRegion] = useState("");
+  const [country, setCountry] = useState("");
+  const [timezone, setTimezone] = useState("");
   const [howWeMet, setHowWeMet] = useState("");
   const [familyNotes, setFamilyNotes] = useState("");
   const [obsessionsText, setObsessionsText] = useState("");
@@ -124,6 +127,9 @@ export default function NewContactScreen() {
       tier,
       locality,
       city: city.trim() || undefined,
+      region: region.trim() || undefined,
+      country: country.trim() || undefined,
+      timezone: timezone.trim() || undefined,
       howWeMet: howWeMet.trim() || undefined,
       familyNotes: familyNotes.trim() || undefined,
       obsessions: obsessions.length ? obsessions : undefined,
@@ -212,6 +218,9 @@ export default function NewContactScreen() {
         </View>
 
         <FieldText label="CITY" value={city} onChange={setCity} placeholder="Milwaukee, Chicago…" />
+        <FieldText label="STATE / REGION" value={region} onChange={setRegion} placeholder="WA, NSW, …" />
+        <FieldText label="COUNTRY" value={country} onChange={setCountry} placeholder="USA, JP, …" />
+        <FieldText label="TIMEZONE" value={timezone} onChange={setTimezone} placeholder="America/Los_Angeles" autoCap="none" />
         <FieldText label="HOW WE MET" value={howWeMet} onChange={setHowWeMet} placeholder="The story of how you met" multiline />
         <FieldText label="FAMILY / PARTNER" value={familyNotes} onChange={setFamilyNotes} placeholder="Kids, partner, family info…" multiline />
         <FieldText label="OBSESSIONS" value={obsessionsText} onChange={setObsessionsText} placeholder="jazz, vinyl, civic tech (comma-separated)" />

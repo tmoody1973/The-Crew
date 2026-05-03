@@ -106,6 +106,9 @@ export const ListContactsResponseItem = zod.object({
   tier: zod.enum(["inner_5", "sympathy_15", "affinity_50", "unranked"]),
   locality: zod.enum(["local", "diaspora"]),
   city: zod.string().nullish(),
+  region: zod.string().nullish(),
+  country: zod.string().nullish(),
+  timezone: zod.string().nullish(),
   address: zod.string().nullish(),
   howWeMet: zod.string().nullish(),
   familyNotes: zod.string().nullish(),
@@ -113,7 +116,9 @@ export const ListContactsResponseItem = zod.object({
   notes: zod.string().nullish(),
   birthday: zod.string().nullish(),
   totalHallHours: zod.number(),
+  asyncHallHours: zod.number(),
   lastHangAt: zod.coerce.date().nullish(),
+  lastTouchAt: zod.coerce.date().nullish(),
   daysSinceLastHang: zod.number().nullish(),
   createdAt: zod.coerce.date(),
 });
@@ -134,6 +139,9 @@ export const CreateContactBody = zod.object({
     .optional(),
   locality: zod.enum(["local", "diaspora"]).optional(),
   city: zod.string().optional(),
+  region: zod.string().optional(),
+  country: zod.string().optional(),
+  timezone: zod.string().optional(),
   howWeMet: zod.string().optional(),
   familyNotes: zod.string().optional(),
   obsessions: zod.array(zod.string()).optional(),
@@ -159,6 +167,9 @@ export const GetContactResponse = zod.object({
   tier: zod.enum(["inner_5", "sympathy_15", "affinity_50", "unranked"]),
   locality: zod.enum(["local", "diaspora"]),
   city: zod.string().nullish(),
+  region: zod.string().nullish(),
+  country: zod.string().nullish(),
+  timezone: zod.string().nullish(),
   address: zod.string().nullish(),
   howWeMet: zod.string().nullish(),
   familyNotes: zod.string().nullish(),
@@ -166,7 +177,9 @@ export const GetContactResponse = zod.object({
   notes: zod.string().nullish(),
   birthday: zod.string().nullish(),
   totalHallHours: zod.number(),
+  asyncHallHours: zod.number(),
   lastHangAt: zod.coerce.date().nullish(),
+  lastTouchAt: zod.coerce.date().nullish(),
   daysSinceLastHang: zod.number().nullish(),
   createdAt: zod.coerce.date(),
 });
@@ -189,6 +202,9 @@ export const UpdateContactBody = zod.object({
     .optional(),
   locality: zod.enum(["local", "diaspora"]).optional(),
   city: zod.string().optional(),
+  region: zod.string().optional(),
+  country: zod.string().optional(),
+  timezone: zod.string().optional(),
   howWeMet: zod.string().optional(),
   familyNotes: zod.string().optional(),
   obsessions: zod.array(zod.string()).optional(),
@@ -207,6 +223,9 @@ export const UpdateContactResponse = zod.object({
   tier: zod.enum(["inner_5", "sympathy_15", "affinity_50", "unranked"]),
   locality: zod.enum(["local", "diaspora"]),
   city: zod.string().nullish(),
+  region: zod.string().nullish(),
+  country: zod.string().nullish(),
+  timezone: zod.string().nullish(),
   address: zod.string().nullish(),
   howWeMet: zod.string().nullish(),
   familyNotes: zod.string().nullish(),
@@ -214,7 +233,9 @@ export const UpdateContactResponse = zod.object({
   notes: zod.string().nullish(),
   birthday: zod.string().nullish(),
   totalHallHours: zod.number(),
+  asyncHallHours: zod.number(),
   lastHangAt: zod.coerce.date().nullish(),
+  lastTouchAt: zod.coerce.date().nullish(),
   daysSinceLastHang: zod.number().nullish(),
   createdAt: zod.coerce.date(),
 });
@@ -315,6 +336,9 @@ export const ListHangsResponseItem = zod.object({
         tier: zod.enum(["inner_5", "sympathy_15", "affinity_50", "unranked"]),
         locality: zod.enum(["local", "diaspora"]),
         city: zod.string().nullish(),
+        region: zod.string().nullish(),
+        country: zod.string().nullish(),
+        timezone: zod.string().nullish(),
         address: zod.string().nullish(),
         howWeMet: zod.string().nullish(),
         familyNotes: zod.string().nullish(),
@@ -322,7 +346,9 @@ export const ListHangsResponseItem = zod.object({
         notes: zod.string().nullish(),
         birthday: zod.string().nullish(),
         totalHallHours: zod.number(),
+        asyncHallHours: zod.number(),
         lastHangAt: zod.coerce.date().nullish(),
+        lastTouchAt: zod.coerce.date().nullish(),
         daysSinceLastHang: zod.number().nullish(),
         createdAt: zod.coerce.date(),
       }),
@@ -407,6 +433,9 @@ export const GetHangResponse = zod.object({
         tier: zod.enum(["inner_5", "sympathy_15", "affinity_50", "unranked"]),
         locality: zod.enum(["local", "diaspora"]),
         city: zod.string().nullish(),
+        region: zod.string().nullish(),
+        country: zod.string().nullish(),
+        timezone: zod.string().nullish(),
         address: zod.string().nullish(),
         howWeMet: zod.string().nullish(),
         familyNotes: zod.string().nullish(),
@@ -414,7 +443,9 @@ export const GetHangResponse = zod.object({
         notes: zod.string().nullish(),
         birthday: zod.string().nullish(),
         totalHallHours: zod.number(),
+        asyncHallHours: zod.number(),
         lastHangAt: zod.coerce.date().nullish(),
+        lastTouchAt: zod.coerce.date().nullish(),
         daysSinceLastHang: zod.number().nullish(),
         createdAt: zod.coerce.date(),
       }),
@@ -1146,6 +1177,9 @@ export const PromoteProspectResponse = zod.object({
     tier: zod.enum(["inner_5", "sympathy_15", "affinity_50", "unranked"]),
     locality: zod.enum(["local", "diaspora"]),
     city: zod.string().nullish(),
+    region: zod.string().nullish(),
+    country: zod.string().nullish(),
+    timezone: zod.string().nullish(),
     address: zod.string().nullish(),
     howWeMet: zod.string().nullish(),
     familyNotes: zod.string().nullish(),
@@ -1153,7 +1187,9 @@ export const PromoteProspectResponse = zod.object({
     notes: zod.string().nullish(),
     birthday: zod.string().nullish(),
     totalHallHours: zod.number(),
+    asyncHallHours: zod.number(),
     lastHangAt: zod.coerce.date().nullish(),
+    lastTouchAt: zod.coerce.date().nullish(),
     daysSinceLastHang: zod.number().nullish(),
     createdAt: zod.coerce.date(),
   }),
@@ -1473,6 +1509,9 @@ export const PromoteAudienceContactResponse = zod.union([
       tier: zod.enum(["inner_5", "sympathy_15", "affinity_50", "unranked"]),
       locality: zod.enum(["local", "diaspora"]),
       city: zod.string().nullish(),
+      region: zod.string().nullish(),
+      country: zod.string().nullish(),
+      timezone: zod.string().nullish(),
       address: zod.string().nullish(),
       howWeMet: zod.string().nullish(),
       familyNotes: zod.string().nullish(),
@@ -1480,12 +1519,280 @@ export const PromoteAudienceContactResponse = zod.union([
       notes: zod.string().nullish(),
       birthday: zod.string().nullish(),
       totalHallHours: zod.number(),
+      asyncHallHours: zod.number(),
       lastHangAt: zod.coerce.date().nullish(),
+      lastTouchAt: zod.coerce.date().nullish(),
       daysSinceLastHang: zod.number().nullish(),
       createdAt: zod.coerce.date(),
     }),
   }),
 ]);
+
+/**
+ * @summary Log an async touch (call, voice memo, letter, etc.)
+ */
+export const CreateTouchBody = zod.object({
+  contactId: zod.number(),
+  type: zod.enum([
+    "voice_memo",
+    "phone_call",
+    "video_call",
+    "letter",
+    "postcard",
+  ]),
+  durationMinutes: zod.number().optional(),
+  occurredAt: zod.coerce.date().optional(),
+  note: zod.string().optional(),
+});
+
+export const DeleteTouchParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ListContactTouchesParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ListContactTouchesResponseItem = zod.object({
+  id: zod.number(),
+  contactId: zod.number(),
+  occurredAt: zod.coerce.date(),
+  type: zod.enum([
+    "voice_memo",
+    "phone_call",
+    "video_call",
+    "letter",
+    "postcard",
+  ]),
+  durationMinutes: zod.number(),
+  weight: zod.number(),
+  hoursAdded: zod.number(),
+  note: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+});
+export const ListContactTouchesResponse = zod.array(
+  ListContactTouchesResponseItem,
+);
+
+export const ListRitualsResponseItem = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  contactId: zod.number(),
+  type: zod.enum([
+    "voice_memo",
+    "phone_call",
+    "video_call",
+    "letter",
+    "postcard",
+  ]),
+  cadence: zod.enum(["weekly", "biweekly", "monthly", "custom"]),
+  dayOfWeek: zod.number().nullish(),
+  timeOfDay: zod.string().nullish(),
+  intervalDays: zod.number().nullish(),
+  active: zod.boolean(),
+  label: zod.string().nullish(),
+  nextDueAt: zod.coerce.date().nullish(),
+  lastFulfilledAt: zod.coerce.date().nullish(),
+  createdAt: zod.coerce.date(),
+});
+export const ListRitualsResponse = zod.array(ListRitualsResponseItem);
+
+export const CreateRitualBody = zod.object({
+  contactId: zod.number(),
+  type: zod.enum([
+    "voice_memo",
+    "phone_call",
+    "video_call",
+    "letter",
+    "postcard",
+  ]),
+  cadence: zod.enum(["weekly", "biweekly", "monthly", "custom"]),
+  dayOfWeek: zod.number().nullish(),
+  timeOfDay: zod.string().nullish(),
+  intervalDays: zod.number().nullish(),
+  label: zod.string().optional(),
+});
+
+export const UpdateRitualParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateRitualBody = zod.object({
+  type: zod
+    .enum(["voice_memo", "phone_call", "video_call", "letter", "postcard"])
+    .optional(),
+  cadence: zod.enum(["weekly", "biweekly", "monthly", "custom"]).optional(),
+  dayOfWeek: zod.number().nullish(),
+  timeOfDay: zod.string().nullish(),
+  intervalDays: zod.number().nullish(),
+  active: zod.boolean().optional(),
+  label: zod.string().optional(),
+});
+
+export const UpdateRitualResponse = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  contactId: zod.number(),
+  type: zod.enum([
+    "voice_memo",
+    "phone_call",
+    "video_call",
+    "letter",
+    "postcard",
+  ]),
+  cadence: zod.enum(["weekly", "biweekly", "monthly", "custom"]),
+  dayOfWeek: zod.number().nullish(),
+  timeOfDay: zod.string().nullish(),
+  intervalDays: zod.number().nullish(),
+  active: zod.boolean(),
+  label: zod.string().nullish(),
+  nextDueAt: zod.coerce.date().nullish(),
+  lastFulfilledAt: zod.coerce.date().nullish(),
+  createdAt: zod.coerce.date(),
+});
+
+export const DeleteRitualParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ListContactRitualsParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ListContactRitualsResponseItem = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  contactId: zod.number(),
+  type: zod.enum([
+    "voice_memo",
+    "phone_call",
+    "video_call",
+    "letter",
+    "postcard",
+  ]),
+  cadence: zod.enum(["weekly", "biweekly", "monthly", "custom"]),
+  dayOfWeek: zod.number().nullish(),
+  timeOfDay: zod.string().nullish(),
+  intervalDays: zod.number().nullish(),
+  active: zod.boolean(),
+  label: zod.string().nullish(),
+  nextDueAt: zod.coerce.date().nullish(),
+  lastFulfilledAt: zod.coerce.date().nullish(),
+  createdAt: zod.coerce.date(),
+});
+export const ListContactRitualsResponse = zod.array(
+  ListContactRitualsResponseItem,
+);
+
+export const ListTripsResponseItem = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  destinationCity: zod.string(),
+  destinationRegion: zod.string().nullish(),
+  destinationCountry: zod.string().nullish(),
+  startDate: zod.string(),
+  endDate: zod.string(),
+  notes: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+});
+export const ListTripsResponse = zod.array(ListTripsResponseItem);
+
+export const CreateTripBody = zod.object({
+  destinationCity: zod.string(),
+  destinationRegion: zod.string().optional(),
+  destinationCountry: zod.string().optional(),
+  startDate: zod.string(),
+  endDate: zod.string(),
+  notes: zod.string().optional(),
+});
+
+export const UpdateTripParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateTripBody = zod.object({
+  destinationCity: zod.string().optional(),
+  destinationRegion: zod.string().optional(),
+  destinationCountry: zod.string().optional(),
+  startDate: zod.string().optional(),
+  endDate: zod.string().optional(),
+  notes: zod.string().optional(),
+});
+
+export const UpdateTripResponse = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  destinationCity: zod.string(),
+  destinationRegion: zod.string().nullish(),
+  destinationCountry: zod.string().nullish(),
+  startDate: zod.string(),
+  endDate: zod.string(),
+  notes: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+});
+
+export const DeleteTripParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ListTripCandidatesParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ListTripCandidatesResponseItem = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  name: zod.string(),
+  photoUrl: zod.string().nullish(),
+  phone: zod.string().nullish(),
+  email: zod.string().nullish(),
+  preferredChannel: zod.enum(["sms", "email", "phone", "copy"]).optional(),
+  tier: zod.enum(["inner_5", "sympathy_15", "affinity_50", "unranked"]),
+  locality: zod.enum(["local", "diaspora"]),
+  city: zod.string().nullish(),
+  region: zod.string().nullish(),
+  country: zod.string().nullish(),
+  timezone: zod.string().nullish(),
+  address: zod.string().nullish(),
+  howWeMet: zod.string().nullish(),
+  familyNotes: zod.string().nullish(),
+  obsessions: zod.array(zod.string()).nullish(),
+  notes: zod.string().nullish(),
+  birthday: zod.string().nullish(),
+  totalHallHours: zod.number(),
+  asyncHallHours: zod.number(),
+  lastHangAt: zod.coerce.date().nullish(),
+  lastTouchAt: zod.coerce.date().nullish(),
+  daysSinceLastHang: zod.number().nullish(),
+  createdAt: zod.coerce.date(),
+});
+export const ListTripCandidatesResponse = zod.array(
+  ListTripCandidatesResponseItem,
+);
+
+export const ListInboundVisitsResponseItem = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  contactId: zod.number(),
+  startDate: zod.string(),
+  endDate: zod.string(),
+  note: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+});
+export const ListInboundVisitsResponse = zod.array(
+  ListInboundVisitsResponseItem,
+);
+
+export const CreateInboundVisitBody = zod.object({
+  contactId: zod.number(),
+  startDate: zod.string(),
+  endDate: zod.string(),
+  note: zod.string().optional(),
+});
+
+export const DeleteInboundVisitParams = zod.object({
+  id: zod.coerce.number(),
+});
 
 /**
  * @summary List the user's Google contacts via the People API

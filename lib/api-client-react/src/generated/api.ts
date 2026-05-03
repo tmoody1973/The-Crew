@@ -19,6 +19,7 @@ import type {
 import type {
   ActivateProBody,
   ApiError,
+  AsyncRitual,
   AttachVoiceMemoBody,
   AudienceContact,
   AuthUser,
@@ -26,14 +27,18 @@ import type {
   ConflictResolution,
   ConnectIntegrationBody,
   Contact,
+  CreateAsyncRitualBody,
   CreateBridgeRequestBody,
   CreateContactBody,
   CreateHangBody,
   CreateHangLogBody,
+  CreateInboundVisitBody,
   CreateInvitationBody,
   CreateProspectBody,
   CreateRegularsCheckinBody,
   CreateRegularsPracticeBody,
+  CreateTouchBody,
+  CreateTripBody,
   GenerateInvitesBody,
   GeneratedHangInvite,
   GeneratedInvite,
@@ -54,6 +59,7 @@ import type {
   ImportAudienceResult,
   ImportContactsBody,
   ImportContactsResult,
+  InboundVisit,
   Integration,
   Invitation,
   ListAudienceContactsParams,
@@ -77,6 +83,9 @@ import type {
   SearchVenuesParams,
   SignupBody,
   SuggestVenuesParams,
+  Touch,
+  Trip,
+  UpdateAsyncRitualBody,
   UpdateBridgeRequestBody,
   UpdateContactBody,
   UpdateGrowStateBody,
@@ -85,6 +94,7 @@ import type {
   UpdateMeBody,
   UpdateMessageBody,
   UpdateProspectBody,
+  UpdateTripBody,
   Venue,
   VenueScore,
   VenueSearchResult,
@@ -5611,6 +5621,1240 @@ export const usePromoteAudienceContact = <
   TContext
 > => {
   return useMutation(getPromoteAudienceContactMutationOptions(options));
+};
+
+/**
+ * @summary Log an async touch (call, voice memo, letter, etc.)
+ */
+export const getCreateTouchUrl = () => {
+  return `/api/touches`;
+};
+
+export const createTouch = async (
+  createTouchBody: CreateTouchBody,
+  options?: RequestInit,
+): Promise<Touch> => {
+  return customFetch<Touch>(getCreateTouchUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createTouchBody),
+  });
+};
+
+export const getCreateTouchMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createTouch>>,
+    TError,
+    { data: BodyType<CreateTouchBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createTouch>>,
+  TError,
+  { data: BodyType<CreateTouchBody> },
+  TContext
+> => {
+  const mutationKey = ["createTouch"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createTouch>>,
+    { data: BodyType<CreateTouchBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createTouch(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateTouchMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createTouch>>
+>;
+export type CreateTouchMutationBody = BodyType<CreateTouchBody>;
+export type CreateTouchMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Log an async touch (call, voice memo, letter, etc.)
+ */
+export const useCreateTouch = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createTouch>>,
+    TError,
+    { data: BodyType<CreateTouchBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createTouch>>,
+  TError,
+  { data: BodyType<CreateTouchBody> },
+  TContext
+> => {
+  return useMutation(getCreateTouchMutationOptions(options));
+};
+
+export const getDeleteTouchUrl = (id: number) => {
+  return `/api/touches/${id}`;
+};
+
+export const deleteTouch = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteTouchUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteTouchMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteTouch>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteTouch>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteTouch"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteTouch>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteTouch(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteTouchMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteTouch>>
+>;
+
+export type DeleteTouchMutationError = ErrorType<unknown>;
+
+export const useDeleteTouch = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteTouch>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteTouch>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteTouchMutationOptions(options));
+};
+
+export const getListContactTouchesUrl = (id: number) => {
+  return `/api/contacts/${id}/touches`;
+};
+
+export const listContactTouches = async (
+  id: number,
+  options?: RequestInit,
+): Promise<Touch[]> => {
+  return customFetch<Touch[]>(getListContactTouchesUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListContactTouchesQueryKey = (id: number) => {
+  return [`/api/contacts/${id}/touches`] as const;
+};
+
+export const getListContactTouchesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listContactTouches>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listContactTouches>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListContactTouchesQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listContactTouches>>
+  > = ({ signal }) => listContactTouches(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listContactTouches>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListContactTouchesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listContactTouches>>
+>;
+export type ListContactTouchesQueryError = ErrorType<unknown>;
+
+export function useListContactTouches<
+  TData = Awaited<ReturnType<typeof listContactTouches>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listContactTouches>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListContactTouchesQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getListRitualsUrl = () => {
+  return `/api/rituals`;
+};
+
+export const listRituals = async (
+  options?: RequestInit,
+): Promise<AsyncRitual[]> => {
+  return customFetch<AsyncRitual[]>(getListRitualsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListRitualsQueryKey = () => {
+  return [`/api/rituals`] as const;
+};
+
+export const getListRitualsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listRituals>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listRituals>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListRitualsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listRituals>>> = ({
+    signal,
+  }) => listRituals({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listRituals>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListRitualsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listRituals>>
+>;
+export type ListRitualsQueryError = ErrorType<unknown>;
+
+export function useListRituals<
+  TData = Awaited<ReturnType<typeof listRituals>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listRituals>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListRitualsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getCreateRitualUrl = () => {
+  return `/api/rituals`;
+};
+
+export const createRitual = async (
+  createAsyncRitualBody: CreateAsyncRitualBody,
+  options?: RequestInit,
+): Promise<AsyncRitual> => {
+  return customFetch<AsyncRitual>(getCreateRitualUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createAsyncRitualBody),
+  });
+};
+
+export const getCreateRitualMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createRitual>>,
+    TError,
+    { data: BodyType<CreateAsyncRitualBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createRitual>>,
+  TError,
+  { data: BodyType<CreateAsyncRitualBody> },
+  TContext
+> => {
+  const mutationKey = ["createRitual"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createRitual>>,
+    { data: BodyType<CreateAsyncRitualBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createRitual(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateRitualMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createRitual>>
+>;
+export type CreateRitualMutationBody = BodyType<CreateAsyncRitualBody>;
+export type CreateRitualMutationError = ErrorType<unknown>;
+
+export const useCreateRitual = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createRitual>>,
+    TError,
+    { data: BodyType<CreateAsyncRitualBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createRitual>>,
+  TError,
+  { data: BodyType<CreateAsyncRitualBody> },
+  TContext
+> => {
+  return useMutation(getCreateRitualMutationOptions(options));
+};
+
+export const getUpdateRitualUrl = (id: number) => {
+  return `/api/rituals/${id}`;
+};
+
+export const updateRitual = async (
+  id: number,
+  updateAsyncRitualBody: UpdateAsyncRitualBody,
+  options?: RequestInit,
+): Promise<AsyncRitual> => {
+  return customFetch<AsyncRitual>(getUpdateRitualUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateAsyncRitualBody),
+  });
+};
+
+export const getUpdateRitualMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateRitual>>,
+    TError,
+    { id: number; data: BodyType<UpdateAsyncRitualBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateRitual>>,
+  TError,
+  { id: number; data: BodyType<UpdateAsyncRitualBody> },
+  TContext
+> => {
+  const mutationKey = ["updateRitual"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateRitual>>,
+    { id: number; data: BodyType<UpdateAsyncRitualBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateRitual(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateRitualMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateRitual>>
+>;
+export type UpdateRitualMutationBody = BodyType<UpdateAsyncRitualBody>;
+export type UpdateRitualMutationError = ErrorType<unknown>;
+
+export const useUpdateRitual = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateRitual>>,
+    TError,
+    { id: number; data: BodyType<UpdateAsyncRitualBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateRitual>>,
+  TError,
+  { id: number; data: BodyType<UpdateAsyncRitualBody> },
+  TContext
+> => {
+  return useMutation(getUpdateRitualMutationOptions(options));
+};
+
+export const getDeleteRitualUrl = (id: number) => {
+  return `/api/rituals/${id}`;
+};
+
+export const deleteRitual = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteRitualUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteRitualMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteRitual>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteRitual>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteRitual"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteRitual>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteRitual(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteRitualMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteRitual>>
+>;
+
+export type DeleteRitualMutationError = ErrorType<unknown>;
+
+export const useDeleteRitual = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteRitual>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteRitual>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteRitualMutationOptions(options));
+};
+
+export const getListContactRitualsUrl = (id: number) => {
+  return `/api/contacts/${id}/rituals`;
+};
+
+export const listContactRituals = async (
+  id: number,
+  options?: RequestInit,
+): Promise<AsyncRitual[]> => {
+  return customFetch<AsyncRitual[]>(getListContactRitualsUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListContactRitualsQueryKey = (id: number) => {
+  return [`/api/contacts/${id}/rituals`] as const;
+};
+
+export const getListContactRitualsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listContactRituals>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listContactRituals>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListContactRitualsQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listContactRituals>>
+  > = ({ signal }) => listContactRituals(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listContactRituals>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListContactRitualsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listContactRituals>>
+>;
+export type ListContactRitualsQueryError = ErrorType<unknown>;
+
+export function useListContactRituals<
+  TData = Awaited<ReturnType<typeof listContactRituals>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listContactRituals>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListContactRitualsQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getListTripsUrl = () => {
+  return `/api/trips`;
+};
+
+export const listTrips = async (options?: RequestInit): Promise<Trip[]> => {
+  return customFetch<Trip[]>(getListTripsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListTripsQueryKey = () => {
+  return [`/api/trips`] as const;
+};
+
+export const getListTripsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listTrips>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof listTrips>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListTripsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listTrips>>> = ({
+    signal,
+  }) => listTrips({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listTrips>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListTripsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listTrips>>
+>;
+export type ListTripsQueryError = ErrorType<unknown>;
+
+export function useListTrips<
+  TData = Awaited<ReturnType<typeof listTrips>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof listTrips>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListTripsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getCreateTripUrl = () => {
+  return `/api/trips`;
+};
+
+export const createTrip = async (
+  createTripBody: CreateTripBody,
+  options?: RequestInit,
+): Promise<Trip> => {
+  return customFetch<Trip>(getCreateTripUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createTripBody),
+  });
+};
+
+export const getCreateTripMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createTrip>>,
+    TError,
+    { data: BodyType<CreateTripBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createTrip>>,
+  TError,
+  { data: BodyType<CreateTripBody> },
+  TContext
+> => {
+  const mutationKey = ["createTrip"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createTrip>>,
+    { data: BodyType<CreateTripBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createTrip(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateTripMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createTrip>>
+>;
+export type CreateTripMutationBody = BodyType<CreateTripBody>;
+export type CreateTripMutationError = ErrorType<unknown>;
+
+export const useCreateTrip = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createTrip>>,
+    TError,
+    { data: BodyType<CreateTripBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createTrip>>,
+  TError,
+  { data: BodyType<CreateTripBody> },
+  TContext
+> => {
+  return useMutation(getCreateTripMutationOptions(options));
+};
+
+export const getUpdateTripUrl = (id: number) => {
+  return `/api/trips/${id}`;
+};
+
+export const updateTrip = async (
+  id: number,
+  updateTripBody: UpdateTripBody,
+  options?: RequestInit,
+): Promise<Trip> => {
+  return customFetch<Trip>(getUpdateTripUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateTripBody),
+  });
+};
+
+export const getUpdateTripMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateTrip>>,
+    TError,
+    { id: number; data: BodyType<UpdateTripBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateTrip>>,
+  TError,
+  { id: number; data: BodyType<UpdateTripBody> },
+  TContext
+> => {
+  const mutationKey = ["updateTrip"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateTrip>>,
+    { id: number; data: BodyType<UpdateTripBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateTrip(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateTripMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateTrip>>
+>;
+export type UpdateTripMutationBody = BodyType<UpdateTripBody>;
+export type UpdateTripMutationError = ErrorType<unknown>;
+
+export const useUpdateTrip = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateTrip>>,
+    TError,
+    { id: number; data: BodyType<UpdateTripBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateTrip>>,
+  TError,
+  { id: number; data: BodyType<UpdateTripBody> },
+  TContext
+> => {
+  return useMutation(getUpdateTripMutationOptions(options));
+};
+
+export const getDeleteTripUrl = (id: number) => {
+  return `/api/trips/${id}`;
+};
+
+export const deleteTrip = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteTripUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteTripMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteTrip>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteTrip>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteTrip"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteTrip>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteTrip(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteTripMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteTrip>>
+>;
+
+export type DeleteTripMutationError = ErrorType<unknown>;
+
+export const useDeleteTrip = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteTrip>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteTrip>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteTripMutationOptions(options));
+};
+
+export const getListTripCandidatesUrl = (id: number) => {
+  return `/api/trips/${id}/candidates`;
+};
+
+export const listTripCandidates = async (
+  id: number,
+  options?: RequestInit,
+): Promise<Contact[]> => {
+  return customFetch<Contact[]>(getListTripCandidatesUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListTripCandidatesQueryKey = (id: number) => {
+  return [`/api/trips/${id}/candidates`] as const;
+};
+
+export const getListTripCandidatesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listTripCandidates>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listTripCandidates>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListTripCandidatesQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listTripCandidates>>
+  > = ({ signal }) => listTripCandidates(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listTripCandidates>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListTripCandidatesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listTripCandidates>>
+>;
+export type ListTripCandidatesQueryError = ErrorType<unknown>;
+
+export function useListTripCandidates<
+  TData = Awaited<ReturnType<typeof listTripCandidates>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listTripCandidates>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListTripCandidatesQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getListInboundVisitsUrl = () => {
+  return `/api/inbound-visits`;
+};
+
+export const listInboundVisits = async (
+  options?: RequestInit,
+): Promise<InboundVisit[]> => {
+  return customFetch<InboundVisit[]>(getListInboundVisitsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListInboundVisitsQueryKey = () => {
+  return [`/api/inbound-visits`] as const;
+};
+
+export const getListInboundVisitsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listInboundVisits>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listInboundVisits>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListInboundVisitsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listInboundVisits>>
+  > = ({ signal }) => listInboundVisits({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listInboundVisits>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListInboundVisitsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listInboundVisits>>
+>;
+export type ListInboundVisitsQueryError = ErrorType<unknown>;
+
+export function useListInboundVisits<
+  TData = Awaited<ReturnType<typeof listInboundVisits>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listInboundVisits>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListInboundVisitsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getCreateInboundVisitUrl = () => {
+  return `/api/inbound-visits`;
+};
+
+export const createInboundVisit = async (
+  createInboundVisitBody: CreateInboundVisitBody,
+  options?: RequestInit,
+): Promise<InboundVisit> => {
+  return customFetch<InboundVisit>(getCreateInboundVisitUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createInboundVisitBody),
+  });
+};
+
+export const getCreateInboundVisitMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createInboundVisit>>,
+    TError,
+    { data: BodyType<CreateInboundVisitBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createInboundVisit>>,
+  TError,
+  { data: BodyType<CreateInboundVisitBody> },
+  TContext
+> => {
+  const mutationKey = ["createInboundVisit"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createInboundVisit>>,
+    { data: BodyType<CreateInboundVisitBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createInboundVisit(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateInboundVisitMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createInboundVisit>>
+>;
+export type CreateInboundVisitMutationBody = BodyType<CreateInboundVisitBody>;
+export type CreateInboundVisitMutationError = ErrorType<unknown>;
+
+export const useCreateInboundVisit = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createInboundVisit>>,
+    TError,
+    { data: BodyType<CreateInboundVisitBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createInboundVisit>>,
+  TError,
+  { data: BodyType<CreateInboundVisitBody> },
+  TContext
+> => {
+  return useMutation(getCreateInboundVisitMutationOptions(options));
+};
+
+export const getDeleteInboundVisitUrl = (id: number) => {
+  return `/api/inbound-visits/${id}`;
+};
+
+export const deleteInboundVisit = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteInboundVisitUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteInboundVisitMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteInboundVisit>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteInboundVisit>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteInboundVisit"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteInboundVisit>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteInboundVisit(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteInboundVisitMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteInboundVisit>>
+>;
+
+export type DeleteInboundVisitMutationError = ErrorType<unknown>;
+
+export const useDeleteInboundVisit = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteInboundVisit>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteInboundVisit>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteInboundVisitMutationOptions(options));
 };
 
 /**

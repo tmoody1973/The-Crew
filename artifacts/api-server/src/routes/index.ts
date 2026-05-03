@@ -12,6 +12,10 @@ import storageRouter from "./storage";
 import integrationsRouter from "./integrations";
 import googleOauthRouter from "./googleOauth";
 import growRouter from "./grow";
+import touchesRouter from "./touches";
+import ritualsRouter from "./rituals";
+import tripsRouter from "./trips";
+import inboundVisitsRouter from "./inboundVisits";
 
 const router: IRouter = Router();
 
@@ -28,5 +32,9 @@ router.use(storageRouter);
 router.use(integrationsRouter);
 router.use(googleOauthRouter);
 router.use(growRouter);
+router.use(touchesRouter);
+router.use(ritualsRouter);
+router.use(tripsRouter);
+router.use(inboundVisitsRouter);
 
 export default router;

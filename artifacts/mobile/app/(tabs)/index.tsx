@@ -26,7 +26,14 @@ import { HairlineDivider } from "@/components/HairlineDivider";
 import { DottedDivider } from "@/components/DottedDivider";
 import { Eyebrow } from "@/components/Eyebrow";
 import { SERIF, INTER_SB, INTER_MED } from "@/constants/fonts";
-import { listContacts, importContacts } from "@workspace/api-client-react";
+import {
+  listContacts,
+  importContacts,
+  listRituals,
+  listInboundVisits,
+  type AsyncRitual,
+  type InboundVisit,
+} from "@workspace/api-client-react";
 
 const FILTER_OPTIONS = ["all", "drift", "inner_5", "sympathy_15", "affinity_50"] as const;
 type FilterOption = (typeof FILTER_OPTIONS)[number];
@@ -46,9 +53,32 @@ const TIER_THRESHOLDS: Record<string, number> = {
   unranked: 180,
 };
 
-function isDrifting(c: ContactSummary): boolean {
+// Days of grace for active rituals — softer drift alarm when there's a rhythm
+// already declared. Mirrors `ritualGraceDays` on the server side.
+const RITUAL_GRACE: Record<string, number> = {
+  weekly: 9,
+  biweekly: 17,
+  monthly: 35,
+};
+
+// Drift logic: when a contact has an active ritual, the ritual's cadence
+// (with grace) is the primary signal — drift = ritual is overdue. Without a
+// ritual, fall back to the tier baseline scaled ×2 for diaspora.
+function effectiveThreshold(
+  c: ContactSummary & { locality?: string },
+  rituals: AsyncRitual[],
+): number {
+  const r = rituals.find((x) => x.contactId === c.id && x.active);
+  if (r) {
+    return RITUAL_GRACE[r.cadence] ?? Math.max(7, (r.intervalDays ?? 14) + 2);
+  }
+  const base = TIER_THRESHOLDS[c.tier] ?? 90;
+  return c.locality === "diaspora" ? base * 2 : base;
+}
+
+function isDriftingFor(c: ContactSummary, rituals: AsyncRitual[]): boolean {
   if (c.daysSinceLastHang == null) return false;
-  return c.daysSinceLastHang > (TIER_THRESHOLDS[c.tier] ?? 90);
+  return c.daysSinceLastHang > effectiveThreshold(c, rituals);
 }
 
 export default function CrewScreen() {
@@ -62,6 +92,16 @@ export default function CrewScreen() {
   const { data, isLoading, refetch, isRefetching } = useQuery({
     queryKey: ["contacts"],
     queryFn: () => listContacts(),
+  });
+
+  const { data: rituals } = useQuery({
+    queryKey: ["rituals"],
+    queryFn: () => listRituals(),
+  });
+
+  const { data: inboundVisits } = useQuery({
+    queryKey: ["inbound-visits"],
+    queryFn: () => listInboundVisits(),
   });
 
   const importMutation = useMutation({
@@ -82,10 +122,39 @@ export default function CrewScreen() {
     c.name.toLowerCase().includes(search.toLowerCase()),
   );
 
+  const ritualList = rituals ?? [];
+  const isDrifting = useCallback(
+    (c: ContactSummary) => isDriftingFor(c, ritualList),
+    [ritualList],
+  );
+
   const drifting = useMemo(
     () => filtered.filter(isDrifting).sort((a, b) => (b.daysSinceLastHang ?? 0) - (a.daysSinceLastHang ?? 0)),
-    [filtered],
+    [filtered, isDrifting],
   );
+
+  // ── In-town: contacts with an active inbound visit covering today ────
+  const inTown = useMemo(() => {
+    const visits = inboundVisits ?? [];
+    if (visits.length === 0) return [] as ContactSummary[];
+    const today = new Date().toISOString().slice(0, 10);
+    const activeContactIds = new Set(
+      visits
+        .filter((v: InboundVisit) => v.startDate <= today && today <= v.endDate)
+        .map((v) => v.contactId),
+    );
+    return filtered.filter((c) => activeContactIds.has(c.id));
+  }, [filtered, inboundVisits]);
+
+  // ── Ritual-due: rituals whose nextDueAt has passed ───────────────────
+  const ritualDueIds = useMemo(() => {
+    const now = Date.now();
+    return new Set(
+      ritualList
+        .filter((r) => r.active && r.nextDueAt && new Date(r.nextDueAt).getTime() <= now)
+        .map((r) => r.contactId),
+    );
+  }, [ritualList]);
 
   const sections = useMemo(() => {
     const result: { title: string; data: ContactSummary[] }[] = [];
@@ -105,10 +174,13 @@ export default function CrewScreen() {
       return result;
     }
 
+    if (inTown.length > 0) {
+      result.push({ title: "IN TOWN ◇", data: inTown });
+    }
     if (drifting.length > 0) {
       result.push({ title: "DRIFTING ↑", data: drifting });
     }
-    const others = filtered.filter((c) => !isDrifting(c));
+    const others = filtered.filter((c) => !isDrifting(c) && !inTown.some((x) => x.id === c.id));
     const grouped: Record<string, ContactSummary[]> = {};
     for (const c of [...others].sort((a, b) => a.name.localeCompare(b.name))) {
       const letter = (c.name[0] ?? "?").toUpperCase();
@@ -119,7 +191,7 @@ export default function CrewScreen() {
       result.push({ title: letter, data: grouped[letter] });
     }
     return result;
-  }, [filtered, drifting, filter]);
+  }, [filtered, drifting, filter, inTown, isDrifting]);
 
   const handleAddContact = useCallback(async () => {
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -194,8 +266,8 @@ export default function CrewScreen() {
       />
 
       <View style={styles.shortcutRow}>
-        <TouchableOpacity onPress={() => router.push("/contacts")} hitSlop={8}>
-          <Text style={[styles.shortcut, { color: colors.stone }]}>VIEW DIRECTORY →</Text>
+        <TouchableOpacity onPress={() => router.push("/trips")} hitSlop={8} testID="trips-link">
+          <Text style={[styles.shortcut, { color: colors.stone }]}>TRAVEL →</Text>
         </TouchableOpacity>
         <TouchableOpacity onPress={() => router.push("/drift")} hitSlop={8}>
           <Text style={[styles.shortcut, { color: drifting.length > 0 ? colors.terracotta : colors.stone }]}>
@@ -292,7 +364,7 @@ export default function CrewScreen() {
             <ContactCard
               contact={item}
               onPress={() => router.push(`/contact/${item.id}`)}
-              drifting={isDrifting(item)}
+              drifting={isDrifting(item) || ritualDueIds.has(item.id)}
             />
           )}
           refreshControl={

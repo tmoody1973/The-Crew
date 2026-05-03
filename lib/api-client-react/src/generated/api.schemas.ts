@@ -149,6 +149,9 @@ export interface Contact {
   tier: ContactTier;
   locality: ContactLocality;
   city?: string | null;
+  region?: string | null;
+  country?: string | null;
+  timezone?: string | null;
   address?: string | null;
   howWeMet?: string | null;
   familyNotes?: string | null;
@@ -156,7 +159,9 @@ export interface Contact {
   notes?: string | null;
   birthday?: string | null;
   totalHallHours: number;
+  asyncHallHours: number;
   lastHangAt?: string | null;
+  lastTouchAt?: string | null;
   daysSinceLastHang?: number | null;
   createdAt: string;
 }
@@ -199,6 +204,9 @@ export interface CreateContactBody {
   tier?: CreateContactBodyTier;
   locality?: CreateContactBodyLocality;
   city?: string;
+  region?: string;
+  country?: string;
+  timezone?: string;
   howWeMet?: string;
   familyNotes?: string;
   obsessions?: string[];
@@ -243,6 +251,9 @@ export interface UpdateContactBody {
   tier?: UpdateContactBodyTier;
   locality?: UpdateContactBodyLocality;
   city?: string;
+  region?: string;
+  country?: string;
+  timezone?: string;
   howWeMet?: string;
   familyNotes?: string;
   obsessions?: string[];
@@ -1065,6 +1076,193 @@ export interface ImportAudienceBody {
 export interface ImportAudienceResult {
   imported: number;
   skipped: number;
+}
+
+export type TouchType = (typeof TouchType)[keyof typeof TouchType];
+
+export const TouchType = {
+  voice_memo: "voice_memo",
+  phone_call: "phone_call",
+  video_call: "video_call",
+  letter: "letter",
+  postcard: "postcard",
+} as const;
+
+export interface Touch {
+  id: number;
+  contactId: number;
+  occurredAt: string;
+  type: TouchType;
+  durationMinutes: number;
+  weight: number;
+  hoursAdded: number;
+  note?: string | null;
+  createdAt: string;
+}
+
+export type CreateTouchBodyType =
+  (typeof CreateTouchBodyType)[keyof typeof CreateTouchBodyType];
+
+export const CreateTouchBodyType = {
+  voice_memo: "voice_memo",
+  phone_call: "phone_call",
+  video_call: "video_call",
+  letter: "letter",
+  postcard: "postcard",
+} as const;
+
+export interface CreateTouchBody {
+  contactId: number;
+  type: CreateTouchBodyType;
+  durationMinutes?: number;
+  occurredAt?: string;
+  note?: string;
+}
+
+export type AsyncRitualType =
+  (typeof AsyncRitualType)[keyof typeof AsyncRitualType];
+
+export const AsyncRitualType = {
+  voice_memo: "voice_memo",
+  phone_call: "phone_call",
+  video_call: "video_call",
+  letter: "letter",
+  postcard: "postcard",
+} as const;
+
+export type AsyncRitualCadence =
+  (typeof AsyncRitualCadence)[keyof typeof AsyncRitualCadence];
+
+export const AsyncRitualCadence = {
+  weekly: "weekly",
+  biweekly: "biweekly",
+  monthly: "monthly",
+  custom: "custom",
+} as const;
+
+export interface AsyncRitual {
+  id: number;
+  userId: number;
+  contactId: number;
+  type: AsyncRitualType;
+  cadence: AsyncRitualCadence;
+  dayOfWeek?: number | null;
+  timeOfDay?: string | null;
+  intervalDays?: number | null;
+  active: boolean;
+  label?: string | null;
+  nextDueAt?: string | null;
+  lastFulfilledAt?: string | null;
+  createdAt: string;
+}
+
+export type CreateAsyncRitualBodyType =
+  (typeof CreateAsyncRitualBodyType)[keyof typeof CreateAsyncRitualBodyType];
+
+export const CreateAsyncRitualBodyType = {
+  voice_memo: "voice_memo",
+  phone_call: "phone_call",
+  video_call: "video_call",
+  letter: "letter",
+  postcard: "postcard",
+} as const;
+
+export type CreateAsyncRitualBodyCadence =
+  (typeof CreateAsyncRitualBodyCadence)[keyof typeof CreateAsyncRitualBodyCadence];
+
+export const CreateAsyncRitualBodyCadence = {
+  weekly: "weekly",
+  biweekly: "biweekly",
+  monthly: "monthly",
+  custom: "custom",
+} as const;
+
+export interface CreateAsyncRitualBody {
+  contactId: number;
+  type: CreateAsyncRitualBodyType;
+  cadence: CreateAsyncRitualBodyCadence;
+  dayOfWeek?: number | null;
+  timeOfDay?: string | null;
+  intervalDays?: number | null;
+  label?: string;
+}
+
+export type UpdateAsyncRitualBodyType =
+  (typeof UpdateAsyncRitualBodyType)[keyof typeof UpdateAsyncRitualBodyType];
+
+export const UpdateAsyncRitualBodyType = {
+  voice_memo: "voice_memo",
+  phone_call: "phone_call",
+  video_call: "video_call",
+  letter: "letter",
+  postcard: "postcard",
+} as const;
+
+export type UpdateAsyncRitualBodyCadence =
+  (typeof UpdateAsyncRitualBodyCadence)[keyof typeof UpdateAsyncRitualBodyCadence];
+
+export const UpdateAsyncRitualBodyCadence = {
+  weekly: "weekly",
+  biweekly: "biweekly",
+  monthly: "monthly",
+  custom: "custom",
+} as const;
+
+export interface UpdateAsyncRitualBody {
+  type?: UpdateAsyncRitualBodyType;
+  cadence?: UpdateAsyncRitualBodyCadence;
+  dayOfWeek?: number | null;
+  timeOfDay?: string | null;
+  intervalDays?: number | null;
+  active?: boolean;
+  label?: string;
+}
+
+export interface Trip {
+  id: number;
+  userId: number;
+  destinationCity: string;
+  destinationRegion?: string | null;
+  destinationCountry?: string | null;
+  startDate: string;
+  endDate: string;
+  notes?: string | null;
+  createdAt: string;
+}
+
+export interface CreateTripBody {
+  destinationCity: string;
+  destinationRegion?: string;
+  destinationCountry?: string;
+  startDate: string;
+  endDate: string;
+  notes?: string;
+}
+
+export interface UpdateTripBody {
+  destinationCity?: string;
+  destinationRegion?: string;
+  destinationCountry?: string;
+  startDate?: string;
+  endDate?: string;
+  notes?: string;
+}
+
+export interface InboundVisit {
+  id: number;
+  userId: number;
+  contactId: number;
+  startDate: string;
+  endDate: string;
+  note?: string | null;
+  createdAt: string;
+}
+
+export interface CreateInboundVisitBody {
+  contactId: number;
+  startDate: string;
+  endDate: string;
+  note?: string;
 }
 
 export type SuggestVenuesParams = {

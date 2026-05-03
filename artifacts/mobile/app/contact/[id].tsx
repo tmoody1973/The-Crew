@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import {
   View,
   Text,
@@ -25,7 +25,6 @@ import { MonogramTile } from "@/components/MonogramTile";
 import { HairlineDivider } from "@/components/HairlineDivider";
 import { DottedDivider } from "@/components/DottedDivider";
 import { Eyebrow } from "@/components/Eyebrow";
-import { PrintHeader } from "@/components/PrintHeader";
 import { SERIF, SERIF_ITALIC, INTER_SB, INTER_MED } from "@/constants/fonts";
 import {
   getContact,
@@ -33,7 +32,15 @@ import {
   listContactLogs,
   createBridgeRequest,
   getGrowState,
+  listContactTouches,
+  createTouch,
+  listContactRituals,
+  createRitual,
+  deleteRitual,
+  createInboundVisit,
   type HangLog,
+  type Touch,
+  type AsyncRitual,
 } from "@workspace/api-client-react";
 import { useAppContext } from "@/context/AppContext";
 
@@ -49,6 +56,31 @@ const TIER_LABELS: Record<string, string> = {
   unranked: "UNRANKED",
 };
 
+type TouchType = "voice_memo" | "phone_call" | "video_call" | "letter" | "postcard";
+const TOUCH_OPTIONS: Array<{ value: TouchType; label: string; defaultMins: number }> = [
+  { value: "voice_memo", label: "Voice memo", defaultMins: 5 },
+  { value: "phone_call", label: "Phone call", defaultMins: 30 },
+  { value: "video_call", label: "Video call", defaultMins: 30 },
+  { value: "letter", label: "Letter", defaultMins: 30 },
+  { value: "postcard", label: "Postcard", defaultMins: 10 },
+];
+const TOUCH_LABEL: Record<TouchType, string> = Object.fromEntries(
+  TOUCH_OPTIONS.map((t) => [t.value, t.label]),
+) as Record<TouchType, string>;
+
+type Cadence = "weekly" | "biweekly" | "monthly" | "custom";
+const CADENCE_OPTIONS: Array<{ value: Cadence; label: string }> = [
+  { value: "weekly", label: "Weekly" },
+  { value: "biweekly", label: "Every 2 wks" },
+  { value: "monthly", label: "Monthly" },
+];
+
+function todayISO(offsetDays = 0): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  return d.toISOString().slice(0, 10);
+}
+
 export default function ContactDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const colors = useColors();
@@ -56,6 +88,7 @@ export default function ContactDetailScreen() {
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const { user } = useAppContext();
+  const cid = parseInt(id);
 
   const { data: growState } = useQuery({
     queryKey: ["grow-state"],
@@ -65,7 +98,7 @@ export default function ContactDetailScreen() {
 
   const bridgeMutation = useMutation({
     mutationFn: (city: string) =>
-      createBridgeRequest({ contactId: parseInt(id), city, autoDraft: true }),
+      createBridgeRequest({ contactId: cid, city, autoDraft: true }),
     onSuccess: (b) => {
       queryClient.invalidateQueries({ queryKey: ["bridge-requests"] });
       queryClient.invalidateQueries({ queryKey: ["grow-dashboard"] });
@@ -83,22 +116,100 @@ export default function ContactDetailScreen() {
 
   const { data: contact, isLoading } = useQuery({
     queryKey: ["contact", id],
-    queryFn: () => getContact(parseInt(id)),
+    queryFn: () => getContact(cid),
     enabled: !!id,
   });
 
   const { data: logs } = useQuery({
     queryKey: ["contact-logs", id],
-    queryFn: () => listContactLogs(parseInt(id)),
+    queryFn: () => listContactLogs(cid),
+    enabled: !!id,
+  });
+
+  const { data: touches } = useQuery({
+    queryKey: ["contact-touches", id],
+    queryFn: () => listContactTouches(cid),
+    enabled: !!id,
+  });
+
+  const { data: rituals } = useQuery({
+    queryKey: ["contact-rituals", id],
+    queryFn: () => listContactRituals(cid),
     enabled: !!id,
   });
 
   const deleteMutation = useMutation({
-    mutationFn: () => deleteContact(parseInt(id)),
+    mutationFn: () => deleteContact(cid),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["contacts"] });
       router.back();
     },
+  });
+
+  // ── Touch logging ────────────────────────────────────────────────────────
+  const [touchSheet, setTouchSheet] = useState<{ open: boolean; type: TouchType; minutes: string; note: string }>(
+    { open: false, type: "phone_call", minutes: "30", note: "" },
+  );
+  const touchMutation = useMutation({
+    mutationFn: () =>
+      createTouch({
+        contactId: cid,
+        type: touchSheet.type,
+        durationMinutes: Math.max(1, parseInt(touchSheet.minutes) || 1),
+        note: touchSheet.note.trim() || undefined,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["contact", id] });
+      queryClient.invalidateQueries({ queryKey: ["contact-touches", id] });
+      queryClient.invalidateQueries({ queryKey: ["contact-rituals", id] });
+      queryClient.invalidateQueries({ queryKey: ["contacts"] });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setTouchSheet({ open: false, type: "phone_call", minutes: "30", note: "" });
+    },
+    onError: () => Alert.alert("Could not log touch"),
+  });
+
+  // ── Ritual mgmt ─────────────────────────────────────────────────────────
+  const [ritualSheet, setRitualSheet] = useState<{ open: boolean; type: TouchType; cadence: Cadence }>(
+    { open: false, type: "phone_call", cadence: "weekly" },
+  );
+  const ritualMutation = useMutation({
+    mutationFn: () =>
+      createRitual({
+        contactId: cid,
+        type: ritualSheet.type,
+        cadence: ritualSheet.cadence,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["contact-rituals", id] });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setRitualSheet({ open: false, type: "phone_call", cadence: "weekly" });
+    },
+    onError: () => Alert.alert("Could not create ritual"),
+  });
+  const ritualDeleteMutation = useMutation({
+    mutationFn: (rid: number) => deleteRitual(rid),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["contact-rituals", id] }),
+  });
+
+  // ── Inbound visit ───────────────────────────────────────────────────────
+  const [visitSheet, setVisitSheet] = useState<{ open: boolean; start: string; end: string; note: string }>(
+    { open: false, start: todayISO(), end: todayISO(2), note: "" },
+  );
+  const visitMutation = useMutation({
+    mutationFn: () =>
+      createInboundVisit({
+        contactId: cid,
+        startDate: visitSheet.start,
+        endDate: visitSheet.end,
+        note: visitSheet.note.trim() || undefined,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["inbound-visits"] });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setVisitSheet({ open: false, start: todayISO(), end: todayISO(2), note: "" });
+    },
+    onError: () => Alert.alert("Could not save visit"),
   });
 
   const handleDelete = () => {
@@ -137,6 +248,18 @@ export default function ContactDetailScreen() {
     router.push({ pathname: "/hang/new", params: { contactId: contact?.id } });
   };
 
+  // Build a unified ledger of hangs + touches sorted descending.
+  const ledger = useMemo(() => {
+    type Entry =
+      | { kind: "hang"; date: string; log: HangLog }
+      | { kind: "touch"; date: string; touch: Touch };
+    const items: Entry[] = [];
+    for (const l of logs ?? []) items.push({ kind: "hang", date: l.occurredAt, log: l });
+    for (const t of touches ?? []) items.push({ kind: "touch", date: t.occurredAt, touch: t });
+    items.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    return items;
+  }, [logs, touches]);
+
   if (isLoading || !contact) {
     return (
       <View style={[styles.container, styles.center, { backgroundColor: colors.ink }]}>
@@ -148,6 +271,10 @@ export default function ContactDetailScreen() {
   const lastName = contact.name.split(" ").slice(-1)[0] ?? contact.name;
   const heroTitle = `${contact.name.split(" ")[0]} / ${lastName}.`;
   const daysSince = contact.daysSinceLastHang;
+  const localityChip =
+    contact.locality === "diaspora"
+      ? `DIASPORA${contact.timezone ? ` · ${contact.timezone.split("/").pop()}` : ""}`
+      : "";
 
   return (
     <>
@@ -180,7 +307,7 @@ export default function ContactDetailScreen() {
             <View style={{ flex: 1 }}>
               <Text style={[styles.eyebrowName, { color: colors.stone }]}>
                 {TIER_LABELS[contact.tier] ?? "UNRANKED"}
-                {contact.locality === "diaspora" ? " · DIASPORA" : ""}
+                {localityChip ? ` · ${localityChip}` : ""}
                 {contact.city ? ` · ${contact.city.toUpperCase()}` : ""}
               </Text>
               <Text style={[styles.heroTitle, { color: colors.paper }]}>{heroTitle}</Text>
@@ -193,7 +320,11 @@ export default function ContactDetailScreen() {
         <View style={styles.section}>
           <Eyebrow>HALL HOURS</Eyebrow>
           <View style={{ height: 10 }} />
-          <HallHoursRuler hours={contact.totalHallHours} showLabel />
+          <HallHoursRuler
+            hours={contact.totalHallHours}
+            asyncHours={contact.asyncHallHours}
+            showLabel
+          />
           {daysSince != null && (
             <Text style={[styles.lastHang, { color: colors.stone }]}>
               Last hang · {daysSince} days ago
@@ -228,21 +359,58 @@ export default function ContactDetailScreen() {
           </TouchableOpacity>
         </View>
 
-        {user?.growEnabled && (
-          <View style={[styles.actionRow, { paddingTop: 8 }]}>
-            <TouchableOpacity
-              style={[styles.actionBtn, { borderColor: colors.paper, flex: 1 }]}
-              onPress={handleAskBridge}
-              disabled={bridgeMutation.isPending}
-            >
-              <Text style={[styles.actionLabel, { color: colors.paper }]}>
-                {bridgeMutation.isPending
-                  ? "DRAFTING…"
-                  : `WHO DO YOU KNOW IN ${(growState?.growCity ?? "…").toUpperCase()}? →`}
-              </Text>
+        <View style={[styles.actionRow, { paddingTop: 8 }]}>
+          <TouchableOpacity
+            style={[styles.actionBtn, { borderColor: colors.paper }]}
+            onPress={() => setTouchSheet((s) => ({ ...s, open: true }))}
+            testID="log-touch-btn"
+          >
+            <Text style={[styles.actionLabel, { color: colors.paper }]}>LOG A TOUCH ↘</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.actionBtn, { borderColor: colors.ink2 }]}
+            onPress={() => setVisitSheet((s) => ({ ...s, open: true }))}
+            testID="in-town-btn"
+          >
+            <Text style={[styles.actionLabel, { color: colors.paper }]}>IN TOWN ↗</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Standing rituals */}
+        <View style={styles.section}>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
+            <Eyebrow>STANDING RITUALS</Eyebrow>
+            <TouchableOpacity onPress={() => setRitualSheet((s) => ({ ...s, open: true }))}>
+              <Text style={[styles.headerLink, { color: colors.terracotta }]}>+ NEW</Text>
             </TouchableOpacity>
           </View>
-        )}
+          <View style={{ height: 8 }} />
+          <HairlineDivider />
+          <View style={{ height: 8 }} />
+          {!rituals || rituals.length === 0 ? (
+            <Text style={{ color: colors.stone, fontFamily: SERIF_ITALIC, fontSize: 13 }}>
+              No standing ritual yet. Set a recurring touch and we'll honor the cadence in your drift score.
+            </Text>
+          ) : (
+            rituals.map((r: AsyncRitual) => (
+              <View key={r.id} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 6 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: colors.paper, fontFamily: SERIF, fontSize: 14 }}>
+                    {r.label ?? `${TOUCH_LABEL[r.type as TouchType]} ${r.cadence}`}
+                  </Text>
+                  {r.nextDueAt ? (
+                    <Text style={{ color: colors.stone, fontFamily: SERIF_ITALIC, fontSize: 11, marginTop: 2 }}>
+                      next · {formatLogDate(r.nextDueAt)}
+                    </Text>
+                  ) : null}
+                </View>
+                <TouchableOpacity onPress={() => ritualDeleteMutation.mutate(r.id)}>
+                  <Text style={[styles.headerLink, { color: colors.stone }]}>END</Text>
+                </TouchableOpacity>
+              </View>
+            ))
+          )}
+        </View>
 
         {contact.familyNotes && (
           <Section title="FAMILY">
@@ -270,33 +438,87 @@ export default function ContactDetailScreen() {
           </Section>
         )}
 
-        {logs && logs.length > 0 && (
+        {user?.growEnabled && (
+          <View style={[styles.actionRow, { paddingTop: 8 }]}>
+            <TouchableOpacity
+              style={[styles.actionBtn, { borderColor: colors.paper, flex: 1 }]}
+              onPress={handleAskBridge}
+              disabled={bridgeMutation.isPending}
+            >
+              <Text style={[styles.actionLabel, { color: colors.paper }]}>
+                {bridgeMutation.isPending
+                  ? "DRAFTING…"
+                  : `WHO DO YOU KNOW IN ${(growState?.growCity ?? "…").toUpperCase()}? →`}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {ledger.length > 0 && (
           <View style={{ paddingTop: 22 }}>
             <View style={{ paddingHorizontal: 22 }}>
-              <Eyebrow>HANG HISTORY</Eyebrow>
+              <Eyebrow>HANG & TOUCH LEDGER</Eyebrow>
               <View style={{ height: 8 }} />
               <HairlineDivider />
             </View>
-            {logs.map((log: HangLog) => (
-              <View key={log.id}>
-                <View style={styles.logRow}>
-                  <Text style={[styles.logDate, { color: colors.stone }]}>
-                    {formatLogDate(log.occurredAt)}
-                  </Text>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.logTitle, { color: colors.paper }]}>
-                      {log.placeName || "Hang"}
+            {ledger.map((entry) => (
+              <View key={`${entry.kind}-${entry.kind === "hang" ? entry.log.id : entry.touch.id}`}>
+                {entry.kind === "hang" ? (
+                  <View style={styles.logRow}>
+                    <Text style={[styles.logDate, { color: colors.stone }]}>
+                      {formatLogDate(entry.log.occurredAt)}
                     </Text>
-                    <Text style={[styles.logMeta, { color: colors.stone }]}>
-                      {(log.durationMinutes / 60).toFixed(1)}H
-                    </Text>
-                    {log.activityDescription ? (
-                      <Text style={[styles.logNote, { color: colors.paper }]} numberOfLines={2}>
-                        "{log.activityDescription}"
+                    <View style={{ flex: 1 }}>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                        <Text style={[styles.logTitle, { color: colors.paper }]}>
+                          {entry.log.placeName || "Hang"}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.weightBadge,
+                            { color: colors.terracotta, borderColor: colors.terracotta },
+                          ]}
+                        >
+                          IN PERSON ×1.0
+                        </Text>
+                      </View>
+                      <Text style={[styles.logMeta, { color: colors.stone }]}>
+                        {(entry.log.durationMinutes / 60).toFixed(1)}H
                       </Text>
-                    ) : null}
+                      {entry.log.activityDescription ? (
+                        <Text style={[styles.logNote, { color: colors.paper }]} numberOfLines={2}>
+                          "{entry.log.activityDescription}"
+                        </Text>
+                      ) : null}
+                    </View>
                   </View>
-                </View>
+                ) : (
+                  <View style={styles.logRow}>
+                    <Text style={[styles.logDate, { color: colors.stone }]}>
+                      {formatLogDate(entry.touch.occurredAt)}
+                    </Text>
+                    <View style={{ flex: 1 }}>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                        <Text style={[styles.logTitle, { color: colors.paper }]}>
+                          {TOUCH_LABEL[entry.touch.type as TouchType] ?? entry.touch.type}
+                        </Text>
+                        <Text
+                          style={[styles.weightBadge, { color: colors.stone, borderColor: colors.ink2 }]}
+                        >
+                          ASYNC ×{entry.touch.weight.toFixed(2)}
+                        </Text>
+                      </View>
+                      <Text style={[styles.logMeta, { color: colors.stone }]}>
+                        {entry.touch.durationMinutes}m · +{entry.touch.hoursAdded.toFixed(2)}h
+                      </Text>
+                      {entry.touch.note ? (
+                        <Text style={[styles.logNote, { color: colors.paper }]} numberOfLines={2}>
+                          "{entry.touch.note}"
+                        </Text>
+                      ) : null}
+                    </View>
+                  </View>
+                )}
                 <HairlineDivider />
               </View>
             ))}
@@ -304,6 +526,211 @@ export default function ContactDetailScreen() {
         )}
       </ScrollView>
 
+      {/* ── Touch sheet ─────────────────────────────────────────────────── */}
+      <Modal
+        visible={touchSheet.open}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setTouchSheet((s) => ({ ...s, open: false }))}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={styles.modalBackdrop}
+        >
+          <View style={[styles.modalCard, { backgroundColor: colors.ink, borderColor: colors.ink2 }]}>
+            <Eyebrow>LOG A TOUCH</Eyebrow>
+            <View style={{ height: 12 }} />
+            <View style={styles.pillRow}>
+              {TOUCH_OPTIONS.map((t) => {
+                const active = touchSheet.type === t.value;
+                return (
+                  <TouchableOpacity
+                    key={t.value}
+                    onPress={() =>
+                      setTouchSheet((s) => ({ ...s, type: t.value, minutes: String(t.defaultMins) }))
+                    }
+                    style={[
+                      styles.pill,
+                      { borderColor: active ? colors.terracotta : colors.ink2 },
+                    ]}
+                    testID={`touch-type-${t.value}`}
+                  >
+                    <Text
+                      style={[
+                        styles.pillText,
+                        { color: active ? colors.terracotta : colors.paper },
+                      ]}
+                    >
+                      {t.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            <View style={{ height: 14 }} />
+            <Eyebrow>MINUTES</Eyebrow>
+            <View style={{ height: 4 }} />
+            <TextInput
+              value={touchSheet.minutes}
+              onChangeText={(v) => setTouchSheet((s) => ({ ...s, minutes: v.replace(/[^0-9]/g, "") }))}
+              keyboardType="number-pad"
+              style={[styles.modalInput, { color: colors.paper, borderBottomColor: colors.ink2 }]}
+            />
+            <View style={{ height: 12 }} />
+            <Eyebrow>NOTE (OPTIONAL)</Eyebrow>
+            <View style={{ height: 4 }} />
+            <TextInput
+              value={touchSheet.note}
+              onChangeText={(v) => setTouchSheet((s) => ({ ...s, note: v }))}
+              placeholder="What did you talk about?"
+              placeholderTextColor={colors.stone}
+              style={[styles.modalInput, { color: colors.paper, borderBottomColor: colors.ink2 }]}
+            />
+            <View style={{ height: 18 }} />
+            <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 18 }}>
+              <TouchableOpacity onPress={() => setTouchSheet((s) => ({ ...s, open: false }))}>
+                <Text style={[styles.headerLink, { color: colors.stone }]}>CANCEL</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => touchMutation.mutate()}
+                disabled={touchMutation.isPending}
+                testID="touch-save-btn"
+              >
+                <Text style={[styles.headerLink, { color: colors.terracotta }]}>
+                  {touchMutation.isPending ? "SAVING…" : "LOG →"}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* ── Ritual sheet ───────────────────────────────────────────────── */}
+      <Modal
+        visible={ritualSheet.open}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setRitualSheet((s) => ({ ...s, open: false }))}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={styles.modalBackdrop}
+        >
+          <View style={[styles.modalCard, { backgroundColor: colors.ink, borderColor: colors.ink2 }]}>
+            <Eyebrow>STANDING RITUAL</Eyebrow>
+            <View style={{ height: 8 }} />
+            <Text style={{ color: colors.stone, fontFamily: SERIF_ITALIC, fontSize: 12, lineHeight: 18 }}>
+              Declare a rhythm. We'll quiet the drift alarm as long as you're keeping it.
+            </Text>
+            <View style={{ height: 12 }} />
+            <Eyebrow>TYPE</Eyebrow>
+            <View style={{ height: 6 }} />
+            <View style={styles.pillRow}>
+              {TOUCH_OPTIONS.map((t) => {
+                const active = ritualSheet.type === t.value;
+                return (
+                  <TouchableOpacity
+                    key={t.value}
+                    onPress={() => setRitualSheet((s) => ({ ...s, type: t.value }))}
+                    style={[styles.pill, { borderColor: active ? colors.terracotta : colors.ink2 }]}
+                  >
+                    <Text style={[styles.pillText, { color: active ? colors.terracotta : colors.paper }]}>
+                      {t.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            <View style={{ height: 14 }} />
+            <Eyebrow>CADENCE</Eyebrow>
+            <View style={{ height: 6 }} />
+            <View style={styles.pillRow}>
+              {CADENCE_OPTIONS.map((c) => {
+                const active = ritualSheet.cadence === c.value;
+                return (
+                  <TouchableOpacity
+                    key={c.value}
+                    onPress={() => setRitualSheet((s) => ({ ...s, cadence: c.value }))}
+                    style={[styles.pill, { borderColor: active ? colors.terracotta : colors.ink2 }]}
+                  >
+                    <Text style={[styles.pillText, { color: active ? colors.terracotta : colors.paper }]}>
+                      {c.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            <View style={{ height: 18 }} />
+            <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 18 }}>
+              <TouchableOpacity onPress={() => setRitualSheet((s) => ({ ...s, open: false }))}>
+                <Text style={[styles.headerLink, { color: colors.stone }]}>CANCEL</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => ritualMutation.mutate()} disabled={ritualMutation.isPending}>
+                <Text style={[styles.headerLink, { color: colors.terracotta }]}>
+                  {ritualMutation.isPending ? "SAVING…" : "DECLARE →"}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* ── Visit sheet ────────────────────────────────────────────────── */}
+      <Modal
+        visible={visitSheet.open}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setVisitSheet((s) => ({ ...s, open: false }))}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={styles.modalBackdrop}
+        >
+          <View style={[styles.modalCard, { backgroundColor: colors.ink, borderColor: colors.ink2 }]}>
+            <Eyebrow>{`${contact.name.toUpperCase()} IS IN TOWN`}</Eyebrow>
+            <View style={{ height: 8 }} />
+            <Text style={{ color: colors.stone, fontFamily: SERIF_ITALIC, fontSize: 12 }}>
+              We'll surface them on your home screen for these dates.
+            </Text>
+            <View style={{ height: 12 }} />
+            <Eyebrow>FROM (YYYY-MM-DD)</Eyebrow>
+            <TextInput
+              value={visitSheet.start}
+              onChangeText={(v) => setVisitSheet((s) => ({ ...s, start: v }))}
+              style={[styles.modalInput, { color: colors.paper, borderBottomColor: colors.ink2 }]}
+            />
+            <View style={{ height: 8 }} />
+            <Eyebrow>TO (YYYY-MM-DD)</Eyebrow>
+            <TextInput
+              value={visitSheet.end}
+              onChangeText={(v) => setVisitSheet((s) => ({ ...s, end: v }))}
+              style={[styles.modalInput, { color: colors.paper, borderBottomColor: colors.ink2 }]}
+            />
+            <View style={{ height: 8 }} />
+            <Eyebrow>NOTE</Eyebrow>
+            <TextInput
+              value={visitSheet.note}
+              onChangeText={(v) => setVisitSheet((s) => ({ ...s, note: v }))}
+              placeholder="Free thursday evening?"
+              placeholderTextColor={colors.stone}
+              style={[styles.modalInput, { color: colors.paper, borderBottomColor: colors.ink2 }]}
+            />
+            <View style={{ height: 18 }} />
+            <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 18 }}>
+              <TouchableOpacity onPress={() => setVisitSheet((s) => ({ ...s, open: false }))}>
+                <Text style={[styles.headerLink, { color: colors.stone }]}>CANCEL</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => visitMutation.mutate()} disabled={visitMutation.isPending}>
+                <Text style={[styles.headerLink, { color: colors.terracotta }]}>
+                  {visitMutation.isPending ? "SAVING…" : "PIN →"}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* ── Bridge sheet (existing) ────────────────────────────────────── */}
       <Modal
         visible={bridgeModalOpen}
         transparent
@@ -411,6 +838,23 @@ const styles = StyleSheet.create({
   logTitle: { fontSize: 15, fontFamily: SERIF, letterSpacing: -0.2 },
   logMeta: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.4, marginTop: 2 },
   logNote: { fontSize: 13, fontFamily: SERIF, fontStyle: "italic", marginTop: 6, lineHeight: 19 },
+  weightBadge: {
+    fontSize: 8,
+    fontFamily: INTER_SB,
+    letterSpacing: 1.2,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+  },
+  pillRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  pill: { paddingHorizontal: 12, paddingVertical: 7, borderWidth: 1 },
+  pillText: { fontSize: 11, fontFamily: INTER_SB, letterSpacing: 1.2 },
+  modalInput: {
+    fontSize: 15,
+    fontFamily: SERIF,
+    paddingVertical: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
   modalBackdrop: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.6)",
@@ -423,5 +867,8 @@ const styles = StyleSheet.create({
     maxWidth: 420,
     borderWidth: StyleSheet.hairlineWidth,
     padding: 22,
+    maxHeight: "90%",
   },
 });
+
+void INTER_MED;

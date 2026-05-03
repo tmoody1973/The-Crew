@@ -27,7 +27,7 @@ router.get("/contacts", requireAuth, async (req, res) => {
 
 router.post("/contacts", requireAuth, async (req, res) => {
   const userId = getUserId(req);
-  const { name, photoUrl, phone, email, preferredChannel, tier, locality, city, address, howWeMet, familyNotes, obsessions, notes, birthday } = req.body as {
+  const { name, photoUrl, phone, email, preferredChannel, tier, locality, city, region, country, timezone, address, howWeMet, familyNotes, obsessions, notes, birthday } = req.body as {
     name: string;
     photoUrl?: string;
     phone?: string;
@@ -36,6 +36,9 @@ router.post("/contacts", requireAuth, async (req, res) => {
     tier?: "inner_5" | "sympathy_15" | "affinity_50" | "unranked";
     locality?: "local" | "diaspora";
     city?: string;
+    region?: string;
+    country?: string;
+    timezone?: string;
     address?: string;
     howWeMet?: string;
     familyNotes?: string;
@@ -59,6 +62,9 @@ router.post("/contacts", requireAuth, async (req, res) => {
       tier: tier ?? "unranked",
       locality: locality ?? "local",
       city,
+      region,
+      country,
+      timezone,
       address,
       howWeMet,
       familyNotes,
@@ -138,7 +144,7 @@ router.patch("/contacts/:id", requireAuth, async (req, res) => {
     res.status(404).json({ error: "Contact not found" });
     return;
   }
-  const { name, photoUrl, phone, email, preferredChannel, tier, locality, city, howWeMet, familyNotes, obsessions, notes, birthday } = req.body as Partial<{
+  const body = req.body as Partial<{
     name: string;
     photoUrl: string;
     phone: string;
@@ -147,29 +153,29 @@ router.patch("/contacts/:id", requireAuth, async (req, res) => {
     tier: "inner_5" | "sympathy_15" | "affinity_50" | "unranked";
     locality: "local" | "diaspora";
     city: string;
+    region: string;
+    country: string;
+    timezone: string;
     howWeMet: string;
     familyNotes: string;
     obsessions: string[];
     notes: string;
     birthday: string;
   }>;
+  // Only patch fields the client actually sent; otherwise we'd null-out fields
+  // a partial PATCH didn't intend to change.
+  const patch: Partial<typeof contacts.$inferInsert> = {};
+  for (const k of [
+    "name", "photoUrl", "phone", "email", "preferredChannel", "tier", "locality",
+    "city", "region", "country", "timezone", "howWeMet", "familyNotes", "obsessions", "notes",
+  ] as const) {
+    if (body[k] !== undefined) (patch as Record<string, unknown>)[k] = body[k];
+  }
+  if (body.birthday !== undefined) patch.birthday = body.birthday;
+
   const [updated] = await db
     .update(contacts)
-    .set({
-      name,
-      photoUrl,
-      phone,
-      email,
-      preferredChannel,
-      tier,
-      locality,
-      city,
-      howWeMet,
-      familyNotes,
-      obsessions,
-      notes,
-      birthday: birthday ?? undefined,
-    })
+    .set(patch)
     .where(eq(contacts.id, id))
     .returning();
   res.json({ ...updated, daysSinceLastHang: daysSince(updated.lastHangAt) });
