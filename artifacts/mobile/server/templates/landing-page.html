@@ -336,8 +336,56 @@
         margin: 0;
       }
 
+      .screens {
+        margin: 56px auto 0;
+        max-width: 880px;
+        padding: 0 8px;
+      }
+      .screens-grid {
+        display: flex;
+        flex-direction: column;
+        gap: 36px;
+        align-items: center;
+      }
+      .screen {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+        max-width: 280px;
+        width: 100%;
+      }
+      .screen-image {
+        width: 100%;
+        height: auto;
+        display: block;
+        filter: drop-shadow(0 18px 28px rgba(26, 29, 41, 0.18));
+      }
+      .screen-caption {
+        font-family: var(--serif);
+        font-style: italic;
+        font-size: 15px;
+        color: var(--ink2);
+        text-align: center;
+        margin: 0;
+        line-height: 1.45;
+      }
+
+      @media (min-width: 768px) {
+        .screens-grid {
+          flex-direction: row;
+          align-items: flex-start;
+          justify-content: center;
+          gap: 28px;
+        }
+        .screen {
+          flex: 1;
+          max-width: 260px;
+        }
+      }
+
       .blurb {
-        margin: 48px auto 0;
+        margin: 56px auto 0;
         max-width: 560px;
         text-align: center;
         padding: 0 8px;
@@ -605,6 +653,56 @@
               </p>
             </li>
           </ul>
+        </section>
+
+        <section class="screens" aria-label="Screenshots from the app">
+          <div class="screens-grid">
+            <figure class="screen">
+              <img
+                class="screen-image"
+                src="BASE_URL_PLACEHOLDER/landing/screen-profile.svg"
+                alt="A contact profile in The Crew, showing notes about a friend and the hours you've spent together."
+                loading="lazy"
+                decoding="async"
+                width="300"
+                height="600"
+              />
+              <figcaption class="screen-caption">
+                A page for each person — notes, kids' names, and how many
+                hours you've spent together.
+              </figcaption>
+            </figure>
+            <figure class="screen">
+              <img
+                class="screen-image"
+                src="BASE_URL_PLACEHOLDER/landing/screen-plan.svg"
+                alt="The plan-a-hang screen with a place, time, and three friends selected for one-on-one invites."
+                loading="lazy"
+                decoding="async"
+                width="300"
+                height="600"
+              />
+              <figcaption class="screen-caption">
+                Pick the place, the time, and the people. Each friend gets a
+                private invite — no group thread.
+              </figcaption>
+            </figure>
+            <figure class="screen">
+              <img
+                class="screen-image"
+                src="BASE_URL_PLACEHOLDER/landing/screen-recap.svg"
+                alt="A hang recap with the hours ruler advancing toward the casual-friend milestone."
+                loading="lazy"
+                decoding="async"
+                width="300"
+                height="600"
+              />
+              <figcaption class="screen-caption">
+                Log the time afterward and watch the hours ruler move toward
+                the next milestone.
+              </figcaption>
+            </figure>
+          </div>
         </section>
 
         <section class="blurb">

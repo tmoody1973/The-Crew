@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 600" role="img" aria-label="A contact profile in The Crew, showing Maya Patel with notes and an hours-together total.">
+  <defs>
+    <clipPath id="phone-clip-profile">
+      <rect x="10" y="10" width="280" height="580" rx="36" ry="36"/>
+    </clipPath>
+  </defs>
+
+  <rect x="6" y="6" width="288" height="588" rx="40" ry="40" fill="#1a1d29"/>
+  <rect x="10" y="10" width="280" height="580" rx="36" ry="36" fill="#f4f1e8"/>
+
+  <g clip-path="url(#phone-clip-profile)">
+    <rect x="110" y="14" width="80" height="22" rx="11" fill="#1a1d29"/>
+
+    <text x="30" y="78" font-family="Inter, sans-serif" font-size="10" font-weight="600" letter-spacing="1.4" fill="#b34a2c">PROFILE</text>
+    <text x="270" y="78" text-anchor="end" font-family="Inter, sans-serif" font-size="11" fill="#5a5d6a">Edit</text>
+
+    <circle cx="150" cy="138" r="40" fill="#1a1d29"/>
+    <text x="150" y="146" text-anchor="middle" font-family="EB Garamond, serif" font-size="28" font-weight="600" fill="#f4f1e8">MP</text>
+
+    <text x="150" y="200" text-anchor="middle" font-family="EB Garamond, serif" font-size="22" font-weight="600" fill="#1a1d29">Maya Patel</text>
+    <text x="150" y="220" text-anchor="middle" font-family="EB Garamond, serif" font-style="italic" font-size="13" fill="#5a5d6a">College roommate · Brooklyn</text>
+
+    <line x1="30" y1="248" x2="270" y2="248" stroke="#1a1d29" stroke-opacity="0.12"/>
+
+    <text x="30" y="278" font-family="Inter, sans-serif" font-size="9" font-weight="600" letter-spacing="1.4" fill="#8a8475">HOURS TOGETHER</text>
+    <text x="30" y="306" font-family="EB Garamond, serif" font-size="26" font-weight="600" fill="#1a1d29">42</text>
+    <text x="62" y="306" font-family="EB Garamond, serif" font-style="italic" font-size="13" fill="#5a5d6a">of 50 to casual friend</text>
+
+    <rect x="30" y="318" width="240" height="6" rx="3" fill="#1a1d29" fill-opacity="0.1"/>
+    <rect x="30" y="318" width="201" height="6" rx="3" fill="#b34a2c"/>
+
+    <text x="30" y="358" font-family="Inter, sans-serif" font-size="9" font-weight="600" letter-spacing="1.4" fill="#8a8475">NOTES</text>
+    <text x="30" y="380" font-family="EB Garamond, serif" font-size="13" fill="#3a3d4a">Met freshman year. Allergic to</text>
+    <text x="30" y="398" font-family="EB Garamond, serif" font-size="13" fill="#3a3d4a">peanuts. Daughter Anya, 4.</text>
+    <text x="30" y="416" font-family="EB Garamond, serif" font-size="13" fill="#3a3d4a">Prefers a walk over a bar.</text>
+
+    <text x="30" y="452" font-family="Inter, sans-serif" font-size="9" font-weight="600" letter-spacing="1.4" fill="#8a8475">LAST HUNG OUT</text>
+    <text x="30" y="474" font-family="EB Garamond, serif" font-size="14" fill="#1a1d29">Coffee at Sey · 3 weeks ago</text>
+
+    <rect x="30" y="510" width="240" height="44" rx="2" fill="#b34a2c"/>
+    <text x="150" y="538" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="600" letter-spacing="1.4" fill="#f4f1e8">PLAN A HANG</text>
+  </g>
+</svg>

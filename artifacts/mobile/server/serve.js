@@ -22,6 +22,12 @@ const APP_ICON_PATH = path.resolve(
   "images",
   "icon.png",
 );
+const LANDING_ASSETS_DIR = path.resolve(
+  __dirname,
+  "..",
+  "assets",
+  "landing",
+);
 const basePath = (process.env.BASE_PATH || "/").replace(/\/+$/, "");
 
 const MIME_TYPES = {
@@ -136,6 +142,24 @@ const server = http.createServer((req, res) => {
 
   if (basePath && pathname.startsWith(basePath)) {
     pathname = pathname.slice(basePath.length) || "/";
+  }
+
+  if (pathname.startsWith("/landing/") && pathname.endsWith(".svg")) {
+    const fileName = path.basename(pathname);
+    const filePath = path.join(LANDING_ASSETS_DIR, fileName);
+    if (
+      filePath.startsWith(LANDING_ASSETS_DIR) &&
+      fs.existsSync(filePath) &&
+      !fs.statSync(filePath).isDirectory()
+    ) {
+      const content = fs.readFileSync(filePath);
+      res.writeHead(200, {
+        "content-type": "image/svg+xml; charset=utf-8",
+        "cache-control": "public, max-age=86400",
+      });
+      res.end(content);
+      return;
+    }
   }
 
   if (pathname === "/og-image.png" || pathname === "/app-icon.png") {

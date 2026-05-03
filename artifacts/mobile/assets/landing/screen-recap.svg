@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 600" role="img" aria-label="A hang recap screen for coffee with Maya, with the hours ruler advancing toward the casual-friend milestone.">
+  <defs>
+    <clipPath id="phone-clip-recap">
+      <rect x="10" y="10" width="280" height="580" rx="36" ry="36"/>
+    </clipPath>
+  </defs>
+
+  <rect x="6" y="6" width="288" height="588" rx="40" ry="40" fill="#1a1d29"/>
+  <rect x="10" y="10" width="280" height="580" rx="36" ry="36" fill="#f4f1e8"/>
+
+  <g clip-path="url(#phone-clip-recap)">
+    <rect x="110" y="14" width="80" height="22" rx="11" fill="#1a1d29"/>
+
+    <text x="30" y="78" font-family="Inter, sans-serif" font-size="10" font-weight="600" letter-spacing="1.4" fill="#b34a2c">RECAP</text>
+    <text x="270" y="78" text-anchor="end" font-family="Inter, sans-serif" font-size="11" fill="#5a5d6a">Done</text>
+
+    <text x="30" y="116" font-family="EB Garamond, serif" font-size="22" font-weight="600" fill="#1a1d29">Coffee with Maya</text>
+    <text x="30" y="136" font-family="EB Garamond, serif" font-style="italic" font-size="13" fill="#5a5d6a">Sun, May 3 · Sey Coffee</text>
+
+    <line x1="30" y1="160" x2="270" y2="160" stroke="#1a1d29" stroke-opacity="0.12"/>
+
+    <text x="30" y="186" font-family="Inter, sans-serif" font-size="9" font-weight="600" letter-spacing="1.4" fill="#8a8475">YOU LOGGED</text>
+    <text x="30" y="216" font-family="EB Garamond, serif" font-size="28" font-weight="600" fill="#1a1d29">1h 45m</text>
+    <text x="106" y="216" font-family="EB Garamond, serif" font-style="italic" font-size="13" fill="#5a5d6a">together</text>
+
+    <line x1="30" y1="244" x2="270" y2="244" stroke="#1a1d29" stroke-opacity="0.12"/>
+
+    <text x="30" y="270" font-family="Inter, sans-serif" font-size="9" font-weight="600" letter-spacing="1.4" fill="#8a8475">HOURS WITH MAYA</text>
+    <text x="270" y="270" text-anchor="end" font-family="EB Garamond, serif" font-style="italic" font-size="11" fill="#5a5d6a">43.75 of 200</text>
+
+    <g transform="translate(30, 296)">
+      <line x1="0" y1="14" x2="240" y2="14" stroke="#1a1d29" stroke-opacity="0.18" stroke-width="1"/>
+      <line x1="0" y1="14" x2="52" y2="14" stroke="#b34a2c" stroke-width="3"/>
+
+      <line x1="0" y1="6" x2="0" y2="22" stroke="#1a1d29" stroke-opacity="0.4" stroke-width="1"/>
+      <line x1="60" y1="6" x2="60" y2="22" stroke="#1a1d29" stroke-opacity="0.4" stroke-width="1"/>
+      <line x1="108" y1="6" x2="108" y2="22" stroke="#1a1d29" stroke-opacity="0.4" stroke-width="1"/>
+      <line x1="240" y1="6" x2="240" y2="22" stroke="#1a1d29" stroke-opacity="0.4" stroke-width="1"/>
+
+      <circle cx="52" cy="14" r="5" fill="#b34a2c"/>
+
+      <text x="0" y="42" font-family="Inter, sans-serif" font-size="8" letter-spacing="0.8" fill="#5a5d6a">0</text>
+      <text x="60" y="42" text-anchor="middle" font-family="Inter, sans-serif" font-size="8" font-weight="600" letter-spacing="0.8" fill="#1a1d29">50</text>
+      <text x="108" y="42" text-anchor="middle" font-family="Inter, sans-serif" font-size="8" letter-spacing="0.8" fill="#5a5d6a">90</text>
+      <text x="240" y="42" text-anchor="end" font-family="Inter, sans-serif" font-size="8" letter-spacing="0.8" fill="#5a5d6a">200</text>
+
+      <text x="60" y="58" text-anchor="middle" font-family="EB Garamond, serif" font-style="italic" font-size="10" fill="#5a5d6a">casual</text>
+      <text x="108" y="58" text-anchor="middle" font-family="EB Garamond, serif" font-style="italic" font-size="10" fill="#5a5d6a">friend</text>
+      <text x="240" y="58" text-anchor="end" font-family="EB Garamond, serif" font-style="italic" font-size="10" fill="#5a5d6a">close</text>
+    </g>
+
+    <text x="30" y="402" font-family="EB Garamond, serif" font-size="14" fill="#1a1d29">7 hours to casual friend</text>
+
+    <line x1="30" y1="426" x2="270" y2="426" stroke="#1a1d29" stroke-opacity="0.12"/>
+
+    <text x="30" y="452" font-family="Inter, sans-serif" font-size="9" font-weight="600" letter-spacing="1.4" fill="#8a8475">A NOTE FOR LATER</text>
+    <text x="30" y="474" font-family="EB Garamond, serif" font-size="13" fill="#3a3d4a">Anya started piano. Ask next</text>
+    <text x="30" y="492" font-family="EB Garamond, serif" font-size="13" fill="#3a3d4a">time how it's going.</text>
+
+    <rect x="30" y="520" width="240" height="40" rx="2" fill="none" stroke="#1a1d29" stroke-width="1"/>
+    <text x="150" y="546" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="600" letter-spacing="1.4" fill="#1a1d29">SAVE RECAP</text>
+  </g>
+</svg>
