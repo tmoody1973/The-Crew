@@ -20,7 +20,6 @@ import * as Contacts from "expo-contacts";
 
 import { useColors } from "@/hooks/useColors";
 import { ContactCard, type ContactSummary } from "@/components/ContactCard";
-import { useRitualReminders } from "@/hooks/useRitualReminders";
 import { isDriftingFor } from "@/utils/drift";
 import { StatusBar9to41 } from "@/components/StatusBar9to41";
 import { PrintHeader } from "@/components/PrintHeader";
@@ -94,7 +93,9 @@ export default function CrewScreen() {
     () => new Map(contacts.map((c) => [c.id, { name: c.name, timezone: (c as ContactSummary & { timezone?: string | null }).timezone ?? null }])),
     [contacts],
   );
-  useRitualReminders(ritualList, contactsById);
+  // Reminder scheduling moved to RitualRemindersHost in app/_layout.tsx so
+  // notifications are registered as soon as the user is authenticated, not
+  // only after landing on the home tab.
   const isDrifting = useCallback(
     (c: ContactSummary) => isDriftingFor(c, ritualList),
     [ritualList],

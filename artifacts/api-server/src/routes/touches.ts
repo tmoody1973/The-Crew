@@ -29,6 +29,13 @@ router.post("/touches", requireAuth, async (req, res) => {
     res.status(400).json({ error: "contactId and a valid type are required" });
     return;
   }
+  if (
+    durationMinutes !== undefined &&
+    (!Number.isFinite(durationMinutes) || durationMinutes <= 0 || durationMinutes > 60 * 24)
+  ) {
+    res.status(400).json({ error: "durationMinutes must be a positive number under 1440" });
+    return;
+  }
   // Defense-in-depth: verify contact ownership before mutating ledger.
   const [contact] = await db
     .select()

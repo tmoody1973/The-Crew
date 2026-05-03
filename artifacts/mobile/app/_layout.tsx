@@ -21,6 +21,7 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { RitualRemindersHost } from "@/components/RitualRemindersHost";
 import { AppProvider, useAppContext } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
 import { setBaseUrl } from "@workspace/api-client-react";
@@ -126,6 +127,7 @@ export default function RootLayout() {
               <KeyboardProvider>
                 <StatusBar style="light" />
                 <AuthGate>
+                  <RitualRemindersHost />
                   <RootLayoutNav />
                 </AuthGate>
               </KeyboardProvider>
