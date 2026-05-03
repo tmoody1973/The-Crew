@@ -17,6 +17,7 @@ import ritualsRouter from "./rituals";
 import tripsRouter from "./trips";
 import inboundVisitsRouter from "./inboundVisits";
 import crewsRouter from "./crews";
+import lonelinessCheckinsRouter from "./lonelinessCheckins";
 
 const router: IRouter = Router();
 
@@ -38,5 +39,6 @@ router.use(ritualsRouter);
 router.use(tripsRouter);
 router.use(inboundVisitsRouter);
 router.use(crewsRouter);
+router.use(lonelinessCheckinsRouter);
 
 export default router;

@@ -42,6 +42,8 @@ export const LoginResponse = zod.object({
     proSubscriptionExpiresAt: zod.coerce.date().nullish(),
     growEnabled: zod.boolean().optional(),
     growOnboardedAt: zod.coerce.date().nullish(),
+    lonelinessPromptDisabled: zod.boolean().optional(),
+    lonelinessSnoozedUntil: zod.coerce.date().nullish(),
   }),
 });
 
@@ -57,6 +59,8 @@ export const GetMeResponse = zod.object({
   proSubscriptionExpiresAt: zod.coerce.date().nullish(),
   growEnabled: zod.boolean().optional(),
   growOnboardedAt: zod.coerce.date().nullish(),
+  lonelinessPromptDisabled: zod.boolean().optional(),
+  lonelinessSnoozedUntil: zod.coerce.date().nullish(),
 });
 
 /**
@@ -78,6 +82,8 @@ export const UpdateMeResponse = zod.object({
   proSubscriptionExpiresAt: zod.coerce.date().nullish(),
   growEnabled: zod.boolean().optional(),
   growOnboardedAt: zod.coerce.date().nullish(),
+  lonelinessPromptDisabled: zod.boolean().optional(),
+  lonelinessSnoozedUntil: zod.coerce.date().nullish(),
 });
 
 /**
@@ -2070,6 +2076,44 @@ export const ListTripCandidatesResponseItem = zod.object({
 export const ListTripCandidatesResponse = zod.array(
   ListTripCandidatesResponseItem,
 );
+
+/**
+ * @summary List the user's UCLA-3 check-in history (newest first)
+ */
+export const ListLonelinessCheckinsResponseItem = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  q1Companionship: zod.number(),
+  q2LeftOut: zod.number(),
+  q3Isolated: zod.number(),
+  score: zod.number(),
+  createdAt: zod.coerce.date(),
+});
+export const ListLonelinessCheckinsResponse = zod.array(
+  ListLonelinessCheckinsResponseItem,
+);
+
+/**
+ * @summary Record a new UCLA-3 check-in
+ */
+export const CreateLonelinessCheckinBody = zod.object({
+  q1Companionship: zod.union([zod.literal(1), zod.literal(2), zod.literal(3)]),
+  q2LeftOut: zod.union([zod.literal(1), zod.literal(2), zod.literal(3)]),
+  q3Isolated: zod.union([zod.literal(1), zod.literal(2), zod.literal(3)]),
+});
+
+/**
+ * @summary Update quarterly prompt preferences (snooze, disable)
+ */
+export const UpdateLonelinessPreferencesBody = zod.object({
+  promptDisabled: zod.boolean().optional(),
+  snoozeWeeks: zod.number().optional(),
+});
+
+export const UpdateLonelinessPreferencesResponse = zod.object({
+  promptDisabled: zod.boolean(),
+  snoozedUntil: zod.coerce.date().nullish(),
+});
 
 export const ListInboundVisitsResponseItem = zod.object({
   id: zod.number(),

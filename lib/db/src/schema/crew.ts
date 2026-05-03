@@ -115,6 +115,19 @@ export const users = pgTable("users", {
   growCity: text("grow_city"),
   growInterests: text("grow_interests").array(),
   growOnboardedAt: timestamp("grow_onboarded_at", { withTimezone: true }),
+  // Loneliness baseline (UCLA-3) — quarterly self-measurement. We store
+  // user preferences for the prompt here so the home view can decide whether
+  // to surface the quiet check-in card without an extra round trip.
+  // `lonelinessPromptDisabled`: user has opted out of quarterly prompting
+  // entirely (they can still take a check-in on demand).
+  // `lonelinessSnoozedUntil`: a soft "not now" — suppress the home card until
+  // this date. Cleared automatically once a check-in is recorded.
+  lonelinessPromptDisabled: boolean("loneliness_prompt_disabled")
+    .default(false)
+    .notNull(),
+  lonelinessSnoozedUntil: timestamp("loneliness_snoozed_until", {
+    withTimezone: true,
+  }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()
     .notNull(),
@@ -703,3 +716,44 @@ export const insertInboundVisitSchema = createInsertSchema(inboundVisits).omit({
 });
 export type InboundVisit = typeof inboundVisits.$inferSelect;
 export type InsertInboundVisit = z.infer<typeof insertInboundVisitSchema>;
+
+// ── Loneliness Baseline (UCLA-3) ───────────────────────────────────────────
+// Validated three-item loneliness scale (Hughes et al., 2004), suggested as a
+// quiet quarterly self-measurement so users can see whether the app is moving
+// the only number that matters. Each item is scored 1 (hardly ever) → 3
+// (often). The sum is 3-9; UCLA published bands group 3-5 = lower, 6-7 =
+// moderate, 8-9 = higher loneliness.
+//
+// Notes on tone: this table intentionally has no "streak"-style fields. We
+// store only the raw responses, the computed sum, and the timestamp. The
+// home-view prompt cadence is derived from the most recent createdAt.
+export const lonelinessCheckins = pgTable("loneliness_checkins", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id")
+    .references(() => users.id)
+    .notNull(),
+  // UCLA-3 items, each 1-3:
+  //   q1: How often do you feel that you lack companionship?
+  //   q2: How often do you feel left out?
+  //   q3: How often do you feel isolated from others?
+  q1Companionship: integer("q1_companionship").notNull(),
+  q2LeftOut: integer("q2_left_out").notNull(),
+  q3Isolated: integer("q3_isolated").notNull(),
+  // Stored sum so chart queries don't recompute on every read.
+  score: integer("score").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+export const insertLonelinessCheckinSchema = createInsertSchema(
+  lonelinessCheckins,
+).omit({
+  id: true,
+  createdAt: true,
+  score: true,
+});
+export type LonelinessCheckin = typeof lonelinessCheckins.$inferSelect;
+export type InsertLonelinessCheckin = z.infer<
+  typeof insertLonelinessCheckinSchema
+>;

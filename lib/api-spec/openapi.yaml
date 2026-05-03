@@ -32,6 +32,8 @@ tags:
     description: Per-user integration connection state
   - name: crews
     description: Standing crews — persistent small groups with cadence and host rotation
+  - name: lonelinessCheckins
+    description: UCLA-3 quarterly loneliness baseline check-ins
 paths:
   /healthz:
     get:
@@ -1670,6 +1672,53 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/Contact" }
 
+  /loneliness-checkins:
+    get:
+      operationId: listLonelinessCheckins
+      tags: [lonelinessCheckins]
+      summary: List the user's UCLA-3 check-in history (newest first)
+      responses:
+        "200":
+          description: Loneliness check-ins
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/LonelinessCheckin" }
+    post:
+      operationId: createLonelinessCheckin
+      tags: [lonelinessCheckins]
+      summary: Record a new UCLA-3 check-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateLonelinessCheckinBody" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LonelinessCheckin" }
+  /loneliness-checkins/preferences:
+    post:
+      operationId: updateLonelinessPreferences
+      tags: [lonelinessCheckins]
+      summary: Update quarterly prompt preferences (snooze, disable)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              { $ref: "#/components/schemas/UpdateLonelinessPreferencesBody" }
+      responses:
+        "200":
+          description: Updated preferences
+          content:
+            application/json:
+              schema:
+                { $ref: "#/components/schemas/LonelinessPreferences" }
+
   /inbound-visits:
     get:
       operationId: listInboundVisits
@@ -2051,6 +2100,12 @@ components:
         growEnabled:
           type: boolean
         growOnboardedAt:
+          type: string
+          format: date-time
+          nullable: true
+        lonelinessPromptDisabled:
+          type: boolean
+        lonelinessSnoozedUntil:
           type: string
           format: date-time
           nullable: true
@@ -3858,6 +3913,60 @@ components:
         note:
           type: string
       required: [contactId, startDate, endDate]
+
+    # ── Loneliness baseline (UCLA-3) schemas ────────────────────────────────
+    LonelinessCheckin:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        q1Companionship:
+          type: integer
+        q2LeftOut:
+          type: integer
+        q3Isolated:
+          type: integer
+        score:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, userId, q1Companionship, q2LeftOut, q3Isolated, score, createdAt]
+
+    CreateLonelinessCheckinBody:
+      type: object
+      properties:
+        q1Companionship:
+          type: integer
+          enum: [1, 2, 3]
+        q2LeftOut:
+          type: integer
+          enum: [1, 2, 3]
+        q3Isolated:
+          type: integer
+          enum: [1, 2, 3]
+      required: [q1Companionship, q2LeftOut, q3Isolated]
+
+    UpdateLonelinessPreferencesBody:
+      type: object
+      properties:
+        promptDisabled:
+          type: boolean
+        snoozeWeeks:
+          type: integer
+
+    LonelinessPreferences:
+      type: object
+      properties:
+        promptDisabled:
+          type: boolean
+        snoozedUntil:
+          type: string
+          format: date-time
+          nullable: true
+      required: [promptDisabled]
 
     # ── Standing Crews schemas ──────────────────────────────────────────────
     Crew:

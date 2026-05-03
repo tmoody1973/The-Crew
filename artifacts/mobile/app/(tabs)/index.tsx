@@ -33,10 +33,14 @@ import {
   listRituals,
   listInboundVisits,
   listCrews,
+  listLonelinessCheckins,
+  updateLonelinessPreferences,
   type AsyncRitual,
   type InboundVisit,
   type CrewWithMembers,
 } from "@workspace/api-client-react";
+import { useAppContext } from "@/context/AppContext";
+import { shouldShowQuarterlyPrompt } from "@/utils/loneliness";
 
 const FILTER_OPTIONS = ["all", "drift", "inner_5", "sympathy_15", "affinity_50"] as const;
 type FilterOption = (typeof FILTER_OPTIONS)[number];
@@ -96,6 +100,27 @@ export default function CrewScreen() {
     queryFn: () => listCrews(),
   });
   const crews = (crewsData ?? []) as CrewWithMembers[];
+
+  const { user, refreshUser } = useAppContext();
+  const { data: lonelinessData, isFetched: lonelinessFetched } = useQuery({
+    queryKey: ["loneliness-checkins"],
+    queryFn: () => listLonelinessCheckins(),
+  });
+  const lastCheckinAt = lonelinessData?.[0]?.createdAt ?? null;
+  // Only consider showing the prompt once the check-ins query has resolved at
+  // least once; otherwise users with a recent check-in would see a brief
+  // false-positive flash of the card on cold load.
+  const showLonelinessPrompt =
+    lonelinessFetched &&
+    shouldShowQuarterlyPrompt({
+      promptDisabled: user?.lonelinessPromptDisabled,
+      snoozedUntil: user?.lonelinessSnoozedUntil ?? null,
+      lastCheckinAt,
+    });
+  const snoozeLoneliness = useMutation({
+    mutationFn: () => updateLonelinessPreferences({ snoozeWeeks: 4 }),
+    onSuccess: () => refreshUser(),
+  });
 
   const importMutation = useMutation({
     mutationFn: (body: Parameters<typeof importContacts>[0]) => importContacts(body),
@@ -268,6 +293,45 @@ export default function CrewScreen() {
           </TouchableOpacity>
         }
       />
+
+      {showLonelinessPrompt ? (
+        <View
+          style={[styles.lonelinessCard, { borderColor: colors.ink2 }]}
+          testID="loneliness-prompt-card"
+        >
+          <Text style={[styles.lonelinessEyebrow, { color: colors.stone }]}>
+            QUARTERLY · UCLA-3
+          </Text>
+          <Text style={[styles.lonelinessTitle, { color: colors.paper }]}>
+            A quiet check on your baseline.
+          </Text>
+          <Text style={[styles.lonelinessBody, { color: colors.stone }]}>
+            Three short questions, about a minute. Helps you notice the trend
+            over time. No pressure.
+          </Text>
+          <View style={styles.lonelinessActions}>
+            <TouchableOpacity
+              onPress={() => router.push("/loneliness/checkin")}
+              hitSlop={6}
+              testID="loneliness-prompt-take"
+            >
+              <Text style={[styles.lonelinessPrimary, { color: colors.terracotta }]}>
+                TAKE IT →
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => snoozeLoneliness.mutate()}
+              hitSlop={6}
+              disabled={snoozeLoneliness.isPending}
+              testID="loneliness-prompt-snooze"
+            >
+              <Text style={[styles.lonelinessSecondary, { color: colors.stone }]}>
+                SNOOZE 4W
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : null}
 
       <View style={styles.shortcutRow}>
         <TouchableOpacity onPress={() => router.push("/trips")} hitSlop={8} testID="trips-link">
@@ -446,6 +510,47 @@ const styles = StyleSheet.create({
   sortText: { fontSize: 10, fontFamily: INTER_SB, letterSpacing: 1.8 },
   sortSep: { fontSize: 14, paddingHorizontal: 2 },
   sortRule: { height: 1, marginTop: 4, width: "100%" },
+  lonelinessCard: {
+    marginHorizontal: 22,
+    marginTop: 6,
+    marginBottom: 10,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  lonelinessEyebrow: {
+    fontSize: 10,
+    fontFamily: INTER_SB,
+    letterSpacing: 1.6,
+  },
+  lonelinessTitle: {
+    fontSize: 18,
+    fontFamily: SERIF,
+    letterSpacing: -0.2,
+    marginTop: 6,
+  },
+  lonelinessBody: {
+    fontSize: 13,
+    fontFamily: SERIF,
+    lineHeight: 19,
+    marginTop: 6,
+  },
+  lonelinessActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 14,
+  },
+  lonelinessPrimary: {
+    fontSize: 11,
+    fontFamily: INTER_SB,
+    letterSpacing: 1.6,
+  },
+  lonelinessSecondary: {
+    fontSize: 11,
+    fontFamily: INTER_SB,
+    letterSpacing: 1.6,
+  },
   shortcutRow: {
     flexDirection: "row",
     justifyContent: "space-between",

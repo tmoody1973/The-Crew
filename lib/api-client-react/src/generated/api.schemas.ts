@@ -35,6 +35,8 @@ export interface AuthUser {
   proSubscriptionExpiresAt?: string | null;
   growEnabled?: boolean;
   growOnboardedAt?: string | null;
+  lonelinessPromptDisabled?: boolean;
+  lonelinessSnoozedUntil?: string | null;
 }
 
 export interface LoginResponse {
@@ -1410,6 +1412,59 @@ export interface CreateInboundVisitBody {
   startDate: string;
   endDate: string;
   note?: string;
+}
+
+export interface LonelinessCheckin {
+  id: number;
+  userId: number;
+  q1Companionship: number;
+  q2LeftOut: number;
+  q3Isolated: number;
+  score: number;
+  createdAt: string;
+}
+
+export type CreateLonelinessCheckinBodyQ1Companionship =
+  (typeof CreateLonelinessCheckinBodyQ1Companionship)[keyof typeof CreateLonelinessCheckinBodyQ1Companionship];
+
+export const CreateLonelinessCheckinBodyQ1Companionship = {
+  NUMBER_1: 1,
+  NUMBER_2: 2,
+  NUMBER_3: 3,
+} as const;
+
+export type CreateLonelinessCheckinBodyQ2LeftOut =
+  (typeof CreateLonelinessCheckinBodyQ2LeftOut)[keyof typeof CreateLonelinessCheckinBodyQ2LeftOut];
+
+export const CreateLonelinessCheckinBodyQ2LeftOut = {
+  NUMBER_1: 1,
+  NUMBER_2: 2,
+  NUMBER_3: 3,
+} as const;
+
+export type CreateLonelinessCheckinBodyQ3Isolated =
+  (typeof CreateLonelinessCheckinBodyQ3Isolated)[keyof typeof CreateLonelinessCheckinBodyQ3Isolated];
+
+export const CreateLonelinessCheckinBodyQ3Isolated = {
+  NUMBER_1: 1,
+  NUMBER_2: 2,
+  NUMBER_3: 3,
+} as const;
+
+export interface CreateLonelinessCheckinBody {
+  q1Companionship: CreateLonelinessCheckinBodyQ1Companionship;
+  q2LeftOut: CreateLonelinessCheckinBodyQ2LeftOut;
+  q3Isolated: CreateLonelinessCheckinBodyQ3Isolated;
+}
+
+export interface UpdateLonelinessPreferencesBody {
+  promptDisabled?: boolean;
+  snoozeWeeks?: number;
+}
+
+export interface LonelinessPreferences {
+  promptDisabled: boolean;
+  snoozedUntil?: string | null;
 }
 
 export type CrewCadence = (typeof CrewCadence)[keyof typeof CrewCadence];

@@ -39,6 +39,7 @@ import type {
   CreateHangLogBody,
   CreateInboundVisitBody,
   CreateInvitationBody,
+  CreateLonelinessCheckinBody,
   CreateProspectBody,
   CreateRegularsCheckinBody,
   CreateRegularsPracticeBody,
@@ -74,6 +75,8 @@ import type {
   ListAudienceContactsParams,
   LoginBody,
   LoginResponse,
+  LonelinessCheckin,
+  LonelinessPreferences,
   NextCrewSession,
   ProStatus,
   PromoteAudienceContactBody,
@@ -107,6 +110,7 @@ import type {
   UpdateGrowStateBody,
   UpdateHangBody,
   UpdateInvitationBody,
+  UpdateLonelinessPreferencesBody,
   UpdateMeBody,
   UpdateMessageBody,
   UpdateProspectBody,
@@ -6820,6 +6824,259 @@ export function useListTripCandidates<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary List the user's UCLA-3 check-in history (newest first)
+ */
+export const getListLonelinessCheckinsUrl = () => {
+  return `/api/loneliness-checkins`;
+};
+
+export const listLonelinessCheckins = async (
+  options?: RequestInit,
+): Promise<LonelinessCheckin[]> => {
+  return customFetch<LonelinessCheckin[]>(getListLonelinessCheckinsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListLonelinessCheckinsQueryKey = () => {
+  return [`/api/loneliness-checkins`] as const;
+};
+
+export const getListLonelinessCheckinsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listLonelinessCheckins>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listLonelinessCheckins>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListLonelinessCheckinsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listLonelinessCheckins>>
+  > = ({ signal }) => listLonelinessCheckins({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listLonelinessCheckins>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListLonelinessCheckinsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listLonelinessCheckins>>
+>;
+export type ListLonelinessCheckinsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List the user's UCLA-3 check-in history (newest first)
+ */
+
+export function useListLonelinessCheckins<
+  TData = Awaited<ReturnType<typeof listLonelinessCheckins>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listLonelinessCheckins>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListLonelinessCheckinsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Record a new UCLA-3 check-in
+ */
+export const getCreateLonelinessCheckinUrl = () => {
+  return `/api/loneliness-checkins`;
+};
+
+export const createLonelinessCheckin = async (
+  createLonelinessCheckinBody: CreateLonelinessCheckinBody,
+  options?: RequestInit,
+): Promise<LonelinessCheckin> => {
+  return customFetch<LonelinessCheckin>(getCreateLonelinessCheckinUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createLonelinessCheckinBody),
+  });
+};
+
+export const getCreateLonelinessCheckinMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createLonelinessCheckin>>,
+    TError,
+    { data: BodyType<CreateLonelinessCheckinBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createLonelinessCheckin>>,
+  TError,
+  { data: BodyType<CreateLonelinessCheckinBody> },
+  TContext
+> => {
+  const mutationKey = ["createLonelinessCheckin"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createLonelinessCheckin>>,
+    { data: BodyType<CreateLonelinessCheckinBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createLonelinessCheckin(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateLonelinessCheckinMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createLonelinessCheckin>>
+>;
+export type CreateLonelinessCheckinMutationBody =
+  BodyType<CreateLonelinessCheckinBody>;
+export type CreateLonelinessCheckinMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Record a new UCLA-3 check-in
+ */
+export const useCreateLonelinessCheckin = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createLonelinessCheckin>>,
+    TError,
+    { data: BodyType<CreateLonelinessCheckinBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createLonelinessCheckin>>,
+  TError,
+  { data: BodyType<CreateLonelinessCheckinBody> },
+  TContext
+> => {
+  return useMutation(getCreateLonelinessCheckinMutationOptions(options));
+};
+
+/**
+ * @summary Update quarterly prompt preferences (snooze, disable)
+ */
+export const getUpdateLonelinessPreferencesUrl = () => {
+  return `/api/loneliness-checkins/preferences`;
+};
+
+export const updateLonelinessPreferences = async (
+  updateLonelinessPreferencesBody: UpdateLonelinessPreferencesBody,
+  options?: RequestInit,
+): Promise<LonelinessPreferences> => {
+  return customFetch<LonelinessPreferences>(
+    getUpdateLonelinessPreferencesUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(updateLonelinessPreferencesBody),
+    },
+  );
+};
+
+export const getUpdateLonelinessPreferencesMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateLonelinessPreferences>>,
+    TError,
+    { data: BodyType<UpdateLonelinessPreferencesBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateLonelinessPreferences>>,
+  TError,
+  { data: BodyType<UpdateLonelinessPreferencesBody> },
+  TContext
+> => {
+  const mutationKey = ["updateLonelinessPreferences"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateLonelinessPreferences>>,
+    { data: BodyType<UpdateLonelinessPreferencesBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return updateLonelinessPreferences(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateLonelinessPreferencesMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateLonelinessPreferences>>
+>;
+export type UpdateLonelinessPreferencesMutationBody =
+  BodyType<UpdateLonelinessPreferencesBody>;
+export type UpdateLonelinessPreferencesMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update quarterly prompt preferences (snooze, disable)
+ */
+export const useUpdateLonelinessPreferences = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateLonelinessPreferences>>,
+    TError,
+    { data: BodyType<UpdateLonelinessPreferencesBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateLonelinessPreferences>>,
+  TError,
+  { data: BodyType<UpdateLonelinessPreferencesBody> },
+  TContext
+> => {
+  return useMutation(getUpdateLonelinessPreferencesMutationOptions(options));
+};
 
 export const getListInboundVisitsUrl = () => {
   return `/api/inbound-visits`;

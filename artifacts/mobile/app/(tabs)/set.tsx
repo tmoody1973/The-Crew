@@ -14,7 +14,13 @@ import * as Haptics from "expo-haptics";
 
 import { useColors } from "@/hooks/useColors";
 import { useAppContext } from "@/context/AppContext";
-import { activatePro, listContacts } from "@workspace/api-client-react";
+import {
+  activatePro,
+  listContacts,
+  listLonelinessCheckins,
+  updateLonelinessPreferences,
+} from "@workspace/api-client-react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { StatusBar9to41 } from "@/components/StatusBar9to41";
 import { PrintHeader } from "@/components/PrintHeader";
 import { HairlineDivider } from "@/components/HairlineDivider";
@@ -50,7 +56,15 @@ const STATUS_LABEL: Record<string, string> = {
   impossible: "N/A",
 };
 
-type Section = null | "integrations" | "pro" | "export";
+type Section =
+  | null
+  | "integrations"
+  | "pro"
+  | "export"
+  | "loneliness-baseline"
+  | "loneliness-take"
+  | "loneliness-snooze"
+  | "loneliness-disable";
 
 export default function SetScreen() {
   const colors = useColors();
@@ -60,6 +74,27 @@ export default function SetScreen() {
   const [open, setOpen] = useState<Section>(null);
   const [activatingPro, setActivatingPro] = useState(false);
   const [exporting, setExporting] = useState(false);
+
+  const qc = useQueryClient();
+  const { data: lonelinessCheckins } = useQuery({
+    queryKey: ["loneliness-checkins"],
+    queryFn: () => listLonelinessCheckins(),
+  });
+  const lastLonelinessAt = lonelinessCheckins?.[0]?.createdAt ?? null;
+  const lonelinessSnoozedUntil = user?.lonelinessSnoozedUntil ?? null;
+  const lonelinessDisabled = !!user?.lonelinessPromptDisabled;
+  const snoozeActive =
+    lonelinessSnoozedUntil != null &&
+    new Date(lonelinessSnoozedUntil).getTime() > Date.now();
+
+  const updatePrefs = useMutation({
+    mutationFn: (body: { snoozeWeeks?: number; promptDisabled?: boolean }) =>
+      updateLonelinessPreferences(body),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["me"] });
+      refreshUser();
+    },
+  });
 
   const topPad = Platform.OS === "web" ? 32 : insets.top;
 
@@ -165,6 +200,37 @@ export default function SetScreen() {
       label: "EXPORT YOUR DATA",
       hint: "JSON of your crew",
       onPress: handleExport,
+    },
+    {
+      key: "loneliness-baseline" as Exclude<Section, null>,
+      label: "BASELINE · UCLA-3",
+      hint: lastLonelinessAt
+        ? `last measured ${new Date(lastLonelinessAt).toLocaleDateString()}`
+        : "set your first reference point",
+      onPress: () => router.push("/loneliness/baseline" as Href),
+    },
+    {
+      key: "loneliness-take" as Exclude<Section, null>,
+      label: "TAKE A CHECK-IN NOW",
+      hint: "three short questions, about a minute",
+      onPress: () => router.push("/loneliness/checkin" as Href),
+    },
+    {
+      key: "loneliness-snooze" as Exclude<Section, null>,
+      label: snoozeActive ? "SNOOZED" : "SNOOZE PROMPT 4 WEEKS",
+      hint: snoozeActive
+        ? `until ${new Date(lonelinessSnoozedUntil!).toLocaleDateString()} · tap to extend`
+        : "quiet the home reminder for a month",
+      onPress: () => updatePrefs.mutate({ snoozeWeeks: 4 }),
+    },
+    {
+      key: "loneliness-disable" as Exclude<Section, null>,
+      label: lonelinessDisabled ? "RE-ENABLE PROMPT" : "TURN OFF PROMPT",
+      hint: lonelinessDisabled
+        ? "show the quarterly home card again"
+        : "stop showing the quarterly home card",
+      onPress: () =>
+        updatePrefs.mutate({ promptDisabled: !lonelinessDisabled }),
     },
     {
       key: "signout",

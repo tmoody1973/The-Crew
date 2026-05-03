@@ -95,6 +95,8 @@ router.post("/auth/login", async (req, res) => {
       proSubscriptionActive: user.proSubscriptionActive,
       growEnabled: user.growEnabled,
       growOnboardedAt: user.growOnboardedAt,
+      lonelinessPromptDisabled: user.lonelinessPromptDisabled,
+      lonelinessSnoozedUntil: user.lonelinessSnoozedUntil,
     },
   });
 });
@@ -116,6 +118,8 @@ router.get("/auth/me", requireAuth, async (req, res) => {
     proSubscriptionExpiresAt: user.proSubscriptionExpiresAt,
     growEnabled: user.growEnabled,
     growOnboardedAt: user.growOnboardedAt,
+    lonelinessPromptDisabled: user.lonelinessPromptDisabled,
+    lonelinessSnoozedUntil: user.lonelinessSnoozedUntil,
   });
 });
 
