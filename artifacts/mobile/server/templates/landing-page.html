@@ -305,6 +305,39 @@
         margin: 0 auto 20px;
       }
 
+      .empty-state {
+        display: none;
+        margin: 24px auto 0;
+        max-width: 560px;
+        text-align: center;
+        padding: 36px 28px;
+        border: 1px solid rgba(26, 29, 41, 0.12);
+        background: #fbf8ef;
+        border-radius: 2px;
+      }
+      .empty-state .empty-eyebrow {
+        font-family: var(--sans);
+        font-weight: 600;
+        font-size: 11px;
+        letter-spacing: 1.6px;
+        text-transform: uppercase;
+        color: var(--terracotta);
+        margin: 0 0 12px;
+      }
+      .empty-state .empty-title {
+        font-family: var(--serif);
+        font-weight: 600;
+        font-size: 26px;
+        margin: 0 0 12px;
+        color: var(--ink);
+      }
+      .empty-state .empty-body {
+        font-family: var(--serif);
+        font-size: 16px;
+        color: var(--ink2);
+        margin: 0;
+      }
+
       .share {
         margin: 36px auto 0;
         text-align: center;
@@ -405,7 +438,17 @@
           </p>
         </header>
 
-        <div class="steps">
+        <div class="empty-state" id="empty-state">
+          <p class="empty-eyebrow">Preview not available</p>
+          <h2 class="empty-title">Check back soon</h2>
+          <p class="empty-body">
+            No build has been published yet, so this preview isn't live right
+            now. Once a build is ready, this page will let you open it in Expo
+            Go.
+          </p>
+        </div>
+
+        <div class="steps" id="steps">
           <div class="card">
             <p class="card-eyebrow">Step 01</p>
             <h2 class="card-title">Get Expo Go</h2>
@@ -498,11 +541,19 @@
         const ua = navigator.userAgent;
         const loadingEl = document.getElementById("loading");
         const contentEl = document.getElementById("content");
+        const stepsEl = document.getElementById("steps");
+        const emptyStateEl = document.getElementById("empty-state");
+        const buildPublished = "BUILD_PUBLISHED_PLACEHOLDER" === "true";
 
         const isAndroid = /Android/i.test(ua);
         const isIOS =
           /iPhone|iPad|iPod/i.test(ua) ||
           (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+        if (!buildPublished) {
+          stepsEl.style.display = "none";
+          emptyStateEl.style.display = "block";
+        }
 
         const deepLink = "exps://EXPS_URL_PLACEHOLDER";
 
@@ -595,7 +646,7 @@
           }
         });
 
-        if (isAndroid || isIOS) {
+        if (buildPublished && (isAndroid || isIOS)) {
           loadingEl.style.display = "block";
           contentEl.style.display = "none";
           window.location.href = deepLink;

@@ -52,13 +52,27 @@ function getAppName() {
   }
 }
 
+function hasPublishedBuild() {
+  return (
+    fs.existsSync(path.join(STATIC_ROOT, "ios", "manifest.json")) ||
+    fs.existsSync(path.join(STATIC_ROOT, "android", "manifest.json"))
+  );
+}
+
 function serveManifest(platform, res) {
   const manifestPath = path.join(STATIC_ROOT, platform, "manifest.json");
 
   if (!fs.existsSync(manifestPath)) {
-    res.writeHead(404, { "content-type": "application/json" });
+    res.writeHead(404, {
+      "content-type": "application/json; charset=utf-8",
+    });
     res.end(
-      JSON.stringify({ error: `Manifest not found for platform: ${platform}` }),
+      JSON.stringify({
+        error: "preview_unavailable",
+        message:
+          "This preview isn't live right now. No build has been published yet — please check back soon.",
+        platform,
+      }),
     );
     return;
   }
@@ -78,11 +92,13 @@ function serveLandingPage(req, res, landingPageTemplate, appName) {
   const host = req.headers["x-forwarded-host"] || req.headers["host"];
   const baseUrl = `${protocol}://${host}`;
   const expsUrl = `${host}`;
+  const buildPublished = hasPublishedBuild();
 
   const html = landingPageTemplate
     .replace(/BASE_URL_PLACEHOLDER/g, baseUrl)
     .replace(/EXPS_URL_PLACEHOLDER/g, expsUrl)
-    .replace(/APP_NAME_PLACEHOLDER/g, appName);
+    .replace(/APP_NAME_PLACEHOLDER/g, appName)
+    .replace(/BUILD_PUBLISHED_PLACEHOLDER/g, buildPublished ? "true" : "false");
 
   res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
   res.end(html);
