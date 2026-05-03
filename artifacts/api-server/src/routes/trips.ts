@@ -125,6 +125,13 @@ router.patch("/trips/:id", requireAuth, async (req, res) => {
     patch.endDate = d;
   }
   if (notes !== undefined) patch.notes = notes;
+  // Re-validate range after merging the partial patch onto existing values.
+  const finalStart = patch.startDate ?? existing.startDate;
+  const finalEnd = patch.endDate ?? existing.endDate;
+  if (finalEnd < finalStart) {
+    res.status(400).json({ error: "endDate must be on or after startDate" });
+    return;
+  }
   const [updated] = await db.update(trips).set(patch).where(eq(trips.id, id)).returning();
   res.json(updated);
 });

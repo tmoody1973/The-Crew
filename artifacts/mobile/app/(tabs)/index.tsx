@@ -133,7 +133,11 @@ export default function CrewScreen() {
 
     if (filter === "drift") {
       if (drifting.length > 0) {
-        result.push({ title: "DRIFTING ↑", data: drifting });
+        const inTownIds = new Set(inTown.map((c) => c.id));
+        const driftingNoVisit = drifting.filter((c) => !inTownIds.has(c.id));
+        if (driftingNoVisit.length > 0) {
+          result.push({ title: "DRIFTING ↑", data: driftingNoVisit });
+        }
       }
       return result;
     }
@@ -149,10 +153,14 @@ export default function CrewScreen() {
     if (inTown.length > 0) {
       result.push({ title: "IN TOWN ◇", data: inTown });
     }
+    const inTownIds = new Set(inTown.map((c) => c.id));
     if (drifting.length > 0) {
-      result.push({ title: "DRIFTING ↑", data: drifting });
+      const driftingNoVisit = drifting.filter((c) => !inTownIds.has(c.id));
+      if (driftingNoVisit.length > 0) {
+        result.push({ title: "DRIFTING ↑", data: driftingNoVisit });
+      }
     }
-    const others = filtered.filter((c) => !isDrifting(c) && !inTown.some((x) => x.id === c.id));
+    const others = filtered.filter((c) => !isDrifting(c) && !inTownIds.has(c.id));
     const grouped: Record<string, ContactSummary[]> = {};
     for (const c of [...others].sort((a, b) => a.name.localeCompare(b.name))) {
       const letter = (c.name[0] ?? "?").toUpperCase();
