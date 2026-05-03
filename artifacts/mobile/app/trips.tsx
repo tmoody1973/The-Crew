@@ -53,16 +53,20 @@ export default function TripsScreen() {
   const [country, setCountry] = useState("");
   const [start, setStart] = useState(todayISO());
   const [end, setEnd] = useState(todayISO(3));
+  const [radius, setRadius] = useState("50");
 
   const createMutation = useMutation({
-    mutationFn: () =>
-      createTrip({
+    mutationFn: () => {
+      const r = parseInt(radius, 10);
+      return createTrip({
         destinationCity: city.trim(),
         destinationRegion: region.trim() || undefined,
         destinationCountry: country.trim() || undefined,
+        radiusMi: Number.isFinite(r) && r > 0 ? r : 50,
         startDate: start,
         endDate: end,
-      }),
+      });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["trips"] });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -70,6 +74,7 @@ export default function TripsScreen() {
       setCity("");
       setRegion("");
       setCountry("");
+      setRadius("50");
     },
     onError: () => Alert.alert("Could not save trip"),
   });
@@ -168,6 +173,17 @@ export default function TripsScreen() {
               value={end}
               onChangeText={setEnd}
               style={[styles.input, { color: colors.paper, borderBottomColor: colors.ink2 }]}
+            />
+            <View style={{ height: 8 }} />
+            <Eyebrow>MATCH RADIUS (MI)</Eyebrow>
+            <TextInput
+              value={radius}
+              onChangeText={(t) => setRadius(t.replace(/[^0-9]/g, ""))}
+              keyboardType="number-pad"
+              placeholder="50"
+              placeholderTextColor={colors.stone}
+              style={[styles.input, { color: colors.paper, borderBottomColor: colors.ink2 }]}
+              testID="trip-radius-input"
             />
             <View style={{ height: 18 }} />
             <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 18 }}>
