@@ -1,52 +1,134 @@
 <!doctype html>
-<html>
+<html lang="en">
   <head>
-    <title>APP_NAME_PLACEHOLDER</title>
+    <title>APP_NAME_PLACEHOLDER — preview on your phone</title>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg width='180' height='180' viewBox='0 0 180 180' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='180' height='180' rx='36' fill='%23FF3C00'/%3E%3C/svg%3E" />
+    <meta
+      name="description"
+      content="The Crew is a quiet companion for keeping the people who matter close. Open the preview in Expo Go."
+    />
+    <link rel="icon" type="image/png" href="BASE_URL_PLACEHOLDER/og-image.png" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="APP_NAME_PLACEHOLDER" />
+    <meta property="og:title" content="APP_NAME_PLACEHOLDER" />
+    <meta
+      property="og:description"
+      content="A quiet companion for keeping the people who matter close. Open the preview in Expo Go."
+    />
+    <meta property="og:url" content="BASE_URL_PLACEHOLDER" />
+    <meta property="og:image" content="BASE_URL_PLACEHOLDER/og-image.png" />
+    <meta property="og:image:width" content="1024" />
+    <meta property="og:image:height" content="1024" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="APP_NAME_PLACEHOLDER" />
+    <meta
+      name="twitter:description"
+      content="A quiet companion for keeping the people who matter close. Open the preview in Expo Go."
+    />
+    <meta name="twitter:image" content="BASE_URL_PLACEHOLDER/og-image.png" />
+
+    <link
+      rel="preconnect"
+      href="https://fonts.googleapis.com"
+    />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
     <style>
+      :root {
+        --ink: #1a1d29;
+        --ink2: #3a3d4a;
+        --ink3: #5a5d6a;
+        --paper: #f4f1e8;
+        --stone: #8a8475;
+        --terracotta: #b34a2c;
+        --terracotta-soft: #7a3020;
+        --serif: "EB Garamond", Georgia, "Times New Roman", serif;
+        --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI",
+          sans-serif;
+      }
       * {
         box-sizing: border-box;
       }
+      html,
       body {
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         margin: 0;
-        padding: 32px 20px;
-        text-align: center;
-        background: #fff;
-        color: #222;
+        padding: 0;
+      }
+      body {
+        font-family: var(--serif);
+        background: var(--paper);
+        color: var(--ink);
         line-height: 1.5;
         min-height: 100vh;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
       }
-      .wrapper {
-        max-width: 480px;
+      .page {
+        max-width: 980px;
         margin: 0 auto;
+        padding: 40px 24px 80px;
+      }
+      .eyebrow {
+        font-family: var(--sans);
+        font-weight: 600;
+        font-size: 11px;
+        letter-spacing: 1.6px;
+        text-transform: uppercase;
+        color: var(--terracotta);
+        margin: 0 0 18px;
+      }
+      .hero {
+        text-align: center;
+        padding: 32px 8px 8px;
+      }
+      .logo {
+        width: 84px;
+        height: 84px;
+        border-radius: 18px;
+        margin: 0 auto 22px;
+        display: block;
+        box-shadow: 0 1px 0 rgba(26, 29, 41, 0.08),
+          0 12px 28px -16px rgba(26, 29, 41, 0.35);
+        background: var(--ink);
       }
       h1 {
-        font-size: 26px;
+        font-family: var(--serif);
         font-weight: 600;
-        margin: 0;
-        color: #111;
+        font-size: 44px;
+        line-height: 1.1;
+        margin: 0 0 14px;
+        color: var(--ink);
+        letter-spacing: -0.01em;
       }
-      .subtitle {
-        font-size: 15px;
-        color: #666;
-        margin-top: 8px;
-        margin-bottom: 32px;
+      .tagline {
+        font-family: var(--serif);
+        font-style: italic;
+        font-size: 19px;
+        color: var(--ink2);
+        margin: 0 auto 36px;
+        max-width: 520px;
       }
+
       .loading {
         display: none;
-        margin: 60px 0;
+        margin: 64px 0;
+        text-align: center;
       }
       .spinner {
-        border: 2px solid #ddd;
-        border-top-color: #333;
+        border: 2px solid rgba(26, 29, 41, 0.15);
+        border-top-color: var(--terracotta);
         border-radius: 50%;
         width: 32px;
         height: 32px;
         animation: spin 0.8s linear infinite;
-        margin: 20px auto;
+        margin: 0 auto 18px;
       }
       @keyframes spin {
         to {
@@ -54,133 +136,131 @@
         }
       }
       .loading-text {
-        font-size: 16px;
-        color: #444;
+        font-family: var(--sans);
+        font-size: 13px;
+        letter-spacing: 1.4px;
+        text-transform: uppercase;
+        color: var(--ink3);
       }
+
       .content {
         display: block;
       }
 
-      .steps-container {
+      .steps {
         display: flex;
         flex-direction: column;
-        gap: 20px;
+        gap: 18px;
+        margin-top: 8px;
       }
-
-      .step {
-        padding: 24px;
-        border: 1px solid #ddd;
-        border-radius: 12px;
+      .card {
+        border: 1px solid rgba(26, 29, 41, 0.12);
+        background: #fbf8ef;
+        padding: 28px 24px;
+        border-radius: 2px;
         text-align: center;
-        background: #fafafa;
       }
-      .step-header {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 10px;
-        margin-bottom: 12px;
-      }
-      .step-number {
-        width: 28px;
-        height: 28px;
-        border: 1px solid #999;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
+      .card-eyebrow {
+        font-family: var(--sans);
         font-weight: 600;
-        font-size: 14px;
-        flex-shrink: 0;
-        color: #555;
+        font-size: 10px;
+        letter-spacing: 1.6px;
+        text-transform: uppercase;
+        color: var(--stone);
+        margin: 0 0 8px;
       }
-      .step-title {
-        font-size: 18px;
+      .card-title {
+        font-family: var(--serif);
         font-weight: 600;
-        margin: 0;
-        color: #222;
+        font-size: 24px;
+        margin: 0 0 8px;
+        color: var(--ink);
       }
-      .step-description {
-        font-size: 14px;
-        margin-bottom: 16px;
-        color: #666;
+      .card-description {
+        font-family: var(--serif);
+        font-size: 16px;
+        color: var(--ink2);
+        margin: 0 0 22px;
       }
 
       .store-buttons {
         display: flex;
         flex-direction: column;
-        gap: 6px;
-        justify-content: center;
-        flex-wrap: wrap;
+        gap: 10px;
+        align-items: stretch;
       }
       .store-button {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 8px;
-        padding: 12px 20px;
-        font-size: 14px;
-        font-weight: 500;
-        border: 1px solid #ccc;
-        border-radius: 8px;
+        gap: 10px;
+        padding: 14px 22px;
+        font-family: var(--sans);
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 1.4px;
+        text-transform: uppercase;
+        border: 1px solid var(--ink);
+        border-radius: 2px;
         text-decoration: none;
-        color: #333;
-        background: #fff;
-        transition: all 0.15s;
+        color: var(--ink);
+        background: transparent;
+        transition: background 0.15s, color 0.15s;
       }
       .store-button:hover {
-        background: #f5f5f5;
-        border-color: #999;
+        background: var(--ink);
+        color: var(--paper);
       }
       .store-link {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 6px;
-        padding: 8px 0;
-        font-size: 13px;
-        font-weight: 400;
-        text-decoration: underline;
-        text-underline-offset: 2px;
-        color: #666;
+        gap: 8px;
+        padding: 10px 0;
+        font-family: var(--sans);
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 1.2px;
+        text-transform: uppercase;
+        color: var(--ink3);
         background: none;
         border: none;
-        transition: color 0.15s;
+        text-decoration: underline;
+        text-underline-offset: 4px;
       }
       .store-link:hover {
-        color: #333;
-      }
-      .store-link .store-icon {
-        width: 14px;
-        height: 14px;
+        color: var(--ink);
       }
       .store-icon {
-        width: 18px;
-        height: 18px;
+        width: 16px;
+        height: 16px;
+      }
+      .store-link .store-icon {
+        width: 13px;
+        height: 13px;
       }
 
-      .qr-section {
-        background: #333;
-        color: #fff;
-        border-color: #333;
+      .qr-card {
+        background: var(--ink);
+        border-color: var(--ink);
+        color: var(--paper);
       }
-      .qr-section .step-number {
-        border-color: rgba(255, 255, 255, 0.5);
-        color: #fff;
+      .qr-card .card-eyebrow {
+        color: rgba(244, 241, 232, 0.55);
       }
-      .qr-section .step-title {
-        color: #fff;
+      .qr-card .card-title {
+        color: var(--paper);
       }
-      .qr-section .step-description {
-        color: rgba(255, 255, 255, 0.7);
+      .qr-card .card-description {
+        color: rgba(244, 241, 232, 0.7);
       }
       .qr-code {
-        width: 180px;
-        height: 180px;
-        margin: 0 auto 16px;
-        background: #fff;
-        border-radius: 8px;
-        padding: 12px;
+        width: 200px;
+        height: 200px;
+        margin: 0 auto 22px;
+        background: var(--paper);
+        padding: 14px;
+        border-radius: 2px;
       }
       .qr-code canvas {
         width: 100%;
@@ -188,166 +268,116 @@
       }
       .open-button {
         display: inline-block;
-        padding: 12px 24px;
-        font-size: 14px;
-        font-weight: 500;
-        border: 1px solid rgba(255, 255, 255, 0.3);
-        border-radius: 8px;
+        padding: 14px 28px;
+        font-family: var(--sans);
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 1.6px;
+        text-transform: uppercase;
+        border: 1px solid var(--terracotta);
+        border-radius: 2px;
         text-decoration: none;
-        color: #333;
-        background: #fff;
-        transition: opacity 0.15s;
+        color: var(--paper);
+        background: var(--terracotta);
+        transition: background 0.15s, border-color 0.15s;
       }
       .open-button:hover {
-        opacity: 0.9;
+        background: var(--terracotta-soft);
+        border-color: var(--terracotta-soft);
       }
 
-      /* Desktop styles */
+      .blurb {
+        margin: 48px auto 0;
+        max-width: 560px;
+        text-align: center;
+        padding: 0 8px;
+      }
+      .blurb p {
+        font-family: var(--serif);
+        font-size: 16px;
+        color: var(--ink2);
+        margin: 0;
+      }
+      .blurb .rule {
+        width: 32px;
+        height: 1px;
+        background: var(--stone);
+        margin: 0 auto 20px;
+      }
+
+      footer {
+        margin-top: 56px;
+        text-align: center;
+        font-family: var(--sans);
+        font-size: 10px;
+        letter-spacing: 1.6px;
+        text-transform: uppercase;
+        color: var(--stone);
+      }
+
       @media (min-width: 768px) {
-        body {
-          padding: 48px 32px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
+        .page {
+          padding: 64px 32px 96px;
         }
-        .wrapper {
-          max-width: 720px;
+        .hero {
+          padding: 24px 8px 16px;
         }
         h1 {
-          font-size: 32px;
-          margin-bottom: 10px;
+          font-size: 56px;
         }
-        .subtitle {
-          font-size: 16px;
-          margin-bottom: 40px;
+        .tagline {
+          font-size: 21px;
+          margin-bottom: 48px;
         }
-        .steps-container {
+        .steps {
           flex-direction: row;
           gap: 20px;
           align-items: stretch;
         }
-        .step {
+        .card {
           flex: 1;
           display: flex;
           flex-direction: column;
-          padding: 28px;
+          padding: 36px 28px;
         }
-        .step-description {
+        .card-description {
           flex-grow: 1;
         }
-        .store-buttons {
-          flex-direction: column;
-          gap: 10px;
-        }
         .qr-code {
-          width: 200px;
-          height: 200px;
-        }
-      }
-
-      /* Large desktop */
-      @media (min-width: 1024px) {
-        .wrapper {
-          max-width: 800px;
-        }
-        h1 {
-          font-size: 36px;
-        }
-        .steps-container {
-          gap: 28px;
-        }
-        .step {
-          padding: 32px;
-        }
-      }
-
-      /* Dark mode */
-      @media (prefers-color-scheme: dark) {
-        body {
-          background: #0d0d0d;
-          color: #e0e0e0;
-        }
-        h1 {
-          color: #f5f5f5;
-        }
-        .subtitle {
-          color: #999;
-        }
-        .spinner {
-          border-color: #444;
-          border-top-color: #ccc;
-        }
-        .loading-text {
-          color: #aaa;
-        }
-        .step {
-          border-color: #333;
-          background: #1a1a1a;
-        }
-        .step-number {
-          border-color: #666;
-          color: #bbb;
-        }
-        .step-title {
-          color: #f0f0f0;
-        }
-        .step-description {
-          color: #888;
-        }
-        .store-button {
-          border-color: #444;
-          color: #e0e0e0;
-          background: #222;
-        }
-        .store-button:hover {
-          background: #2a2a2a;
-          border-color: #666;
-        }
-        .store-link {
-          color: #888;
-        }
-        .store-link:hover {
-          color: #ccc;
-        }
-        .qr-section {
-          background: #111;
-          border-color: #333;
-        }
-        .qr-section .step-number {
-          border-color: rgba(255, 255, 255, 0.4);
-        }
-        .qr-section .step-description {
-          color: rgba(255, 255, 255, 0.6);
-        }
-        .open-button {
-          background: #f0f0f0;
-          color: #111;
-        }
-        .open-button:hover {
-          background: #e0e0e0;
+          width: 220px;
+          height: 220px;
         }
       }
     </style>
   </head>
   <body>
-    <div class="wrapper">
+    <div class="page">
       <div class="loading" id="loading">
         <div class="spinner"></div>
-        <div class="loading-text">Opening in Expo Go...</div>
+        <div class="loading-text">Opening in Expo Go</div>
       </div>
 
       <div class="content" id="content">
-        <h1>APP_NAME_PLACEHOLDER</h1>
-        <p class="subtitle">Preview this app on your phone</p>
+        <header class="hero">
+          <img
+            class="logo"
+            src="BASE_URL_PLACEHOLDER/og-image.png"
+            alt="APP_NAME_PLACEHOLDER"
+          />
+          <p class="eyebrow">A preview of</p>
+          <h1>APP_NAME_PLACEHOLDER</h1>
+          <p class="tagline">
+            A quiet companion for keeping the people who matter close.
+          </p>
+        </header>
 
-        <div class="steps-container">
-          <div class="step">
-            <div class="step-header">
-              <div class="step-number">1</div>
-              <h2 class="step-title">Download Expo Go</h2>
-            </div>
-            <p class="step-description">
-              Expo Go is a free app to test mobile apps
+        <div class="steps">
+          <div class="card">
+            <p class="card-eyebrow">Step 01</p>
+            <h2 class="card-title">Get Expo Go</h2>
+            <p class="card-description">
+              Expo Go is the free preview app we use to share builds before
+              they ship.
             </p>
             <div class="store-buttons" id="store-buttons">
               <a
@@ -355,6 +385,7 @@
                 href="https://apps.apple.com/app/id982107779"
                 class="store-button"
                 target="_blank"
+                rel="noopener"
               >
                 <svg class="store-icon" viewBox="0 0 24 24" fill="currentColor">
                   <path
@@ -368,6 +399,7 @@
                 href="https://play.google.com/store/apps/details?id=host.exp.exponent"
                 class="store-button"
                 target="_blank"
+                rel="noopener"
               >
                 <svg class="store-icon" viewBox="0 0 24 24" fill="currentColor">
                   <path
@@ -379,18 +411,29 @@
             </div>
           </div>
 
-          <div class="step qr-section">
-            <div class="step-header">
-              <div class="step-number">2</div>
-              <h2 class="step-title">Scan QR Code</h2>
-            </div>
-            <p class="step-description">Use your phone's camera or Expo Go</p>
+          <div class="card qr-card">
+            <p class="card-eyebrow">Step 02</p>
+            <h2 class="card-title">Open the preview</h2>
+            <p class="card-description">
+              Scan with your phone camera, or tap below from a mobile device.
+            </p>
             <div class="qr-code" id="qr-code"></div>
             <a href="exps://EXPS_URL_PLACEHOLDER" class="open-button"
               >Open in Expo Go</a
             >
           </div>
         </div>
+
+        <section class="blurb">
+          <div class="rule"></div>
+          <p>
+            APP_NAME_PLACEHOLDER is a small, slow app for tending to the
+            handful of people you actually want to keep close. This link is a
+            developer preview — thanks for taking a look.
+          </p>
+        </section>
+
+        <footer>APP_NAME_PLACEHOLDER · Preview build</footer>
       </div>
     </div>
 
@@ -408,7 +451,6 @@
 
         const deepLink = "exps://EXPS_URL_PLACEHOLDER";
 
-        // Adjust store buttons based on platform
         const appStoreBtn = document.getElementById("app-store-btn");
         const playStoreBtn = document.getElementById("play-store-btn");
         const storeButtonsContainer = document.getElementById("store-buttons");
@@ -426,16 +468,18 @@
           height: 400,
           data: deepLink,
           dotsOptions: {
-            color: "#333333",
+            color: "#1a1d29",
             type: "rounded",
           },
           backgroundOptions: {
-            color: "#ffffff",
+            color: "#f4f1e8",
           },
           cornersSquareOptions: {
+            color: "#b34a2c",
             type: "extra-rounded",
           },
           cornersDotOptions: {
+            color: "#b34a2c",
             type: "dot",
           },
           qrOptions: {

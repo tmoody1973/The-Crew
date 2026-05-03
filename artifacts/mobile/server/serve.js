@@ -15,6 +15,13 @@ const path = require("path");
 
 const STATIC_ROOT = path.resolve(__dirname, "..", "static-build");
 const TEMPLATE_PATH = path.resolve(__dirname, "templates", "landing-page.html");
+const APP_ICON_PATH = path.resolve(
+  __dirname,
+  "..",
+  "assets",
+  "images",
+  "icon.png",
+);
 const basePath = (process.env.BASE_PATH || "/").replace(/\/+$/, "");
 
 const MIME_TYPES = {
@@ -113,6 +120,18 @@ const server = http.createServer((req, res) => {
 
   if (basePath && pathname.startsWith(basePath)) {
     pathname = pathname.slice(basePath.length) || "/";
+  }
+
+  if (pathname === "/og-image.png" || pathname === "/app-icon.png") {
+    if (fs.existsSync(APP_ICON_PATH)) {
+      const content = fs.readFileSync(APP_ICON_PATH);
+      res.writeHead(200, {
+        "content-type": "image/png",
+        "cache-control": "public, max-age=86400",
+      });
+      res.end(content);
+      return;
+    }
   }
 
   if (pathname === "/" || pathname === "/manifest") {
